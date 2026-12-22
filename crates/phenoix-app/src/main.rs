@@ -1,9 +1,11 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
-use phenoix_accounts::{AccountStore, CommunityBookmarkStore, ConfigProfileStore, ConfigScope, LaunchProfileStore};
+use phenoix_accounts::{
+    AccountStore, CommunityBookmarkStore, ConfigProfileStore, ConfigScope, LaunchProfileStore,
+};
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
 #[cfg(windows)]
@@ -49,30 +51,66 @@ const MAX_SCREENSHOT_DIRECTORIES: usize = 1_000;
 const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
 const MAX_SCREENSHOT_FILES: usize = 500;
 
-const CONFIG_SHARE_CODE_PREFIX:&str="PHOINEXCFG1:";
-const MAX_CONFIG_SHARE_BYTES:usize=64*1024;
-fn encode_config_share_code(feature_id:&str,config:&serde_json::Value)->Result<String,String>{
- let feature_id=feature_id.trim();
- if phenoix_mods::schemas::default_config(feature_id).is_err()||!config.is_object(){return Err("Choose a known feature and provide a JSON object.".to_owned());}
- let payload=serde_json::json!({"format":"phoinex-feature-config","version":1,"feature_id":feature_id,"config":config});
- let bytes=serde_json::to_vec(&payload).map_err(|e|e.to_string())?;
- if bytes.len()>MAX_CONFIG_SHARE_BYTES{return Err("The share code exceeds the 64 KiB data limit.".to_owned());}
- Ok(format!("{CONFIG_SHARE_CODE_PREFIX}{}",URL_SAFE_NO_PAD.encode(bytes)))
+const CONFIG_SHARE_CODE_PREFIX: &str = "PHOINEXCFG1:";
+const MAX_CONFIG_SHARE_BYTES: usize = 64 * 1024;
+fn encode_config_share_code(
+    feature_id: &str,
+    config: &serde_json::Value,
+) -> Result<String, String> {
+    let feature_id = feature_id.trim();
+    if phenoix_mods::schemas::default_config(feature_id).is_err() || !config.is_object() {
+        return Err("Choose a known feature and provide a JSON object.".to_owned());
+    }
+    let payload = serde_json::json!({"format":"phoinex-feature-config","version":1,"feature_id":feature_id,"config":config});
+    let bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_CONFIG_SHARE_BYTES {
+        return Err("The share code exceeds the 64 KiB data limit.".to_owned());
+    }
+    Ok(format!(
+        "{CONFIG_SHARE_CODE_PREFIX}{}",
+        URL_SAFE_NO_PAD.encode(bytes)
+    ))
 }
-fn decode_config_share_code(code:&str)->Result<(String,serde_json::Value),String>{
- let encoded=code.trim().strip_prefix(CONFIG_SHARE_CODE_PREFIX).ok_or_else(||"This is not a Phoinex feature configuration share code.".to_owned())?;
- if encoded.is_empty()||encoded.len()>90*1024{return Err("The share code is empty or exceeds the import limit.".to_owned());}
- let bytes=URL_SAFE_NO_PAD.decode(encoded).map_err(|_|"The share code is not valid base64url data.".to_owned())?;
- if bytes.len()>MAX_CONFIG_SHARE_BYTES{return Err("The decoded share code exceeds 64 KiB.".to_owned());}
- let payload:serde_json::Value=serde_json::from_slice(&bytes).map_err(|_|"The share code contains invalid JSON.".to_owned())?;
- let object=payload.as_object().ok_or_else(||"The share code must contain a JSON object.".to_owned())?;
- if object.len()!=4||object.get("format").and_then(serde_json::Value::as_str)!=Some("phoinex-feature-config")||object.get("version").and_then(serde_json::Value::as_u64)!=Some(1){return Err("The share code format or version is not supported.".to_owned());}
- let feature_id=object.get("feature_id").and_then(serde_json::Value::as_str).ok_or_else(||"The share code has no feature ID.".to_owned())?;
- if phenoix_mods::schemas::default_config(feature_id).is_err(){return Err("The share code refers to an unknown feature.".to_owned());}
- let config=object.get("config").cloned().filter(serde_json::Value::is_object).ok_or_else(||"Shared feature configuration must be a JSON object.".to_owned())?;
- Ok((feature_id.to_owned(),config))
+fn decode_config_share_code(code: &str) -> Result<(String, serde_json::Value), String> {
+    let encoded = code
+        .trim()
+        .strip_prefix(CONFIG_SHARE_CODE_PREFIX)
+        .ok_or_else(|| "This is not a Phoinex feature configuration share code.".to_owned())?;
+    if encoded.is_empty() || encoded.len() > 90 * 1024 {
+        return Err("The share code is empty or exceeds the import limit.".to_owned());
+    }
+    let bytes = URL_SAFE_NO_PAD
+        .decode(encoded)
+        .map_err(|_| "The share code is not valid base64url data.".to_owned())?;
+    if bytes.len() > MAX_CONFIG_SHARE_BYTES {
+        return Err("The decoded share code exceeds 64 KiB.".to_owned());
+    }
+    let payload: serde_json::Value = serde_json::from_slice(&bytes)
+        .map_err(|_| "The share code contains invalid JSON.".to_owned())?;
+    let object = payload
+        .as_object()
+        .ok_or_else(|| "The share code must contain a JSON object.".to_owned())?;
+    if object.len() != 4
+        || object.get("format").and_then(serde_json::Value::as_str)
+            != Some("phoinex-feature-config")
+        || object.get("version").and_then(serde_json::Value::as_u64) != Some(1)
+    {
+        return Err("The share code format or version is not supported.".to_owned());
+    }
+    let feature_id = object
+        .get("feature_id")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "The share code has no feature ID.".to_owned())?;
+    if phenoix_mods::schemas::default_config(feature_id).is_err() {
+        return Err("The share code refers to an unknown feature.".to_owned());
+    }
+    let config = object
+        .get("config")
+        .cloned()
+        .filter(serde_json::Value::is_object)
+        .ok_or_else(|| "Shared feature configuration must be a JSON object.".to_owned())?;
+    Ok((feature_id.to_owned(), config))
 }
-
 
 fn load_screenshot_preview(
     path: &Path,
@@ -766,41 +804,76 @@ impl PhoinexApp {
         self.set_status(format!("Folder created at {}", path.display()), false);
     }
 
-
-    fn add_community_bookmark(&mut self){
-        let result=self.community_bookmarks.as_mut().map(|s|s.add(&self.community_bookmark_name,&self.community_bookmark_url));
-        match result{
-            Some(Ok(_))=>{self.community_bookmark_name.clear();self.community_bookmark_url.clear();self.community_bookmark_error=None;self.set_status("Community bookmark saved.",false);}
-            Some(Err(e))=>{self.community_bookmark_error=Some(e.to_string());self.set_status(e.to_string(),true);}
-            None=>{self.community_bookmark_error=Some("Community bookmark storage is unavailable.".to_owned());}
+    fn add_community_bookmark(&mut self) {
+        let result = self
+            .community_bookmarks
+            .as_mut()
+            .map(|s| s.add(&self.community_bookmark_name, &self.community_bookmark_url));
+        match result {
+            Some(Ok(_)) => {
+                self.community_bookmark_name.clear();
+                self.community_bookmark_url.clear();
+                self.community_bookmark_error = None;
+                self.set_status("Community bookmark saved.", false);
+            }
+            Some(Err(e)) => {
+                self.community_bookmark_error = Some(e.to_string());
+                self.set_status(e.to_string(), true);
+            }
+            None => {
+                self.community_bookmark_error =
+                    Some("Community bookmark storage is unavailable.".to_owned());
+            }
         }
     }
-    fn remove_community_bookmark(&mut self,id:uuid::Uuid){
-        match self.community_bookmarks.as_mut().map(|s|s.remove(id)){
-            Some(Ok(_))=>{self.community_bookmark_error=None;self.set_status("Community bookmark removed.",false);}
-            Some(Err(e))=>{self.community_bookmark_error=Some(e.to_string());self.set_status(e.to_string(),true);}
-            None=>{self.community_bookmark_error=Some("Community bookmark storage is unavailable.".to_owned());}
+    fn remove_community_bookmark(&mut self, id: uuid::Uuid) {
+        match self.community_bookmarks.as_mut().map(|s| s.remove(id)) {
+            Some(Ok(_)) => {
+                self.community_bookmark_error = None;
+                self.set_status("Community bookmark removed.", false);
+            }
+            Some(Err(e)) => {
+                self.community_bookmark_error = Some(e.to_string());
+                self.set_status(e.to_string(), true);
+            }
+            None => {
+                self.community_bookmark_error =
+                    Some("Community bookmark storage is unavailable.".to_owned());
+            }
         }
     }
-    fn generate_config_share_code(&mut self){
-        let value=match serde_json::from_str::<serde_json::Value>(&self.config_json){
-            Ok(v) if v.is_object()=>v,
-            Ok(_)=>{self.config_error=Some("The configuration must be a JSON object.".to_owned());return;}
-            Err(e)=>{self.config_error=Some(format!("Invalid JSON: {e}"));return;}
+    fn generate_config_share_code(&mut self) {
+        let value = match serde_json::from_str::<serde_json::Value>(&self.config_json) {
+            Ok(v) if v.is_object() => v,
+            Ok(_) => {
+                self.config_error = Some("The configuration must be a JSON object.".to_owned());
+                return;
+            }
+            Err(e) => {
+                self.config_error = Some(format!("Invalid JSON: {e}"));
+                return;
+            }
         };
-        match encode_config_share_code(&self.config_feature_id,&value){
-            Ok(code)=>{self.config_share_code=code;self.config_error=None;self.set_status("Share code generated. Only this feature's JSON is included; account identifiers are excluded.",false);}
-            Err(e)=>self.config_error=Some(e),
+        match encode_config_share_code(&self.config_feature_id, &value) {
+            Ok(code) => {
+                self.config_share_code = code;
+                self.config_error = None;
+                self.set_status("Share code generated. Only this feature's JSON is included; account identifiers are excluded.",false);
+            }
+            Err(e) => self.config_error = Some(e),
         }
     }
-    fn load_config_share_code(&mut self){
-        match decode_config_share_code(&self.config_share_code){
-            Ok((feature_id,value))=>{
-                self.config_feature_id=feature_id;self.config_json=serde_json::to_string_pretty(&value).unwrap_or_else(|_|"{}".to_owned());
-                self.config_preview=None;self.config_error=None;
+    fn load_config_share_code(&mut self) {
+        match decode_config_share_code(&self.config_share_code) {
+            Ok((feature_id, value)) => {
+                self.config_feature_id = feature_id;
+                self.config_json =
+                    serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".to_owned());
+                self.config_preview = None;
+                self.config_error = None;
                 self.set_status("Share code loaded into the editor. Save the layer to apply it through schema validation.",false);
             }
-            Err(e)=>self.config_error=Some(e),
+            Err(e) => self.config_error = Some(e),
         }
     }
 
@@ -858,12 +931,19 @@ impl PhoinexApp {
 
     fn launch_saved_profile(&mut self, id: uuid::Uuid) {
         self.activate_launch_profile(id);
-        if self.status_is_error { return; }
+        if self.status_is_error {
+            return;
+        }
         self.launch_place();
         if !self.status_is_error {
-            if let Some(store)=self.launch_profiles.as_mut() {
-                if let Err(error)=store.mark_launched(id) {
-                    self.set_status(format!("Experience launched, but recent history could not be saved: {error}"),true);
+            if let Some(store) = self.launch_profiles.as_mut() {
+                if let Err(error) = store.mark_launched(id) {
+                    self.set_status(
+                        format!(
+                            "Experience launched, but recent history could not be saved: {error}"
+                        ),
+                        true,
+                    );
                 }
             }
         }
@@ -1801,27 +1881,80 @@ impl PhoinexApp {
             });
 
         ui.add_space(18.0);
-        egui::Frame::new().fill(Color32::from_rgb(24,20,18)).stroke(Stroke::new(1.0,Color32::from_rgb(58,41,32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(18.0).show(ui,|ui|{
-            ui.label(RichText::new("YOUR COMMUNITY BOOKMARKS").small().strong().color(Color32::from_rgb(255,122,26)));
-            ui.label(RichText::new("Save public Discord, Yapin or Roblox Communities links for quick access.").color(Color32::from_rgb(165,154,143)));
-            ui.add_space(10.0);
-            ui.horizontal(|ui|{
-                ui.vertical(|ui|{ui.label("Name");ui.add_sized([210.0,34.0],TextEdit::singleline(&mut self.community_bookmark_name).hint_text("Community name"));});
-                ui.vertical(|ui|{ui.label("HTTPS invite / community URL");ui.add_sized([400.0,34.0],TextEdit::singleline(&mut self.community_bookmark_url).hint_text("https://discord.gg/..."));});
-                if primary_button(ui,"Add bookmark"){self.add_community_bookmark();}
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("YOUR COMMUNITY BOOKMARKS")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
+                ui.label(
+                    RichText::new(
+                        "Save public Discord, Yapin or Roblox Communities links for quick access.",
+                    )
+                    .color(Color32::from_rgb(165, 154, 143)),
+                );
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label("Name");
+                        ui.add_sized(
+                            [210.0, 34.0],
+                            TextEdit::singleline(&mut self.community_bookmark_name)
+                                .hint_text("Community name"),
+                        );
+                    });
+                    ui.vertical(|ui| {
+                        ui.label("HTTPS invite / community URL");
+                        ui.add_sized(
+                            [400.0, 34.0],
+                            TextEdit::singleline(&mut self.community_bookmark_url)
+                                .hint_text("https://discord.gg/..."),
+                        );
+                    });
+                    if primary_button(ui, "Add bookmark") {
+                        self.add_community_bookmark();
+                    }
+                });
+                ui.add_space(10.0);
+                let items = self
+                    .community_bookmarks
+                    .as_ref()
+                    .map(CommunityBookmarkStore::list)
+                    .unwrap_or_default();
+                if items.is_empty() {
+                    ui.label(
+                        RichText::new("No custom community bookmarks saved.")
+                            .small()
+                            .color(Color32::from_rgb(165, 154, 143)),
+                    );
+                }
+                let mut remove_id = None;
+                for item in items {
+                    ui.horizontal(|ui| {
+                        ui.hyperlink_to(&item.name, &item.url);
+                        ui.label(
+                            RichText::new(&item.url)
+                                .small()
+                                .color(Color32::from_rgb(165, 154, 143)),
+                        );
+                        if ui.small_button("Remove").clicked() {
+                            remove_id = Some(item.id);
+                        }
+                    });
+                }
+                if let Some(id) = remove_id {
+                    self.remove_community_bookmark(id);
+                }
             });
-            ui.add_space(10.0);
-            let items=self.community_bookmarks.as_ref().map(CommunityBookmarkStore::list).unwrap_or_default();
-            if items.is_empty(){ui.label(RichText::new("No custom community bookmarks saved.").small().color(Color32::from_rgb(165,154,143)));}
-            let mut remove_id=None;
-            for item in items{ui.horizontal(|ui|{
-                ui.hyperlink_to(&item.name,&item.url);
-                ui.label(RichText::new(&item.url).small().color(Color32::from_rgb(165,154,143)));
-                if ui.small_button("Remove").clicked(){remove_id=Some(item.id);}
-            });}
-            if let Some(id)=remove_id{self.remove_community_bookmark(id);}
-        });
-        if let Some(error)=&self.community_bookmark_error{ui.colored_label(Color32::LIGHT_RED,error);}
+        if let Some(error) = &self.community_bookmark_error {
+            ui.colored_label(Color32::LIGHT_RED, error);
+        }
     }
 
     fn render_marketplace(&mut self, ui: &mut egui::Ui) {
@@ -3124,7 +3257,6 @@ impl PhoinexApp {
                 }
             });
 
-
         ui.add_space(14.0);
         egui::Frame::new().fill(Color32::from_rgb(24,20,18)).stroke(Stroke::new(1.0,Color32::from_rgb(58,41,32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui,|ui|{
             ui.label(RichText::new("FEATURE CONFIG SHARE CODE").small().strong().color(Color32::from_rgb(255,122,26)));
@@ -3861,20 +3993,25 @@ mod screenshot_vault_tests {
     }
 }
 
-
 #[cfg(test)]
-mod config_share_code_tests{
- use super::*;
- #[test] fn share_code_round_trips_feature_json(){
-  let config=serde_json::json!({"enabled":true,"target":144});
-  let code=encode_config_share_code("frame_pacer",&config).unwrap();assert!(code.starts_with(CONFIG_SHARE_CODE_PREFIX));
-  let(id,decoded)=decode_config_share_code(&code).unwrap();assert_eq!(id,"frame_pacer");assert_eq!(decoded,config);
- }
- #[test] fn share_code_rejects_unknown_features_and_malformed_input(){
-  assert!(encode_config_share_code("unknown_feature",&serde_json::json!({})).is_err());
-  assert!(decode_config_share_code("not-a-code").is_err());
-  assert!(decode_config_share_code("PHOINEXCFG1:%%%invalid%%%").is_err());
-  let code=encode_config_share_code("frame_pacer",&serde_json::json!({"enabled":true})).unwrap();
-  assert!(decode_config_share_code(&code.replace("PHOINEXCFG1:","PHOINEXCFG0:")).is_err());
- }
+mod config_share_code_tests {
+    use super::*;
+    #[test]
+    fn share_code_round_trips_feature_json() {
+        let config = serde_json::json!({"enabled":true,"target":144});
+        let code = encode_config_share_code("frame_pacer", &config).unwrap();
+        assert!(code.starts_with(CONFIG_SHARE_CODE_PREFIX));
+        let (id, decoded) = decode_config_share_code(&code).unwrap();
+        assert_eq!(id, "frame_pacer");
+        assert_eq!(decoded, config);
+    }
+    #[test]
+    fn share_code_rejects_unknown_features_and_malformed_input() {
+        assert!(encode_config_share_code("unknown_feature", &serde_json::json!({})).is_err());
+        assert!(decode_config_share_code("not-a-code").is_err());
+        assert!(decode_config_share_code("PHOINEXCFG1:%%%invalid%%%").is_err());
+        let code =
+            encode_config_share_code("frame_pacer", &serde_json::json!({"enabled":true})).unwrap();
+        assert!(decode_config_share_code(&code.replace("PHOINEXCFG1:", "PHOINEXCFG0:")).is_err());
+    }
 }
