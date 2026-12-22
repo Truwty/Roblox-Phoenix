@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/screenshot_effects.schema.json",
+  "title": "Screenshot Effects configuration",
+  "description": "Processes user-owned exported screenshot copies only. No shader injection or in-game overlay.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "neutral",
+        "high_contrast",
+        "warm",
+        "monochrome",
+        "custom"
+      ],
+      "default": "neutral"
+    },
+    "output_format": {
+      "type": "string",
+      "enum": [
+        "png",
+        "webp_lossless"
+      ],
+      "default": "png"
+    },
+    "quality": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 90
+    },
+    "strength": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 50
+    },
+    "process_queue_when_game_idle": {
+      "type": "boolean",
+      "default": true
+    },
+    "preserve_original": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    }
+  },
+  "required": [
+    "enabled",
+    "profile",
+    "output_format",
+    "quality",
+    "strength",
+    "process_queue_when_game_idle",
+    "preserve_original"
+  ]
+}
