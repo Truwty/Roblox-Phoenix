@@ -2,7 +2,7 @@
 
 //! Signed update manifest contracts. Network and swap operations are specified in ARCHITECTURE.md.
 
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, VerifyingKey};
 use semver::Version;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -38,7 +38,7 @@ pub fn verify_manifest_signature(
 ) -> Result<(), UpdateError> {
     let key = VerifyingKey::from_bytes(public_key_bytes).map_err(|_| UpdateError::InvalidSignature)?;
     let signature = Signature::from_bytes(signature_bytes);
-    key.verify(raw_manifest, &signature).map_err(|_| UpdateError::InvalidSignature)
+    key.verify_strict(raw_manifest, &signature).map_err(|_| UpdateError::InvalidSignature)
 }
 
 /// Computes the lowercase SHA-256 hex digest of an executable payload.
