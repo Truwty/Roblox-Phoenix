@@ -1638,14 +1638,16 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
-
     }
 
     #[cfg(windows)]
     fn toggle_input_guard(&mut self) {
         if self.input_guard.is_some() {
             self.input_guard = None;
-            self.set_status("Input Guard disabled; the keyboard hook has been removed.", false);
+            self.set_status(
+                "Input Guard disabled; the keyboard hook has been removed.",
+                false,
+            );
             return;
         }
 
@@ -1659,7 +1661,6 @@ impl PhenoixApp {
             }
             Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
         }
-
     }
 
     fn render_configuration(&mut self, ui: &mut egui::Ui) {

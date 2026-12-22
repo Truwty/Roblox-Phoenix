@@ -70,7 +70,10 @@ impl InputGuardSession {
             });
         }
 
-        Ok(Self { hook, _thread_bound: PhantomData })
+        Ok(Self {
+            hook,
+            _thread_bound: PhantomData,
+        })
     }
 
     pub fn is_active(&self) -> bool {
