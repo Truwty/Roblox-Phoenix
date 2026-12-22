@@ -189,12 +189,29 @@ fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
 }
 
 fn parse_sort_content(value: &Value) -> CatalogSortPage {
-    let mut games = Vec::new();
-    let mut container = value;
-    for key in ["games", "content", "items", "gameData", "data"] {
-        if let Some(list) = value.get(key).and_then(Value::as_array) {
-            for item in list {
-                if let Some(game) = parse_game(item) {
+    fn find_game_list<'a>(value: &'a Value, depth: usize) -> Option<&'a Vec<Value>> {
+        if depth > 3 {
+            return None;
+        }
+        for key in ["games", "content", "items", "gameData", "data"] {
+            let candidate = value.get(key)?;
+            if let Some(entries) = candidate.as_array() {
+                return Some(entries);
+            }
+            if candidate.is_object() {
+                if let Some(entries) = find_game_list(candidate, depth + 1) {
+                    return Some(entries);
+                }
+            }
+        }
+        None
+    }
+
+    let games = find_game_list(value, 0)
+        .map(|entries| {
+            let mut games = Vec::new();
+            for entry in entries {
+                if let Some(game) = parse_game(entry) {
                     if !games.iter().any(|existing: &CatalogGame| {
                         existing.universe_id == game.universe_id
                     }) {
@@ -202,13 +219,9 @@ fn parse_sort_content(value: &Value) -> CatalogSortPage {
                     }
                 }
             }
-            container = value;
-            break;
-        }
-        if let Some(nested) = value.get(key).filter(|entry| entry.is_object()) {
-            container = nested;
-        }
-    }
+            games
+        })
+        .unwrap_or_default();
 
     let next_page_token = [
         "nextSortContentPageToken",
@@ -218,7 +231,7 @@ fn parse_sort_content(value: &Value) -> CatalogSortPage {
         "nextCursor",
     ]
     .iter()
-    .find_map(|key| container.get(*key).and_then(Value::as_str))
+    .find_map(|key| value.get(*key).and_then(Value::as_str))
     .filter(|token| !token.is_empty())
     .map(ToOwned::to_owned);
 
