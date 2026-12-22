@@ -59,7 +59,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Frame Pacer | Local JSON settings can be saved; no FPS cap or ETW telemetry is active. | Settings only |
 | Phenoix Asset Packs | Imports hash-checked, data-only archives with a durable install journal; interrupted swaps roll back on next start and previous versions are retained as backups. Packs are unsigned. | Transactional importer |
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
-| Audio Bus | Reads and adjusts the official Roblox Player's active Core Audio session; other apps and system master volume are untouched. | Implemented |
+| Audio Bus | Reads/adjusts the official Roblox Player Core Audio session. Other apps and master volume remain untouched. | Source implemented; Windows CI pending |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
 | Input Guard | No keyboard hook is installed. | Planned |
 | Activity Sanitiser | No Discord RPC integration is active. | Planned |
@@ -185,14 +185,14 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [x] Add fixed-endpoint network diagnostics
 - [x] Add data-only theme and profile archive import
 - [x] Add Base → Account → Game local configuration inheritance
-- [x] Add Windows per-app volume settings shortcut
+- [ ] Verify Core Audio session control in the Windows x64 build and live mixer isolation test
 - [x] Add the DPAPI adapter foundation and security model
 - [x] Publish the 12-module implementation catalogue
-- [ ] Complete Windows broker, tray icon, single-instance mutex and SID-scoped IPC
+- [ ] Verify the broker/tray, protected mutex/pipe ACL, UI-worker nonce handshake and live broker lifecycle on Windows
 - [x] Complete the durable transaction journal and startup recovery
 - [ ] Implement remaining external runtimes (ETW telemetry, Input Guard and Discord presence)
 - [ ] Complete Core Audio session control and process management
-- [ ] Complete the signed single-EXE updater and rollback swapper
+- [ ] Pin the official update public key and implement/test the same-image rollback swapper; HTTPS staging download is implemented
 - [ ] Pass the 50-cycle Windows memory soak
 - [ ] Pass clean Windows 10 and Windows 11 release verification
 - [ ] Produce and sign the standalone release executable

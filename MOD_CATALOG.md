@@ -11,7 +11,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
 | Phenoix Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
-| Audio Bus | Reads/sets the active official Roblox Player Core Audio session volume; does not alter other apps or master volume. |
+| Audio Bus | Source implements active official Roblox Player Core Audio session read/set; Windows compile and live mixer-isolation test remain pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
 | Input Guard | Not implemented. |
 | Activity Sanitiser | Not implemented. |
@@ -21,7 +21,7 @@ The sections below describe target capability and safety boundaries. They are no
 | RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
 | Modpack Profiles | Unsigned JSON-only data archive importer using the same durable install journal and startup recovery. |
 
-The configuration editor supports Base → Account → Game JSON-object merging. Before saving a layer it validates the resulting merged configuration against the feature's embedded JSON Schema and safety invariants. Account/Game overrides may be partial; the resolved result must satisfy all required properties. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
+The configuration editor supports Base → Account → Game JSON-object merging. Before saving a layer it validates the resulting merged configuration against the feature's embedded JSON Schema and safety invariants. Account/Game overrides may be partial; the resolved result must satisfy all required properties. The Audio Bus uses Core Audio session volume for the official Roblox Player; Windows Settings remains a fallback shortcut. Unsigned pack hashes verify file integrity only, not publisher identity.
 
 ---
 
