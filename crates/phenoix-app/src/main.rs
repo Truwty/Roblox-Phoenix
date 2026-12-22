@@ -4380,6 +4380,7 @@ impl eframe::App for PhoinexApp {
                         },
                     );
                 });
+            });
 
         if let Some(started) = self.toast_at {
             let remaining = Duration::from_secs(4).saturating_sub(started.elapsed());
