@@ -11,18 +11,20 @@ use phenoix_diag::export::{ExportText, build_redacted_zip};
 #[cfg(windows)]
 use phenoix_ipc::BrokerCommand;
 use phenoix_launch::recover_incomplete_transactions;
+use std::collections::{HashMap, HashSet};
 #[cfg(windows)]
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::mpsc::{self, Receiver, TryRecvError},
+    sync::mpsc::{self, Receiver, Sender, TryRecvError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tracing_subscriber::EnvFilter;
 
 mod navigation;
+mod roblox_catalog;
 mod ui;
 
 use navigation::Section;
@@ -36,6 +38,18 @@ struct ScreenshotEntry {
     name: String,
     size_bytes: u64,
     modified_unix: u64,
+}
+
+#[derive(Debug)]
+enum CatalogWorkerMessage {
+    Discovered(Result<Vec<roblox_catalog::CatalogSort>, String>),
+    Searched {
+        query: String,
+        append: bool,
+        result: Result<roblox_catalog::CatalogSearchPage, String>,
+    },
+    GameImages(Vec<roblox_catalog::CatalogImage>),
+    SavedPlaceImages(Vec<roblox_catalog::CatalogImage>),
 }
 
 #[cfg(windows)]
@@ -311,6 +325,20 @@ struct PhoinexApp {
     last_export: Option<PathBuf>,
     network_results: Option<Vec<phenoix_mods::network::EndpointProbe>>,
     network_receiver: Option<Receiver<Vec<phenoix_mods::network::EndpointProbe>>>,
+    catalog_sender: Sender<CatalogWorkerMessage>,
+    catalog_receiver: Receiver<CatalogWorkerMessage>,
+    catalog_sorts: Vec<roblox_catalog::CatalogSort>,
+    catalog_games: Vec<roblox_catalog::CatalogGame>,
+    catalog_query: String,
+    catalog_next_page: Option<String>,
+    catalog_selected_sort: usize,
+    catalog_is_search: bool,
+    catalog_loading: bool,
+    catalog_requested: bool,
+    catalog_error: Option<String>,
+    catalog_images: HashMap<u64, egui::TextureHandle>,
+    saved_game_images: HashMap<u64, egui::TextureHandle>,
+    saved_icon_requested: HashSet<u64>,
     launch_profiles: Option<LaunchProfileStore>,
     launch_profile_error: Option<String>,
     launch_profile_name: String,
@@ -441,6 +469,8 @@ impl PhoinexApp {
             .filter(|path| !path.is_empty())
             .unwrap_or_else(|| default_screenshot_dir.to_string_lossy().into_owned());
 
+        let (catalog_sender, catalog_receiver) = mpsc::channel();
+
         Self {
             section: Section::Home,
             search_query: String::new(),
@@ -462,6 +492,20 @@ impl PhoinexApp {
             last_export: None,
             network_results: None,
             network_receiver: None,
+            catalog_sender,
+            catalog_receiver,
+            catalog_sorts: Vec::new(),
+            catalog_games: Vec::new(),
+            catalog_query: String::new(),
+            catalog_next_page: None,
+            catalog_selected_sort: 0,
+            catalog_is_search: false,
+            catalog_loading: false,
+            catalog_requested: false,
+            catalog_error: None,
+            catalog_images: HashMap::new(),
+            saved_game_images: HashMap::new(),
+            saved_icon_requested: HashSet::new(),
             launch_profiles,
             launch_profile_error,
             launch_profile_name: String::new(),
@@ -577,6 +621,260 @@ impl PhoinexApp {
                 self.set_status("The network-check worker stopped unexpectedly.", true);
             }
             Some(Err(TryRecvError::Empty)) | None => {}
+        }
+    }
+
+
+    fn start_catalog_discovery(&mut self, context: egui::Context, force: bool) {
+        if self.catalog_loading {
+            return;
+        }
+        if !force && self.catalog_requested {
+            return;
+        }
+
+        self.catalog_requested = true;
+        self.catalog_loading = true;
+        self.catalog_error = None;
+        self.catalog_is_search = false;
+        self.catalog_next_page = None;
+        self.set_status("Fetching live games from Roblox Discover…", false);
+
+        let sender = self.catalog_sender.clone();
+        let saved_place_ids = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|profile| profile.place_id)
+            .collect::<Vec<_>>();
+
+        let result = std::thread::Builder::new()
+            .name("phoinex-roblox-discover".to_owned())
+            .spawn(move || {
+                let discovery = roblox_catalog::discover_sorts();
+                let first_sort_games = discovery
+                    .as_ref()
+                    .ok()
+                    .and_then(|sorts| sorts.first())
+                    .map(|sort| sort.games.clone())
+                    .unwrap_or_default();
+
+                let _ = sender.send(CatalogWorkerMessage::Discovered(discovery));
+                context.request_repaint();
+
+                if !first_sort_games.is_empty() {
+                    let images = roblox_catalog::download_game_icons(&first_sort_games, 36);
+                    let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                    context.request_repaint();
+                }
+
+                if !saved_place_ids.is_empty() {
+                    let images =
+                        roblox_catalog::download_place_icons(&saved_place_ids, saved_place_ids.len());
+                    let _ = sender.send(CatalogWorkerMessage::SavedPlaceImages(images));
+                    context.request_repaint();
+                }
+            });
+
+        if let Err(error) = result {
+            self.catalog_loading = false;
+            self.catalog_error = Some(format!("Could not start the Roblox catalogue worker: {error}"));
+        }
+    }
+
+    fn start_catalog_search(
+        &mut self,
+        page_token: Option<String>,
+        append: bool,
+        context: egui::Context,
+    ) {
+        let query = self.catalog_query.trim().to_owned();
+        if query.is_empty() {
+            self.catalog_error = Some("Enter a game name to search Roblox.".to_owned());
+            return;
+        }
+        if self.catalog_loading {
+            return;
+        }
+
+        self.catalog_loading = true;
+        self.catalog_error = None;
+        self.catalog_is_search = true;
+        let sender = self.catalog_sender.clone();
+
+        let result = std::thread::Builder::new()
+            .name("phoinex-roblox-search".to_owned())
+            .spawn(move || {
+                let search = roblox_catalog::search_games(&query, page_token.as_deref());
+                let games = search
+                    .as_ref()
+                    .ok()
+                    .map(|page| page.games.clone())
+                    .unwrap_or_default();
+
+                let _ = sender.send(CatalogWorkerMessage::Searched {
+                    query,
+                    append,
+                    result: search,
+                });
+                context.request_repaint();
+
+                if !games.is_empty() {
+                    let images = roblox_catalog::download_game_icons(&games, 36);
+                    let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                    context.request_repaint();
+                }
+            });
+
+        if let Err(error) = result {
+            self.catalog_loading = false;
+            self.catalog_error = Some(format!("Could not start Roblox search: {error}"));
+        }
+    }
+
+    fn start_catalog_sort_images(
+        &self,
+        games: Vec<roblox_catalog::CatalogGame>,
+        context: egui::Context,
+    ) {
+        let sender = self.catalog_sender.clone();
+        let _ = std::thread::Builder::new()
+            .name("phoinex-roblox-game-icons".to_owned())
+            .spawn(move || {
+                let images = roblox_catalog::download_game_icons(&games, 36);
+                let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                context.request_repaint();
+            });
+    }
+
+    fn start_saved_place_images(&mut self, place_ids: Vec<u64>, context: egui::Context) {
+        let missing = place_ids
+            .into_iter()
+            .filter(|id| {
+                !self.saved_game_images.contains_key(id) && self.saved_icon_requested.insert(*id)
+            })
+            .collect::<Vec<_>>();
+        if missing.is_empty() {
+            return;
+        }
+
+        let sender = self.catalog_sender.clone();
+        let _ = std::thread::Builder::new()
+            .name("phoinex-roblox-saved-icons".to_owned())
+            .spawn(move || {
+                let images = roblox_catalog::download_place_icons(&missing, missing.len());
+                let _ = sender.send(CatalogWorkerMessage::SavedPlaceImages(images));
+                context.request_repaint();
+            });
+    }
+
+    fn collect_catalog_messages(&mut self, context: &egui::Context) {
+        loop {
+            match self.catalog_receiver.try_recv() {
+                Ok(CatalogWorkerMessage::Discovered(result)) => {
+                    self.catalog_loading = false;
+                    match result {
+                        Ok(sorts) => {
+                            self.catalog_error = None;
+                            self.catalog_sorts = sorts;
+                            if !self.catalog_is_search {
+                                self.catalog_selected_sort = 0;
+                                self.catalog_games = self
+                                    .catalog_sorts
+                                    .first()
+                                    .map(|sort| sort.games.clone())
+                                    .unwrap_or_default();
+                            }
+                            self.set_status("Roblox Discover catalogue loaded.", false);
+                        }
+                        Err(error) => {
+                            self.catalog_error = Some(error);
+                            self.set_status("Roblox Discover could not be loaded.", true);
+                        }
+                    }
+                }
+                Ok(CatalogWorkerMessage::Searched {
+                    query: _,
+                    append,
+                    result,
+                }) => match result {
+                    Ok(page) => {
+                        if append {
+                            for game in page.games {
+                                if !self.catalog_games.iter().any(|existing| {
+                                    existing.universe_id == game.universe_id
+                                }) {
+                                    self.catalog_games.push(game);
+                                }
+                            }
+                        } else {
+                            self.catalog_games = page.games;
+                        }
+                        self.catalog_next_page = page.next_page_token;
+                        self.catalog_error = None;
+                        self.catalog_loading = false;
+                        self.set_status("Roblox game search completed.", false);
+                    }
+                    Err(error) => {
+                        self.catalog_loading = false;
+                        self.catalog_error = Some(error);
+                        self.set_status("Roblox game search failed.", true);
+                    }
+                },
+                Ok(CatalogWorkerMessage::GameImages(images)) => {
+                    for image in images {
+                        if let Ok(decoded) = image::load_from_memory(&image.bytes) {
+                            let rgba = decoded.to_rgba8();
+                            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+                            let color_image = egui::ColorImage::from_rgba_unmultiplied(
+                                dimensions,
+                                rgba.as_raw(),
+                            );
+                            let texture = context.load_texture(
+                                format!("roblox-game-icon-{}", image.target_id),
+                                color_image,
+                                egui::TextureOptions::LINEAR,
+                            );
+                            self.catalog_images.insert(image.target_id, texture);
+                        }
+                    }
+                }
+                Ok(CatalogWorkerMessage::SavedPlaceImages(images)) => {
+                    for image in images {
+                        if let Ok(decoded) = image::load_from_memory(&image.bytes) {
+                            let rgba = decoded.to_rgba8();
+                            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+                            let color_image = egui::ColorImage::from_rgba_unmultiplied(
+                                dimensions,
+                                rgba.as_raw(),
+                            );
+                            let texture = context.load_texture(
+                                format!("roblox-saved-place-icon-{}", image.target_id),
+                                color_image,
+                                egui::TextureOptions::LINEAR,
+                            );
+                            self.saved_game_images.insert(image.target_id, texture);
+                        }
+                    }
+                }
+                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+            }
+        }
+    }
+
+    fn save_catalog_game(&mut self, game: &roblox_catalog::CatalogGame) {
+        let Some(store) = self.launch_profiles.as_mut() else {
+            self.set_status("Saved experience storage is unavailable.", true);
+            return;
+        };
+        match store.add_profile(&game.name, game.root_place_id) {
+            Ok(_) => {
+                self.saved_icon_requested.remove(&game.root_place_id);
+                self.set_status(format!("Saved {} to your library.", game.name), false);
+            }
+            Err(error) => self.set_status(error.to_string(), true),
         }
     }
 
