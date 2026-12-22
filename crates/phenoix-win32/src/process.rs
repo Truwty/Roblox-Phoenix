@@ -7,7 +7,7 @@
 use std::{mem::size_of, path::Path};
 use thiserror::Error;
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, GetLastError, FILETIME, HANDLE, HWND, LPARAM, INVALID_HANDLE_VALUE},
+    Foundation::{CloseHandle, FILETIME, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM},
     System::{
         Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
@@ -21,8 +21,8 @@ use windows_sys::Win32::{
         },
     },
     UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible,
-        SetForegroundWindow, ShowWindow, SW_RESTORE,
+        EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible, SW_RESTORE,
+        SetForegroundWindow, ShowWindow,
     },
 };
 
@@ -384,7 +384,6 @@ mod tests {
     }
 }
 
-
 /// Verified, read-only process telemetry for the official Roblox Player.
 #[derive(Debug, Clone, Copy)]
 pub struct ProcessMetrics {
@@ -407,7 +406,8 @@ fn uptime_seconds_from_creation(creation: FILETIME) -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos()
-        .min(u128::from(u64::MAX)) as u64 / 100;
+        .min(u128::from(u64::MAX)) as u64
+        / 100;
     let now = unix_100ns.saturating_add(WINDOWS_EPOCH_OFFSET_100NS);
     now.saturating_sub(filetime_value(creation)) / 10_000_000
 }
@@ -444,7 +444,9 @@ pub fn read_running_roblox_metrics() -> Result<Vec<ProcessMetrics>, PriorityErro
         let mut kernel = unsafe { std::mem::zeroed::<FILETIME>() };
         let mut user = unsafe { std::mem::zeroed::<FILETIME>() };
         // SAFETY: guard owns a limited-query process handle and all output pointers are valid.
-        if unsafe { GetProcessTimes(handle, &mut creation, &mut _exit, &mut kernel, &mut user) } == 0 {
+        if unsafe { GetProcessTimes(handle, &mut creation, &mut _exit, &mut kernel, &mut user) }
+            == 0
+        {
             return Err(last_error("GetProcessTimes"));
         }
 
@@ -460,7 +462,8 @@ pub fn read_running_roblox_metrics() -> Result<Vec<ProcessMetrics>, PriorityErro
                 (&mut memory as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
                 memory.cb,
             )
-        } == 0 {
+        } == 0
+        {
             return Err(last_error("GetProcessMemoryInfo"));
         }
 

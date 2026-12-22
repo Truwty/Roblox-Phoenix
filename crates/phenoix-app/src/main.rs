@@ -63,7 +63,6 @@ struct ScreenshotEntry {
     modified_unix: u64,
 }
 
-
 #[cfg(windows)]
 #[derive(Debug, Clone)]
 struct MonitorRow {
@@ -1312,13 +1311,14 @@ impl PhoinexApp {
         self.set_status(format!("Screenshot: {}", path.display()), false);
     }
 
-
-
     #[cfg(windows)]
     fn refresh_process_metrics(&mut self) {
         use std::collections::HashSet;
 
-        if self.last_process_refresh.is_some_and(|last| last.elapsed() < Duration::from_millis(850)) {
+        if self
+            .last_process_refresh
+            .is_some_and(|last| last.elapsed() < Duration::from_millis(850))
+        {
             return;
         }
         self.last_process_refresh = Some(Instant::now());
@@ -1331,10 +1331,8 @@ impl PhoinexApp {
 
                 for metric in metrics {
                     active_processes.insert(metric.process_id);
-                    let cpu_percent = self
-                        .process_cpu_samples
-                        .get(&metric.process_id)
-                        .and_then(|(previous_time, previous_cpu)| {
+                    let cpu_percent = self.process_cpu_samples.get(&metric.process_id).and_then(
+                        |(previous_time, previous_cpu)| {
                             let elapsed = now.duration_since(*previous_time).as_secs_f64();
                             if elapsed <= 0.001 {
                                 None
@@ -1342,11 +1340,10 @@ impl PhoinexApp {
                                 let delta = metric.cpu_time_100ns.saturating_sub(*previous_cpu);
                                 Some((delta as f64 / 10_000_000.0 / elapsed * 100.0) as f32)
                             }
-                        });
-                    self.process_cpu_samples.insert(
-                        metric.process_id,
-                        (now, metric.cpu_time_100ns),
+                        },
                     );
+                    self.process_cpu_samples
+                        .insert(metric.process_id, (now, metric.cpu_time_100ns));
 
                     let history = self
                         .process_cpu_history
@@ -1377,7 +1374,8 @@ impl PhoinexApp {
                 self.monitor_rows.clear();
                 self.process_cpu_samples.clear();
                 self.process_cpu_history.clear();
-                self.monitor_error = Some("No verified official Roblox Player process is running.".to_owned());
+                self.monitor_error =
+                    Some("No verified official Roblox Player process is running.".to_owned());
             }
             Err(error) => {
                 self.monitor_error = Some(format!("Process telemetry is unavailable: {error}"));
@@ -1388,7 +1386,10 @@ impl PhoinexApp {
     #[cfg(windows)]
     fn focus_roblox(&mut self) {
         match phenoix_win32::process::focus_running_roblox() {
-            Ok(()) => self.set_status("Requested Windows focus for the verified Roblox Player window.", false),
+            Ok(()) => self.set_status(
+                "Requested Windows focus for the verified Roblox Player window.",
+                false,
+            ),
             Err(error) => self.set_status(format!("Could not focus Roblox: {error}"), true),
         }
     }
@@ -1403,7 +1404,9 @@ impl PhoinexApp {
                         self.audio_volume_percent = 0.0;
                         self.set_status("Muted the Roblox Player audio session only.", false);
                     }
-                    Err(error) => self.set_status(format!("Could not mute Roblox audio: {error}"), true),
+                    Err(error) => {
+                        self.set_status(format!("Could not mute Roblox audio: {error}"), true)
+                    }
                 }
             }
             Ok(_) => {
@@ -1413,10 +1416,15 @@ impl PhoinexApp {
                         self.audio_volume_percent = f32::from(restore);
                         self.set_status(format!("Restored Roblox Player audio to {restore}%. Other applications were not changed."), false);
                     }
-                    Err(error) => self.set_status(format!("Could not restore Roblox audio: {error}"), true),
+                    Err(error) => {
+                        self.set_status(format!("Could not restore Roblox audio: {error}"), true)
+                    }
                 }
             }
-            Err(error) => self.set_status(format!("Could not read the Roblox audio session: {error}"), true),
+            Err(error) => self.set_status(
+                format!("Could not read the Roblox audio session: {error}"),
+                true,
+            ),
         }
     }
 
@@ -1432,7 +1440,14 @@ impl PhoinexApp {
             if ui.button("Mute / restore audio").clicked() {
                 self.toggle_roblox_mute();
             }
-            if ui.button(if self.hud_open { "HUD is open" } else { "Open second-screen HUD" }).clicked() {
+            if ui
+                .button(if self.hud_open {
+                    "HUD is open"
+                } else {
+                    "Open second-screen HUD"
+                })
+                .clicked()
+            {
                 self.hud_open = true;
             }
             if ui.button("Refresh now").clicked() {
@@ -1445,7 +1460,11 @@ impl PhoinexApp {
         if let Some(error) = &self.monitor_error {
             empty_panel(ui, "Roblox Player not detected", error);
         } else if self.monitor_rows.is_empty() {
-            empty_panel(ui, "Waiting for telemetry", "Start the official Roblox Player to see process metrics here.");
+            empty_panel(
+                ui,
+                "Waiting for telemetry",
+                "Start the official Roblox Player to see process metrics here.",
+            );
         }
 
         for row in self.monitor_rows.clone() {
@@ -1456,7 +1475,12 @@ impl PhoinexApp {
                 .inner_margin(16.0)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("ROBLOX PLAYER").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                        ui.label(
+                            RichText::new("ROBLOX PLAYER")
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(255, 122, 26)),
+                        );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let (label, color) = if row.metrics.is_foreground {
                                 ("FOREGROUND", Color32::from_rgb(133, 176, 137))
@@ -1466,16 +1490,49 @@ impl PhoinexApp {
                             ui.label(RichText::new(label).small().strong().color(color));
                         });
                     });
-                    ui.label(RichText::new(format!("PID {}", row.metrics.process_id)).small().monospace().color(Color32::from_rgb(165, 154, 143)));
+                    ui.label(
+                        RichText::new(format!("PID {}", row.metrics.process_id))
+                            .small()
+                            .monospace()
+                            .color(Color32::from_rgb(165, 154, 143)),
+                    );
                     ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
-                        metric_card(ui, "CPU · ONE CORE", &row.cpu_percent.map(|value| format!("{value:.1}%")).unwrap_or_else(|| "—".to_owned()), "Process CPU time delta");
-                        metric_card(ui, "WORKING SET", &format_bytes(row.metrics.working_set_bytes), "Resident memory");
-                        metric_card(ui, "UPTIME", &format_duration(row.metrics.uptime_seconds), "Since process start");
+                        metric_card(
+                            ui,
+                            "CPU · ONE CORE",
+                            &row.cpu_percent
+                                .map(|value| format!("{value:.1}%"))
+                                .unwrap_or_else(|| "—".to_owned()),
+                            "Process CPU time delta",
+                        );
+                        metric_card(
+                            ui,
+                            "WORKING SET",
+                            &format_bytes(row.metrics.working_set_bytes),
+                            "Resident memory",
+                        );
+                        metric_card(
+                            ui,
+                            "UPTIME",
+                            &format_duration(row.metrics.uptime_seconds),
+                            "Since process start",
+                        );
                     });
                     ui.add_space(6.0);
-                    ui.label(RichText::new(format!("CPU history  {}", sparkline(&row.cpu_history))).monospace().color(Color32::from_rgb(255, 122, 26)));
-                    ui.label(RichText::new(format!("Private bytes · {}", format_bytes(row.metrics.private_bytes))).small().color(Color32::from_rgb(165, 154, 143)));
+                    ui.label(
+                        RichText::new(format!("CPU history  {}", sparkline(&row.cpu_history)))
+                            .monospace()
+                            .color(Color32::from_rgb(255, 122, 26)),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "Private bytes · {}",
+                            format_bytes(row.metrics.private_bytes)
+                        ))
+                        .small()
+                        .color(Color32::from_rgb(165, 154, 143)),
+                    );
                 });
             ui.add_space(8.0);
         }
@@ -1506,7 +1563,8 @@ impl PhoinexApp {
         let title = "Phoinex · Live HUD";
         let viewport = egui::ViewportId::from_hash_of("phoinex-live-hud");
         let rows = self.monitor_rows.clone();
-        let account = self.active_profile()
+        let account = self
+            .active_profile()
             .map(|profile| profile.display_name)
             .unwrap_or_else(|| "No local profile".to_owned());
         let mut close_requested = false;
@@ -1524,29 +1582,84 @@ impl PhoinexApp {
                     close_requested = true;
                 }
                 egui::CentralPanel::default()
-                    .frame(egui::Frame::new().fill(Color32::from_rgb(15, 13, 12)).inner_margin(14.0))
+                    .frame(
+                        egui::Frame::new()
+                            .fill(Color32::from_rgb(15, 13, 12))
+                            .inner_margin(14.0),
+                    )
                     .show(hud, |hud| {
                         hud.horizontal(|hud| {
-                            hud.label(RichText::new("✦ PHOINEX").strong().color(Color32::from_rgb(255, 122, 26)));
+                            hud.label(
+                                RichText::new("✦ PHOINEX")
+                                    .strong()
+                                    .color(Color32::from_rgb(255, 122, 26)),
+                            );
                             hud.with_layout(egui::Layout::right_to_left(Align::Center), |hud| {
-                                hud.label(RichText::new("LIVE").small().strong().color(Color32::from_rgb(133, 176, 137)));
+                                hud.label(
+                                    RichText::new("LIVE")
+                                        .small()
+                                        .strong()
+                                        .color(Color32::from_rgb(133, 176, 137)),
+                                );
                             });
                         });
                         hud.separator();
-                        hud.label(RichText::new(account).strong().color(Color32::from_rgb(245, 239, 230)));
+                        hud.label(
+                            RichText::new(account)
+                                .strong()
+                                .color(Color32::from_rgb(245, 239, 230)),
+                        );
                         if let Some(row) = rows.first() {
                             hud.horizontal_wrapped(|hud| {
-                                hud.label(RichText::new(format!("CPU {}", row.cpu_percent.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_owned()))).monospace());
-                                hud.label(RichText::new(format!("RAM {}", format_bytes(row.metrics.working_set_bytes))).monospace());
+                                hud.label(
+                                    RichText::new(format!(
+                                        "CPU {}",
+                                        row.cpu_percent
+                                            .map(|v| format!("{v:.1}%"))
+                                            .unwrap_or_else(|| "—".to_owned())
+                                    ))
+                                    .monospace(),
+                                );
+                                hud.label(
+                                    RichText::new(format!(
+                                        "RAM {}",
+                                        format_bytes(row.metrics.working_set_bytes)
+                                    ))
+                                    .monospace(),
+                                );
                             });
-                            hud.label(RichText::new(format!("UPTIME {}", format_duration(row.metrics.uptime_seconds))).monospace().color(Color32::from_rgb(165, 154, 143)));
-                            hud.label(RichText::new(if row.metrics.is_foreground { "WINDOW · FOREGROUND" } else { "WINDOW · BACKGROUND" }).small().color(Color32::from_rgb(165, 154, 143)));
-                            hud.label(RichText::new(sparkline(&row.cpu_history)).monospace().color(Color32::from_rgb(255, 122, 26)));
+                            hud.label(
+                                RichText::new(format!(
+                                    "UPTIME {}",
+                                    format_duration(row.metrics.uptime_seconds)
+                                ))
+                                .monospace()
+                                .color(Color32::from_rgb(165, 154, 143)),
+                            );
+                            hud.label(
+                                RichText::new(if row.metrics.is_foreground {
+                                    "WINDOW · FOREGROUND"
+                                } else {
+                                    "WINDOW · BACKGROUND"
+                                })
+                                .small()
+                                .color(Color32::from_rgb(165, 154, 143)),
+                            );
+                            hud.label(
+                                RichText::new(sparkline(&row.cpu_history))
+                                    .monospace()
+                                    .color(Color32::from_rgb(255, 122, 26)),
+                            );
                         } else {
                             hud.label("Roblox Player not detected.");
                         }
                         hud.separator();
-                        hud.label(RichText::new("FPS —     GAME PING —     AFK —").small().monospace().color(Color32::from_rgb(165, 154, 143)));
+                        hud.label(
+                            RichText::new("FPS —     GAME PING —     AFK —")
+                                .small()
+                                .monospace()
+                                .color(Color32::from_rgb(165, 154, 143)),
+                        );
                         if hud.button("Close HUD").clicked() {
                             close_requested = true;
                         }
@@ -1569,10 +1682,21 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("DISCORD SUPPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("DISCORD SUPPORT")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.add_space(5.0);
-                ui.label(RichText::new("Announcements, help and community discussion.").color(Color32::from_rgb(245, 239, 230)));
-                ui.hyperlink_to("Join the Phoinex Discord support server", "https://discord.gg/Qbgcjfk5S7");
+                ui.label(
+                    RichText::new("Announcements, help and community discussion.")
+                        .color(Color32::from_rgb(245, 239, 230)),
+                );
+                ui.hyperlink_to(
+                    "Join the Phoinex Discord support server",
+                    "https://discord.gg/Qbgcjfk5S7",
+                );
             });
         ui.add_space(10.0);
         egui::Frame::new()
@@ -1581,10 +1705,21 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("YAPIN SUPPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("YAPIN SUPPORT")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.add_space(5.0);
-                ui.label(RichText::new("A second support and community destination.").color(Color32::from_rgb(245, 239, 230)));
-                ui.hyperlink_to("Open the Phoinex Yapin server", "https://yapin.gg/invite/SNZR");
+                ui.label(
+                    RichText::new("A second support and community destination.")
+                        .color(Color32::from_rgb(245, 239, 230)),
+                );
+                ui.hyperlink_to(
+                    "Open the Phoinex Yapin server",
+                    "https://yapin.gg/invite/SNZR",
+                );
             });
         ui.add_space(14.0);
         egui::Frame::new()
@@ -1593,9 +1728,17 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("ROBLOX COMMUNITIES").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("ROBLOX COMMUNITIES")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.label("Browse and manage Roblox communities on Roblox itself.");
-                ui.hyperlink_to("Open official Roblox Communities", "https://www.roblox.com/communities");
+                ui.hyperlink_to(
+                    "Open official Roblox Communities",
+                    "https://www.roblox.com/communities",
+                );
             });
     }
 
@@ -1609,7 +1752,12 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("ROBLOX AVATAR SHOP").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("ROBLOX AVATAR SHOP")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.add_space(6.0);
                 ui.label("Browse avatar items and accessories on the official Roblox website.");
                 ui.hyperlink_to("Open Roblox Marketplace", "https://www.roblox.com/catalog");
@@ -1621,10 +1769,18 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("CREATOR STORE").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("CREATOR STORE")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.add_space(6.0);
                 ui.label("Creator assets and tools stay on Roblox's official destination.");
-                ui.hyperlink_to("Open Roblox Creator Store", "https://create.roblox.com/store");
+                ui.hyperlink_to(
+                    "Open Roblox Creator Store",
+                    "https://create.roblox.com/store",
+                );
             });
     }
 
@@ -1638,7 +1794,12 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("ROBLOX MESSAGES").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(
+                    RichText::new("ROBLOX MESSAGES")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 122, 26)),
+                );
                 ui.add_space(6.0);
                 ui.label("Open the official Roblox messaging destination in your default browser.");
                 ui.hyperlink_to("Open Roblox Messages", "https://www.roblox.com/messages");
@@ -1651,11 +1812,19 @@ impl PhoinexApp {
         ui.add_space(12.0);
 
         let accounts = self.profiles();
-        let games = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
+        let games = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default();
         let mut found = false;
 
         for profile in accounts {
-            let haystack = format!("{} {} {}", profile.display_name, profile.username, profile.user_id).to_ascii_lowercase();
+            let haystack = format!(
+                "{} {} {}",
+                profile.display_name, profile.username, profile.user_id
+            )
+            .to_ascii_lowercase();
             if haystack.contains(query) {
                 found = true;
                 egui::Frame::new()
@@ -1667,7 +1836,14 @@ impl PhoinexApp {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(RichText::new(&profile.display_name).strong());
-                                ui.label(RichText::new(format!("@{} · {}", profile.username, profile.user_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                                ui.label(
+                                    RichText::new(format!(
+                                        "@{} · {}",
+                                        profile.username, profile.user_id
+                                    ))
+                                    .small()
+                                    .color(Color32::from_rgb(165, 154, 143)),
+                                );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 if ui.button("Open Players").clicked() {
@@ -1693,7 +1869,11 @@ impl PhoinexApp {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(RichText::new(&game.name).strong());
-                                ui.label(RichText::new(format!("Public place ID · {}", game.place_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                                ui.label(
+                                    RichText::new(format!("Public place ID · {}", game.place_id))
+                                        .small()
+                                        .color(Color32::from_rgb(165, 154, 143)),
+                                );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 if primary_button(ui, "Launch") {
@@ -1734,7 +1914,11 @@ impl PhoinexApp {
         }
 
         if !found {
-            empty_panel(ui, "No local matches", "Try a saved account label, saved experience name, place ID or Phoinex tool name.");
+            empty_panel(
+                ui,
+                "No local matches",
+                "Try a saved account label, saved experience name, place ID or Phoinex tool name.",
+            );
         }
     }
 
@@ -1796,8 +1980,11 @@ impl PhoinexApp {
                 });
             });
 
-
-        let saved_experiences = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
+        let saved_experiences = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default();
         if !saved_experiences.is_empty() {
             ui.add_space(16.0);
             egui::Frame::new()
@@ -1806,13 +1993,22 @@ impl PhoinexApp {
                 .corner_radius(egui::CornerRadius::same(8))
                 .inner_margin(16.0)
                 .show(ui, |ui| {
-                    ui.label(RichText::new("CONTINUE PLAYING").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                    ui.label(
+                        RichText::new("CONTINUE PLAYING")
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(255, 122, 26)),
+                    );
                     ui.add_space(8.0);
                     for game in saved_experiences.iter().take(3) {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(RichText::new(&game.name).strong());
-                                ui.label(RichText::new(format!("Public place ID · {}", game.place_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                                ui.label(
+                                    RichText::new(format!("Public place ID · {}", game.place_id))
+                                        .small()
+                                        .color(Color32::from_rgb(165, 154, 143)),
+                                );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 if primary_button(ui, "Launch") {
@@ -3028,10 +3224,13 @@ impl eframe::App for PhoinexApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.collect_network_probe();
         if self.brand_texture.is_none() {
-            if let Ok(decoded) = image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png")) {
+            if let Ok(decoded) =
+                image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
+            {
                 let rgba = decoded.to_rgba8();
                 let dimensions = [rgba.width() as usize, rgba.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+                let color_image =
+                    egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
                 self.brand_texture = Some(ui.ctx().load_texture(
                     "phoinex-brand-mark",
                     color_image,
@@ -3310,11 +3509,23 @@ impl eframe::App for PhoinexApp {
                             .corner_radius(egui::CornerRadius::same(8))
                             .inner_margin(12.0)
                             .show(toast_ui, |toast_ui| {
-                                toast_ui.label(RichText::new(if is_error { "ACTION NEEDS ATTENTION" } else { "PHOINEX" }).small().strong().color(accent));
-                                toast_ui.label(RichText::new(message).color(Color32::from_rgb(245, 239, 230)));
+                                toast_ui.label(
+                                    RichText::new(if is_error {
+                                        "ACTION NEEDS ATTENTION"
+                                    } else {
+                                        "PHOINEX"
+                                    })
+                                    .small()
+                                    .strong()
+                                    .color(accent),
+                                );
+                                toast_ui.label(
+                                    RichText::new(message).color(Color32::from_rgb(245, 239, 230)),
+                                );
                             });
                     });
-                ui.ctx().request_repaint_after(remaining.min(Duration::from_millis(250)));
+                ui.ctx()
+                    .request_repaint_after(remaining.min(Duration::from_millis(250)));
             }
         }
 
@@ -3344,7 +3555,6 @@ fn dirs_pictures() -> PathBuf {
         .join("Pictures")
 }
 
-
 fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
     let hours = (seconds % 86_400) / 3_600;
@@ -3364,10 +3574,13 @@ fn format_duration(seconds: u64) -> String {
 #[cfg(windows)]
 fn sparkline(values: &[f32]) -> String {
     const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-    values.iter().map(|value| {
-        let index = ((*value / 100.0).clamp(0.0, 1.0) * 7.0).round() as usize;
-        BARS[index]
-    }).collect()
+    values
+        .iter()
+        .map(|value| {
+            let index = ((*value / 100.0).clamp(0.0, 1.0) * 7.0).round() as usize;
+            BARS[index]
+        })
+        .collect()
 }
 
 fn format_bytes(bytes: u64) -> String {
