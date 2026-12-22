@@ -3603,7 +3603,11 @@ impl PhoinexApp {
             .and_then(LaunchProfileStore::active_profile_id);
 
         if let Some(selected_id) = self.selected_game_id {
-            if let Some(game) = profiles.iter().find(|profile| profile.id == selected_id).cloned() {
+            if let Some(game) = profiles
+                .iter()
+                .find(|profile| profile.id == selected_id)
+                .cloned()
+            {
                 if ui.button("← Back to library").clicked() {
                     self.selected_game_id = None;
                 }
@@ -3649,16 +3653,15 @@ impl PhoinexApp {
 
                 ui.add_space(14.0);
                 ui.horizontal(|stats| {
-                    metric_card(
-                        stats,
-                        "SHORTCUT TYPE",
-                        "PUBLIC",
-                        "Place ID only",
-                    );
+                    metric_card(stats, "SHORTCUT TYPE", "PUBLIC", "Place ID only");
                     metric_card(
                         stats,
                         "LAST LAUNCH",
-                        if game.last_launched_at_unix > 0 { "PLAYED" } else { "NOT YET" },
+                        if game.last_launched_at_unix > 0 {
+                            "PLAYED"
+                        } else {
+                            "NOT YET"
+                        },
                         if game.last_launched_at_unix > 0 {
                             "A successful launch is recorded"
                         } else {
@@ -3668,7 +3671,11 @@ impl PhoinexApp {
                     metric_card(
                         stats,
                         "LIBRARY STATUS",
-                        if active_id == Some(game.id) { "SELECTED" } else { "SAVED" },
+                        if active_id == Some(game.id) {
+                            "SELECTED"
+                        } else {
+                            "SAVED"
+                        },
                         "Stored locally on this PC",
                     );
                 });
@@ -3754,20 +3761,19 @@ impl PhoinexApp {
                                 .hint_text("Numeric place ID"),
                         );
                     });
-                    form.with_layout(
-                        egui::Layout::bottom_up(Align::Min),
-                        |form| {
-                            if primary_button(form, "Add to library") {
-                                self.add_launch_profile();
-                            }
-                        },
-                    );
+                    form.with_layout(egui::Layout::bottom_up(Align::Min), |form| {
+                        if primary_button(form, "Add to library") {
+                            self.add_launch_profile();
+                        }
+                    });
                 });
                 form.add_space(6.0);
                 form.label(
-                    RichText::new("Public place IDs only. Private-server access codes are not accepted.")
-                        .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                    RichText::new(
+                        "Public place IDs only. Private-server access codes are not accepted.",
+                    )
+                    .small()
+                    .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
 
@@ -3779,14 +3785,11 @@ impl PhoinexApp {
                     .strong()
                     .color(Color32::from_rgb(246, 179, 69)),
             );
-            heading.with_layout(
-                egui::Layout::right_to_left(Align::Center),
-                |heading| {
-                    if heading.link("Clear selection").clicked() {
-                        self.selected_game_id = None;
-                    }
-                },
-            );
+            heading.with_layout(egui::Layout::right_to_left(Align::Center), |heading| {
+                if heading.link("Clear selection").clicked() {
+                    self.selected_game_id = None;
+                }
+            });
         });
         ui.add_space(9.0);
 
@@ -3816,11 +3819,8 @@ impl PhoinexApp {
                                 egui::vec2(card.available_width(), 54.0),
                                 egui::Sense::hover(),
                             );
-                            card.painter().rect_filled(
-                                cover,
-                                egui::CornerRadius::same(7),
-                                accent,
-                            );
+                            card.painter()
+                                .rect_filled(cover, egui::CornerRadius::same(7), accent);
                             card.painter().circle_stroke(
                                 cover.right_top() + egui::vec2(-31.0, 27.0),
                                 20.0,
@@ -4411,9 +4411,7 @@ impl eframe::App for PhoinexApp {
                                     .strong()
                                     .color(accent),
                                 );
-                                toast_ui.label(
-                                    RichText::new(message).color(text),
-                                );
+                                toast_ui.label(RichText::new(message).color(text));
                             });
                     });
                 ui.ctx()
