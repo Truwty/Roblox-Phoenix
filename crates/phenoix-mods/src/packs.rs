@@ -126,11 +126,24 @@ pub fn install_archive(
     fs::create_dir_all(data_root)?;
     let canonical_data_root = fs::canonicalize(data_root)?;
     let requested_pack_root = data_root.join(expected_kind.directory());
-    fs::create_dir_all(&requested_pack_root)?;
 
-    // Never follow a redirected themes/modpacks directory outside the app's own storage.
+    // Inspect the final path component before creating anything so a dangling symlink
+    // cannot cause directory creation outside the application data root.
+    match fs::symlink_metadata(&requested_pack_root) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(PackError::UnsafePath);
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(&requested_pack_root)?;
+        }
+        Err(error) => return Err(PackError::Io(error)),
+    }
+
+    // Re-check after creation and use the canonical path for all subsequent writes.
     let pack_metadata = fs::symlink_metadata(&requested_pack_root)?;
-    if pack_metadata.file_type().is_symlink() {
+    if pack_metadata.file_type().is_symlink() || !pack_metadata.is_dir() {
         return Err(PackError::UnsafePath);
     }
     let pack_root = fs::canonicalize(&requested_pack_root)?;
