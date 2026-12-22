@@ -4,7 +4,12 @@
 //! Safe wrappers around Windows' registered URI handler for the official Roblox application.
 //! This module does not inspect Roblox files, process memory, cookies or authentication state.
 
-use std::{ffi::OsStr, iter::once, os::windows::ffi::OsStrExt, ptr::{null, null_mut}};
+use std::{
+    ffi::OsStr,
+    iter::once,
+    os::windows::ffi::OsStrExt,
+    ptr::{null, null_mut},
+};
 use thiserror::Error;
 use windows_sys::Win32::{
     Foundation::GetLastError,
