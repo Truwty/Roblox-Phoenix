@@ -11,7 +11,7 @@ use thiserror::Error;
 use url::Url;
 
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
-pub const MAX_EXECUTABLE_BYTES: u64 = 512 * 1024 * 1024;
+pub const MAX_EXECUTABLE_BYTES: u64 = 80 * 1024 * 1024;
 pub const MAX_RELEASE_NOTES_BYTES: usize = 8 * 1024;
 pub const MAX_REDIRECTS: u32 = 5;
 
@@ -559,6 +559,34 @@ mod tests {
             )
             .unwrap_err(),
             UpdateError::ManifestTooLarge
+        );
+    }
+
+    #[test]
+    fn rejects_executables_over_the_configured_size_limit() {
+        let payload = b"synthetic";
+        let (raw, signature, public_key) = signed_manifest(
+            "0.2.0",
+            19041,
+            "https://github.com/Truwty/app/releases/download/v0.2.0/app.exe",
+            payload,
+        );
+        let mut manifest = serde_json::from_slice::<serde_json::Value>(&raw).unwrap();
+        manifest["exe_size"] = serde_json::Value::from(MAX_EXECUTABLE_BYTES + 1);
+        let raw = serde_json::to_vec(&manifest).unwrap();
+        let key = SigningKey::from_bytes(&[7u8; 32]);
+        let signature = key.sign(&raw).to_bytes();
+
+        assert_eq!(
+            verify_and_parse_manifest(
+                &raw,
+                &signature,
+                &public_key,
+                &Version::parse("0.1.0").unwrap(),
+                19045
+            )
+            .unwrap_err(),
+            UpdateError::ExecutableTooLarge
         );
     }
 

@@ -300,7 +300,7 @@ A detached Ed25519 signature covers the exact raw bytes of update-manifest.json.
       "release_notes": "..."
     }
 
-The example host is not a real download endpoint. Production metadata must use the project's HTTPS release host, allowlisted by the client. Enforce maximum executable size (initial policy: 80 MiB), exact byte count, SHA-256, supported OS build and SemVer non-downgrade. Reject redirects to non-allowlisted hosts.
+The example host is not a real download endpoint. Production metadata must use the project's HTTPS release host, allowlisted by the client. Enforce maximum executable size (policy: 80 MiB), exact byte count, SHA-256, supported OS build and SemVer non-downgrade. Reject redirects to non-allowlisted hosts.
 
 ### Safe swap
 
