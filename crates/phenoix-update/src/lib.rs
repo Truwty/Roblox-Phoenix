@@ -43,6 +43,11 @@ pub fn verify_manifest_signature(
 
 /// Computes the lowercase SHA-256 hex digest of an executable payload.
 pub fn sha256_hex(payload: &[u8]) -> String {
+    use std::fmt::Write as _;
     let digest = Sha256::digest(payload);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    let mut output = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
 }
