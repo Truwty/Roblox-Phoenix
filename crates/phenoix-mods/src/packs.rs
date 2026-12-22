@@ -203,11 +203,30 @@ fn read_and_validate_archive(
         .map(|entry| entry.path.clone())
         .chain(std::iter::once("manifest.json".to_owned()))
         .collect();
-    for name in archive.file_names() {
-        if name.ends_with('/') {
+    let mut seen_archive_names = BTreeSet::new();
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index)?;
+        let name = entry.name().to_owned();
+        if !seen_archive_names.insert(name.to_ascii_lowercase()) {
+            return Err(PackError::InvalidManifest);
+        }
+        if entry.is_symlink() {
+            return Err(PackError::UnsupportedFile);
+        }
+        if entry.is_dir() {
+            let directory = name.trim_end_matches('/');
+            let _ = validate_relative_path(directory)?;
+            let prefix = format!("{directory}/");
+            if !expected_paths.iter().any(|path| path.starts_with(&prefix)) {
+                return Err(PackError::UnexpectedFile);
+            }
             continue;
         }
-        if !expected_paths.contains(name) {
+        if !entry.is_file() {
+            return Err(PackError::UnsupportedFile);
+        }
+        let _ = validate_relative_path(&name)?;
+        if !expected_paths.contains(&name) {
             return Err(PackError::UnexpectedFile);
         }
     }
@@ -416,6 +435,49 @@ mod tests {
             second_contents
         );
 
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn archive_install_rejects_symbolic_links() {
+        use std::io::{Cursor, Write};
+        use zip::{write::SimpleFileOptions, ZipWriter};
+
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-link-{nonce}"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-link-{nonce}.phenoixpack"));
+        let target = b"../outside.json";
+        let manifest = PackManifest {
+            format_version: 1,
+            id: "linked-theme".to_owned(),
+            name: "Linked Theme".to_owned(),
+            version: "1.0.0".to_owned(),
+            kind: PackKind::Theme,
+            files: vec![PackFile {
+                path: "theme.json".to_owned(),
+                size_bytes: target.len() as u64,
+                sha256: format!("{:x}", Sha256::digest(target)),
+            }],
+        };
+        let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
+        writer
+            .start_file("manifest.json", SimpleFileOptions::default())
+            .expect("start manifest");
+        writer
+            .write_all(&serde_json::to_vec(&manifest).expect("manifest"))
+            .expect("write manifest");
+        writer
+            .add_symlink("theme.json", "../outside.json", SimpleFileOptions::default())
+            .expect("write symlink");
+        fs::write(&archive, writer.finish().expect("finish").into_inner())
+            .expect("write archive");
+
+        assert!(matches!(
+            install_archive(&archive, &root, PackKind::Theme),
+            Err(PackError::UnsupportedFile)
+        ));
+        assert!(!root.join("themes").join("linked-theme").exists());
         let _ = fs::remove_file(archive);
         let _ = fs::remove_dir_all(root);
     }
