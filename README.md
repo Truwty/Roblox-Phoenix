@@ -61,7 +61,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
 | Audio Bus | Reads/adjusts the official Roblox Player Core Audio session. Other apps and master volume remain untouched. | Source implemented; Windows CI pending |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
-| Input Guard | No keyboard hook is installed. | Planned |
+| Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Source implemented; Windows CI pending |
 | Activity Sanitiser | No Discord RPC integration is active. | Planned |
 | Screenshot Vault | Lists up to 500 images in one user-selected folder. | Basic gallery |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
@@ -87,6 +87,7 @@ The current app has usable local-first tools:
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
 - **Audio Bus:** read and adjust the official Roblox Player's active Windows audio session. Other applications and the system master volume are left untouched; Windows still owns the session.
+- **Input Guard:** optionally block only the left/right Windows keys while the official Roblox Player is foreground. The hook is removed when disabled or the UI closes; no other key events are logged or stored.
 - **RAM Parker:** optionally lower the official Roblox Player process to below-normal priority for the current session. The previous value is restored on normal Phenoix close; forced termination may require a manual reset in Task Manager.
 
 The app does not read Roblox passwords, cookies, tokens or private-server codes.
@@ -190,7 +191,7 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [x] Publish the 12-module implementation catalogue
 - [ ] Verify the broker/tray, protected mutex/pipe ACL, UI-worker nonce handshake and live broker lifecycle on Windows
 - [x] Complete the durable transaction journal and startup recovery
-- [ ] Implement remaining external runtimes (ETW telemetry, Input Guard and Discord presence)
+- [ ] Implement remaining external runtimes (ETW telemetry and Discord presence); Input Guard source is implemented and awaiting Windows verification
 - [ ] Complete Core Audio session control and process management
 - [ ] Pin the official update public key and implement/test the same-image rollback swapper; HTTPS staging download is implemented
 - [ ] Pass the 50-cycle Windows memory soak

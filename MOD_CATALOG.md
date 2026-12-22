@@ -13,7 +13,7 @@ The sections below describe target capability and safety boundaries. They are no
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
 | Audio Bus | Source implements active official Roblox Player Core Audio session read/set; Windows compile and live mixer-isolation test remain pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
-| Input Guard | Not implemented. |
+| Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; no events are recorded or stored. Windows build and live focus-loss/cleanup checks remain pending. |
 | Activity Sanitiser | Not implemented. |
 | Screenshot Vault | One-level selected-folder image index, capped at 500 files. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |

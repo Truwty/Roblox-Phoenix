@@ -110,6 +110,8 @@ struct PhenoixApp {
     audio_volume_percent: f32,
     #[cfg(windows)]
     audio_error: Option<String>,
+    #[cfg(windows)]
+    input_guard: Option<phenoix_win32::input_guard::InputGuardSession>,
 }
 
 impl PhenoixApp {
@@ -202,6 +204,8 @@ impl PhenoixApp {
             audio_volume_percent: 100.0,
             #[cfg(windows)]
             audio_error: None,
+            #[cfg(windows)]
+            input_guard: None,
         }
     }
 
@@ -1275,8 +1279,8 @@ impl PhenoixApp {
             ),
             (
                 "Input Guard",
-                "Foreground-scoped Windows-key suppression.",
-                "Planned",
+                "Opt-in LWIN/RWIN suppression only while official Roblox Player is foreground.",
+                "Source implemented",
             ),
             (
                 "Activity Sanitiser",
@@ -1590,6 +1594,72 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
+    }
+
+    #[cfg(windows)]
+    fn toggle_input_guard(&mut self) {
+        if self.input_guard.is_some() {
+            self.input_guard = None;
+            self.set_status("Input Guard disabled; the keyboard hook has been removed.", false);
+            return;
+        }
+
+        match phenoix_win32::input_guard::InputGuardSession::install() {
+            Ok(session) => {
+                self.input_guard = Some(session);
+                self.set_status(
+                    "Input Guard enabled. Only left/right Windows keys are suppressed while the official Roblox Player is foreground.",
+                    false,
+                );
+            }
+            Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
+        }
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("INPUT GUARD")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
+                ui.label(
+                    RichText::new("Explicitly suppresses only the left/right Windows keys while the official Roblox Player owns the foreground. Other keys are passed straight through and are never logged or stored.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                #[cfg(windows)]
+                {
+                    let active = self.input_guard.is_some();
+                    if primary_button(
+                        ui,
+                        if active { "Disable Input Guard" } else { "Enable Input Guard" },
+                    ) {
+                        self.toggle_input_guard();
+                    }
+                    ui.label(
+                        RichText::new(if active { "ACTIVE · foreground-scoped" } else { "OFF · no keyboard hook installed" })
+                            .small()
+                            .color(if active {
+                                Color32::from_rgb(133, 176, 137)
+                            } else {
+                                Color32::from_rgb(163, 159, 149)
+                            }),
+                    );
+                }
+                #[cfg(not(windows))]
+                ui.label(
+                    RichText::new("Available in Windows builds only.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+            });
+
     }
 
     fn render_configuration(&mut self, ui: &mut egui::Ui) {

@@ -32,7 +32,11 @@ The unit tests cover the exact RobloxPlayerBeta.exe filename and require its par
 
 On Windows, start Roblox Player and at least one unrelated audio application. Use Read current volume and Apply to Roblox. Confirm the Roblox session volume changes, the unrelated application's session volume remains unchanged, and the system master volume remains unchanged. Repeat with Roblox closed; the UI must report that no Roblox audio session is active rather than changing another session. The session enumerator is a snapshot, so read/apply again after Roblox creates a new audio session.
 
-## Test E — secret and diagnostic ZIP redaction
+## Test E — Input Guard foreground scope
+
+On a Windows 10/11 test machine, enable Input Guard, then test LWIN/RWIN while the official Roblox Player owns the foreground. Both keys should be suppressed only in that case. Switch to Explorer, a browser and another application; both keys must work normally. Verify Tab, Escape, Alt, letter keys, key combinations and normal typing are never suppressed. Disable Input Guard, verify the hook is removed immediately, then close the UI while enabled and confirm Windows keys work normally. Test with a non-Roblox process whose filename is renamed to RobloxPlayerBeta.exe; it must not trigger suppression.
+
+## Test F — secret and diagnostic ZIP redaction
 
 Feed synthetic values through the redaction pipeline:
 - auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;

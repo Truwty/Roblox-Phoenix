@@ -20,7 +20,7 @@ Any contribution that crosses these boundaries is rejected, regardless of whethe
 
 ## Assets and features
 
-The phrase "mod" means a Phenoix configuration or external companion feature. Texture packs target Phenoix UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing the Windows keys while the Roblox window is foreground. It does not inspect or store other keystrokes.
+The phrase "mod" means a Phenoix configuration or external companion feature. Texture packs target Phenoix UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing LWIN/RWIN while the official Roblox Player is foreground. The callback compares only the virtual-key code to those two values, never logs or stores keyboard events, and passes all other events to the next hook.
 
 ## Threat model
 
