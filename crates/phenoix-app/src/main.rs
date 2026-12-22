@@ -64,6 +64,135 @@ struct ScreenshotEntry {
     modified_unix: u64,
 }
 
+
+const MAX_SCREENSHOT_DEPTH: usize = 5;
+const MAX_SCREENSHOT_DIRECTORIES: usize = 1_000;
+const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
+const MAX_SCREENSHOT_FILES: usize = 500;
+
+fn scan_screenshot_directory(
+    selected_directory: &Path,
+) -> Result<(Vec<ScreenshotEntry>, bool), String> {
+    use std::collections::HashSet;
+
+    let root = fs::canonicalize(selected_directory).map_err(|error| error.to_string())?;
+    if !root.is_dir() {
+        return Err("The selected screenshot location is not a directory.".to_owned());
+    }
+
+    let mut pending = vec![(root.clone(), 0usize)];
+    let mut visited = HashSet::new();
+    visited.insert(root.clone());
+
+    let mut scanned_directories = 0usize;
+    let mut scanned_entries = 0usize;
+    let mut found = Vec::new();
+    let mut truncated = false;
+
+    while let Some((directory, depth)) = pending.pop() {
+        if scanned_directories >= MAX_SCREENSHOT_DIRECTORIES {
+            truncated = true;
+            break;
+        }
+        scanned_directories += 1;
+
+        let entries = match fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+
+        for entry_result in entries {
+            if scanned_entries >= MAX_SCREENSHOT_ENTRIES
+                || found.len() >= MAX_SCREENSHOT_FILES
+            {
+                truncated = true;
+                break;
+            }
+            scanned_entries += 1;
+
+            let Ok(entry) = entry_result else {
+                continue;
+            };
+            let path = entry.path();
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+
+            // Never follow symbolic links. Canonical containment below also prevents
+            // directory junctions/reparse points from escaping the user-selected root.
+            if file_type.is_symlink() {
+                continue;
+            }
+
+            if file_type.is_dir() {
+                if depth >= MAX_SCREENSHOT_DEPTH {
+                    truncated = true;
+                    continue;
+                }
+                let Ok(canonical_directory) = fs::canonicalize(&path) else {
+                    continue;
+                };
+                if !canonical_directory.starts_with(&root)
+                    || !visited.insert(canonical_directory.clone())
+                {
+                    continue;
+                }
+                pending.push((canonical_directory, depth + 1));
+                continue;
+            }
+
+            if !file_type.is_file() {
+                continue;
+            }
+
+            let extension = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !matches!(
+                extension.as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif"
+            ) {
+                continue;
+            }
+
+            let Ok(metadata) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                continue;
+            }
+            let modified_unix = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or_default();
+
+            found.push(ScreenshotEntry {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                path,
+                size_bytes: metadata.len(),
+                modified_unix,
+            });
+        }
+
+        if truncated {
+            break;
+        }
+    }
+
+    found.sort_by(|left, right| {
+        right
+            .modified_unix
+            .cmp(&left.modified_unix)
+            .then_with(|| left.path.cmp(&right.path))
+    });
+
+    Ok((found, truncated))
+}
+
 struct PhenoixApp {
     section: Section,
     data_dir: PathBuf,
@@ -953,69 +1082,28 @@ impl PhenoixApp {
             return;
         }
 
-        let entries = match fs::read_dir(&directory) {
-            Ok(entries) => entries,
+        match scan_screenshot_directory(&directory) {
+            Ok((entries, truncated)) => {
+                let count = entries.len();
+                self.screenshot_entries = entries;
+                self.screenshot_scan_error = None;
+                self.set_status(
+                    if truncated {
+                        format!("Found {count} images; recursive scan stopped at a safety limit.")
+                    } else {
+                        format!("Found {count} image files in the selected folder and its subfolders.")
+                    },
+                    false,
+                );
+            }
             Err(error) => {
                 self.screenshot_entries.clear();
-                self.screenshot_scan_error = Some(error.to_string());
-                self.set_status("Could not read the selected screenshot folder.", true);
-                return;
+                self.screenshot_scan_error = Some(error);
+                self.set_status("Could not scan the selected screenshot folder.", true);
             }
-        };
-
-        let mut found = Vec::new();
-        let mut scanned_entries = 0usize;
-        let mut truncated = false;
-        for entry in entries.flatten() {
-            if scanned_entries >= 5_000 || found.len() >= 500 {
-                truncated = true;
-                break;
-            }
-            scanned_entries += 1;
-            let path = entry.path();
-            if !path.is_file() {
-                continue;
-            }
-            let extension = path
-                .extension()
-                .and_then(|value| value.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if !matches!(
-                extension.as_str(),
-                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif"
-            ) {
-                continue;
-            }
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            let modified_unix = metadata
-                .modified()
-                .ok()
-                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                .map(|duration| duration.as_secs())
-                .unwrap_or_default();
-            found.push(ScreenshotEntry {
-                name: entry.file_name().to_string_lossy().into_owned(),
-                path,
-                size_bytes: metadata.len(),
-                modified_unix,
-            });
         }
-        found.sort_by(|left, right| right.modified_unix.cmp(&left.modified_unix));
-        let count = found.len();
-        self.screenshot_entries = found;
-        self.screenshot_scan_error = None;
-        self.set_status(
-            if truncated {
-                format!("Found {count} images; scan stopped at the safety limit.")
-            } else {
-                format!("Found {count} image files in the selected folder.")
-            },
-            false,
-        );
     }
+
 
     fn show_screenshot_file(&mut self, path: &Path) {
         #[cfg(windows)]
@@ -1274,7 +1362,7 @@ impl PhenoixApp {
             ui.add_space(5.0);
         }
         ui.label(
-            RichText::new("Read-only index, capped at 500 files. Watch mode, thumbnails and image effects are not implemented yet.")
+            RichText::new("Read-only recursive index, depth capped at 5, 500 files, and symlinks/external targets excluded. Watch mode, thumbnails and image effects are not implemented yet.")
                 .small()
                 .color(Color32::from_rgb(163, 159, 149)),
         );
@@ -2457,3 +2545,100 @@ fn run_ui() -> eframe::Result<()> {
         Box::new(|_creation_context| Ok(Box::new(PhenoixApp::new()))),
     )
 }
+
+
+#[cfg(test)]
+mod screenshot_vault_tests {
+    use super::*;
+    use std::{fs, path::PathBuf};
+
+    struct TestDirectory(PathBuf);
+
+    impl TestDirectory {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "phenoix-screenshot-test-{}",
+                uuid::Uuid::now_v7()
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn recursively_indexes_supported_images_without_reading_other_files() {
+        let temp = TestDirectory::new();
+        let nested = temp.0.join("2026").join("December");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(temp.0.join("root.png"), []).unwrap();
+        fs::write(nested.join("nested.webp"), []).unwrap();
+        fs::write(nested.join("notes.txt"), b"not an image").unwrap();
+
+        let (entries, truncated) = scan_screenshot_directory(&temp.0).unwrap();
+
+        assert!(!truncated);
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().any(|entry| entry.name == "root.png"));
+        assert!(entries.iter().any(|entry| entry.name == "nested.webp"));
+        assert!(entries.iter().all(|entry| entry.path.starts_with(&temp.0)));
+    }
+
+    #[test]
+    fn recursive_scan_stops_at_the_five_hundred_file_cap() {
+        let temp = TestDirectory::new();
+        for index in 0..(MAX_SCREENSHOT_FILES + 3) {
+            fs::write(temp.0.join(format!("image-{index:04}.png")), []).unwrap();
+        }
+
+        let (entries, truncated) = scan_screenshot_directory(&temp.0).unwrap();
+
+        assert_eq!(entries.len(), MAX_SCREENSHOT_FILES);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn recursive_scan_never_follows_symlinks_outside_the_selected_root() {
+        let temp = TestDirectory::new();
+        let external = TestDirectory::new();
+        fs::write(external.0.join("outside.png"), []).unwrap();
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&external.0, temp.0.join("external")).unwrap();
+            let (entries, _) = scan_screenshot_directory(&temp.0).unwrap();
+            assert!(entries.is_empty());
+        }
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::symlink_dir;
+            if symlink_dir(&external.0, temp.0.join("external")).is_ok() {
+                let (entries, _) = scan_screenshot_directory(&temp.0).unwrap();
+                assert!(entries.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn recursive_scan_does_not_descend_beyond_the_depth_limit() {
+        let temp = TestDirectory::new();
+        let mut nested = temp.0.clone();
+        for level in 0..=MAX_SCREENSHOT_DEPTH {
+            nested = nested.join(format!("level-{level}"));
+            fs::create_dir_all(&nested).unwrap();
+        }
+        fs::write(nested.join("too-deep.png"), []).unwrap();
+
+        let (entries, truncated) = scan_screenshot_directory(&temp.0).unwrap();
+
+        assert!(entries.is_empty());
+        assert!(truncated);
+    }
+}
+

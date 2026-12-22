@@ -63,7 +63,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
 | Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Windows CI passed; live focus test pending |
 | Activity Sanitiser | Local Discord Rich Presence via Discord IPC; public Application ID, no OAuth token, no server-link support. | Source implemented; Windows CI pending |
-| Screenshot Vault | Lists up to 500 images in one user-selected folder. | Basic gallery |
+| Screenshot Vault | Recursively indexes up to 500 images in the selected folder (depth 5); skips symlinks and external targets. | Source implemented; Windows CI pending |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
 | RAM Parker | Explicitly lowers the exact Roblox Player process to below-normal priority; restores the original value on normal close and leaves later manual changes untouched. | Basic priority control |
@@ -81,7 +81,7 @@ The current app has usable local-first tools:
 - **Layered feature configuration:** save JSON objects at Base, Account or Game scope. Resolution follows Base → Account → Game, with later object keys overriding earlier ones. Saved configuration is validated against the embedded feature schema and safety invariants before it is written. Account/Game layers may be partial, but the merged Base → Account → Game result must be valid.
 - **Official launching:** open the official Roblox desktop handler, Roblox website or a numeric public Place ID.
 - **FFlag snapshot comparison:** compare two user-selected JSON objects and see added, removed and changed scalar keys. It never writes Roblox client settings.
-- **Screenshot Vault:** index up to 500 image files in one selected folder and reveal them in Explorer. No recursive scan or continuous watcher.
+- **Screenshot Vault:** recursively index up to 500 image files in the selected folder (depth 5), excluding symlinks and paths outside the root, then reveal them in Explorer. No continuous watcher or thumbnails.
 - **Screenshot Effects:** grayscale, sepia, warm, cool and high-contrast processing. A new PNG is created in Phenoix data; the source image is untouched.
 - **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. Installs use a durable journal, recover interrupted swaps on next start, and retain the previous version as a backup. Packs are unsigned and never executed.
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.

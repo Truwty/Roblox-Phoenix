@@ -15,7 +15,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
 | Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; no events are recorded or stored. Windows build and live focus-loss/cleanup checks remain pending. |
 | Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; no OAuth token, URL or server/private-server link support. Windows build/live Discord test pending. |
-| Screenshot Vault | One-level selected-folder image index, capped at 500 files. |
+| Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; skips symlinks and external targets. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
 | RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
