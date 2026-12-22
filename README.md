@@ -40,7 +40,7 @@ The goal is simple: a sharp, low-overhead desktop tool that respects the game, t
 
 ## 🖥️ Screens
 
-The images below are **design preview renders** showing the interface direction and information hierarchy. They are not captures of the live executable. The desktop app now has working navigation and core launch/profile screens; the previews will be replaced with real captures as the UI stabilises.
+The images below are **design preview renders** showing the intended interface direction and information hierarchy. They are not captures of the live executable. Real app screenshots will replace them after a Windows desktop capture is reviewed.
 
 <p align="center">
   <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phenoix dashboard interface direction preview" />
@@ -54,36 +54,43 @@ The images below are **design preview renders** showing the interface direction 
 
 Phenoix has 12 built-in feature modules. The table deliberately distinguishes a written specification from working runtime code — a module is not marked complete just because its schema or design exists.
 
-| Feature | Purpose | Current implementation status |
+| Feature | What currently works | Status |
 |---|---|---|
-| Frame Pacer | Target presets and read-only frame-time telemetry | Specification |
-| Phenoix Asset Packs | Themes for Phenoix and user-owned media | Specification |
-| FFlag Catalogue | Import and compare snapshots without writing to Roblox | Specification |
-| Audio Bus | Per-application Windows Core Audio controls | Specification |
-| Screenshot Effects | Non-destructive effects on exported screenshots | Specification |
-| Input Guard | Opt-in Windows-key suppression while the game is foreground | Specification |
-| Activity Sanitiser | Privacy-filtered Discord Rich Presence | Specification |
-| Screenshot Vault | Open and organise a user-selected screenshot folder | Basic folder support |
-| Network Helper | TCP checks against three fixed Roblox HTTPS endpoints | Implemented |
-| Crash Forensics | Opt-in, redacted diagnostics ZIP export | Implemented (basic) |
-| RAM Parker | Conservative external Windows process controls | Specification |
-| Modpack Profiles | Signed, data-only packs and dependency resolution | Specification |
+| Frame Pacer | Local JSON settings can be saved; no FPS cap or ETW telemetry is active. | Settings only |
+| Phenoix Asset Packs | Imports hash-checked, data-only theme archives to Phenoix storage. Packs are unsigned. | Basic importer |
+| FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
+| Audio Bus | Opens Windows per-app volume settings. Phenoix does not control mixer values itself. | Windows shortcut |
+| Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
+| Input Guard | No keyboard hook is installed. | Planned |
+| Activity Sanitiser | No Discord RPC integration is active. | Planned |
+| Screenshot Vault | Lists up to 500 images in one user-selected folder. | Basic gallery |
+| Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
+| Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
+| RAM Parker | No Roblox process priority or memory controls are active. | Planned |
+| Modpack Profiles | Imports JSON-only data packs with size, path and SHA-256 checks; unsigned and never executed. | Basic importer |
+|
+| The table describes the current runtime, not the long-term design. See [MOD_CATALOG.md](MOD_CATALOG.md) for capability boundaries and remaining work. |
 
 See [MOD_CATALOG.md](MOD_CATALOG.md) for each module's tier, configuration schema, execution boundaries, failure handling and expected resource impact. The other nine modules remain specifications and are not exposed as working toggles.
 
 
 ## ✅ What works in the current executable
 
-The first usable core is in place:
+The current app has usable local-first tools:
 
-- **Local account profiles:** add, select and remove profiles; metadata is stored in a versioned JSON file under the current user's local application data. These are labels, not Roblox login sessions.
-- **Official Roblox launch:** open the installed Roblox client through its registered Windows URI handler, or send a numeric public place ID through Roblox's official deep link.
-- **Network Helper:** test TCP connectivity to `www.roblox.com`, `apis.roblox.com` and `setup.rbxcdn.com` on port 443. It does not scan ports or discover hosts.
-- **Crash Forensics:** create an opt-in ZIP with application and platform metadata. The current export is intentionally small and does not collect memory dumps.
-- **Screenshot folder access:** create and open a user-selected folder. Continuous watching, indexing and screenshot effects are not implemented yet.
+- **Account profiles:** create, select and delete local labels with username, display name and public numeric user ID. No Roblox credentials are stored and account switching stays in the official Roblox app.
+- **Saved experiences:** save a name and public place ID, then select or launch it through Roblox's registered URI handler. Private-server access codes are not accepted.
+- **Layered feature configuration:** save JSON objects at Base, Account or Game scope. Resolution follows Base → Account → Game, with later object keys overriding earlier ones. The editor checks JSON object shape and size; full per-feature schema enforcement is not yet wired in.
+- **Official launching:** open the official Roblox desktop handler, Roblox website or a numeric public Place ID.
+- **FFlag snapshot comparison:** compare two user-selected JSON objects and see added, removed and changed scalar keys. It never writes Roblox client settings.
+- **Screenshot Vault:** index up to 500 image files in one selected folder and reveal them in Explorer. No recursive scan or continuous watcher.
+- **Screenshot Effects:** grayscale, sepia, warm, cool and high-contrast processing. A new PNG is created in Phenoix data; the source image is untouched.
+- **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. They are unsigned and never executed.
+- **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
+- **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
+- **Audio Bus shortcut:** open Windows per-app volume settings. Windows still controls the actual mixer values.
 
-The selected local account profile does **not** switch Roblox credentials. Sign in or switch accounts inside the official Roblox app. The module list displays remaining work as planned rather than pretending it is active.
-
+The app does not read Roblox passwords, cookies, tokens or private-server codes.
 ## 🛡️ Security-first by design
 
 The boundary is strict:
@@ -137,7 +144,7 @@ The intended executable output is:
 target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe
 ```
 
-The project is still in active development. The core launcher now builds and has working profile and launch actions, but most feature modules, the broker/tray, updater and release verification are not complete. A successful source build is not the same thing as a signed public release. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
+The project is still in active development. The core app and several bounded utilities are implemented and tested, but the Windows broker/tray, secure IPC, remaining feature runtimes, signed updater and release hardening remain incomplete. Windows CI builds a development executable; it is not Authenticode-signed. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
 
 ## 🗂️ Repository map
 
@@ -173,12 +180,19 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [x] Launch the official Roblox client and numeric public place IDs through registered URI handlers
 - [x] Add fixed-endpoint Roblox connectivity checks
 - [x] Add an opt-in redacted diagnostics ZIP export
-- [x] Add user-selected screenshot-folder creation and access
+- [x] Add user-selected screenshot gallery indexing
+- [x] Add non-destructive screenshot effect presets
+- [x] Add user-imported read-only FFlag snapshot comparison
+- [x] Add fixed-endpoint network diagnostics
+- [x] Add data-only theme and profile archive import
+- [x] Add Base → Account → Game local configuration inheritance
+- [x] Add Windows per-app volume settings shortcut
 - [x] Add the DPAPI adapter foundation and security model
 - [x] Publish the 12-module implementation catalogue
 - [ ] Complete Windows broker, tray icon, single-instance mutex and SID-scoped IPC
 - [ ] Complete the durable transaction journal and startup recovery
-- [ ] Implement the 12 external / launcher-managed feature runtimes
+- [ ] Implement remaining external runtimes (ETW telemetry, Input Guard and Discord presence)
+- [ ] Complete Core Audio session control and process management
 - [ ] Complete the signed single-EXE updater and rollback swapper
 - [ ] Pass the 50-cycle Windows memory soak
 - [ ] Pass clean Windows 10 and Windows 11 release verification

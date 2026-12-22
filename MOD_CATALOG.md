@@ -2,6 +2,31 @@
 
 All 12 features are statically registered. Each has a JSON Schema 2020-12 file in schemas/mods/. The schemas are closed objects (additionalProperties=false) with explicit defaults. Runtime schema validation is not yet wired into every feature; only the basic Network Helper and Crash Forensics actions are currently implemented, with basic screenshot-folder access.
 
+## Current runtime status (read before the design specifications)
+
+The sections below describe target capability and safety boundaries. They are not proof that each full runtime already exists.
+
+| Feature | Current runtime |
+|---|---|
+| Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
+| Phenoix Asset Packs | Basic unsigned data-only theme archive importer. |
+| FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
+| Audio Bus | Windows per-app volume settings shortcut only. |
+| Screenshot Effects | Five non-destructive transforms to new PNG copies. |
+| Input Guard | Not implemented. |
+| Activity Sanitiser | Not implemented. |
+| Screenshot Vault | One-level selected-folder image index, capped at 500 files. |
+| Network Helper | Fixed public-host TCP/443 reachability checker. |
+| Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
+| RAM Parker | Not implemented. |
+| Modpack Profiles | Basic unsigned JSON-only data archive importer. |
+
+The configuration editor supports Base → Account → Game JSON-object merging. It currently checks object shape and size; it does not yet enforce every feature's JSON Schema. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
+
+---
+
+
+
 Capability tiers:
 - launcher_managed: documented launch orchestration and Phenoix-owned data only.
 - external_companion: separate process or documented Windows API; no code runs inside Roblox.
@@ -57,7 +82,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/audio_bus.schema.json. Defaults: enabled=false, duck_on_voice=false, mute_on_focus_loss=false, game_volume=100, companion_volume=100, restore_on_exit=true. Volume values are 0–100; fade duration 0–2000 ms.
 
-**Execution:** enumerate Windows Core Audio sessions; identify the Roblox audio session using process metadata; use IAudioSessionControl2 and ISimpleAudioVolume to change the session scalar only; optionally duck a separate selected voice application; restore prior scalar on disable, process exit or broker shutdown. No audio is captured or injected.
+**Current runtime:** the Modules page opens Windows per-app volume settings via ms-settings:apps-volume. Phenoix does not yet enumerate or modify Core Audio sessions, duck other applications or persist mixer values.
 
 **Failure/rollback:** if the session disappears, stop adjusting it and retain the last user preference. If COM initialisation fails, disable the companion and show the Windows mixer shortcut. Always attempt to restore prior volume during normal teardown.
 
@@ -71,7 +96,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/screenshot_effects.schema.json. Defaults: enabled=false, profile="neutral", output_format="png", quality=90, process_queue_when_game_idle=true. Profiles are neutral, high_contrast, warm, monochrome and custom; strength 0–100.
 
-**Execution:** operate only on a copy of an image already saved to the user's screenshot vault; apply a deterministic CPU/GPU image transform to the exported copy; preserve the original; write metadata recording profile, source hash and output hash. The UI previews the result outside the Roblox window.
+**Current runtime:** applies Grayscale, Sepia, Warm, Cool or High Contrast to a user-selected PNG/JPEG/WEBP/BMP/GIF image and writes a new PNG in Phenoix-owned processed-screenshots storage. Alpha is preserved and the source is never overwritten. Preview panes and output metadata are not implemented.
 
 **Failure/rollback:** invalid image or unsupported pixel format leaves the source untouched. A partial output is written to a temp file and deleted if conversion fails. Output quota and free disk space are checked before processing.
 
@@ -113,7 +138,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/screenshot_vault.schema.json. Defaults: enabled=false, compression="lossless_webp", max_age_days=90, max_storage_gib=5, run_queue_when_game_idle=true. Age range 1–3650 days; storage cap 1–100 GiB.
 
-**Execution:** watch only the user's selected Roblox screenshot folder or another directory they explicitly choose using ReadDirectoryChangesW; queue completed files after the writer closes them; tag by selected Phenoix account metadata; compress losslessly to a separate output directory at below-normal priority; prune only files owned by the vault after age/size checks. Original source files are never deleted by default.
+**Current runtime:** indexes up to 500 supported image files in one user-selected directory and can reveal them in Explorer. The selected path is persisted. Recursive scanning, ReadDirectoryChangesW watch mode, thumbnails, compression and pruning are not implemented.
 
 **Failure/rollback:** ignore partial/temp files; if compression fails retain the original and mark the item failed; never prune while an export is active; prune in a reversible trash/quarantine stage before final deletion.
 
@@ -169,7 +194,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_signature=true, allow_unsigned_local=false, max_archive_mib=50, max_entries=10000. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
 
-**Execution:** parse package manifest; verify Ed25519 signature against a user-trusted publisher key; inspect archive central directory before extraction; reject absolute paths, drive prefixes, '..', alternate data streams, symlinks/reparse entries, case-insensitive duplicate paths, encrypted entries, oversized file counts and compression-ratio bombs; canonicalise every extraction path; allow only JSON, PNG/WebP/ICO and user-owned screenshot presets. Resolve dependency graph with Kahn topological sort; display conflict matrix before activation; apply only Phenoix-owned config using the transaction journal.
+**Current runtime:** unsigned JSON-only profile archives can be installed by the bounded data-only importer. Ed25519 publisher signatures, dependency resolution, conflict UI and transaction-journal activation are not implemented. SHA-256 checks integrity against the manifest; it does not establish who created the archive.
 
 **Failure/rollback:** signature failure rejects the pack. Missing dependency or cycle prevents activation. Conflict requires user resolution; never silently choose one. A bad entry aborts the whole import. Uncommitted profile writes roll back from byte-identical backups.
 
