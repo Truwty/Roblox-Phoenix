@@ -5404,25 +5404,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(windows)]
     {
         if args.iter().any(|argument| argument == "--ui") {
-            let parent_pid = args
-                .windows(2)
-                .find(|pair| pair[0] == "--parent-pid")
-                .and_then(|pair| pair[1].parse::<u32>().ok())
-                .ok_or_else(|| {
-                    std::io::Error::new(
-                        std::io::ErrorKind::PermissionDenied,
-                        "UI worker requires a valid broker parent process ID",
-                    )
-                })?;
-            phenoix_win32::broker::validate_ui_parent(parent_pid)?;
-            let nonce = std::env::var("PHOINEX_WORKER_NONCE").map_err(|_| {
-                std::io::Error::new(
-                    std::io::ErrorKind::PermissionDenied,
-                    "UI worker is missing its broker nonce",
-                )
-            })?;
-            phenoix_win32::broker::authenticate_ui_worker(&nonce)?;
-            run_ui()?;
+            let worker_result = (|| -> Result<(), String> {
+                let parent_pid = args
+                    .windows(2)
+                    .find(|pair| pair[0] == "--parent-pid")
+                    .and_then(|pair| pair[1].parse::<u32>().ok())
+                    .ok_or_else(|| {
+                        "UI worker requires a valid broker parent process ID".to_owned()
+                    })?;
+                phenoix_win32::broker::validate_ui_parent(parent_pid)
+                    .map_err(|error| error.to_string())?;
+                let nonce = std::env::var("PHOINEX_WORKER_NONCE")
+                    .map_err(|_| "UI worker is missing its broker nonce".to_owned())?;
+                phenoix_win32::broker::authenticate_ui_worker(&nonce)
+                    .map_err(|error| error.to_string())?;
+                run_ui().map_err(|error| error.to_string())
+            })();
+
+            if let Err(message) = worker_result {
+                // The broker verifies the reporting process is its recorded direct child.
+                let _ = phenoix_win32::broker::send_command(BrokerCommand::WorkerFailed {
+                    message: message.clone(),
+                });
+                return Err(Box::new(std::io::Error::other(message)));
+            }
             return Ok(());
         }
 

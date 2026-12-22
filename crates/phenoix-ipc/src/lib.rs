@@ -38,6 +38,7 @@ pub enum BrokerCommand {
     Park,
     Exit,
     WorkerHello { nonce: String },
+    WorkerFailed { message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,6 +226,16 @@ mod tests {
         let frame = encode_frame(&request).unwrap();
         let decoded: BrokerRequest = decode_frame(&frame).unwrap();
         assert_eq!(decoded, request);
+
+        let failed = BrokerRequest::new(
+            8,
+            BrokerCommand::WorkerFailed {
+                message: "The dashboard renderer could not initialise.".to_owned(),
+            },
+        );
+        let frame = encode_frame(&failed).unwrap();
+        let decoded: BrokerRequest = decode_frame(&frame).unwrap();
+        assert_eq!(decoded, failed);
     }
 
     #[test]

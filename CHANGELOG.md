@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3
+
+- Fixed the tray-only startup regression by waiting for the real dashboard window before reporting launch success.
+- Require the expected Phoinex window title and process ID before focusing or closing the dashboard worker.
+- Forward UI-worker startup failures to the broker and display Windows error dialogs instead of silently leaving the app in the tray.
+- Added a bounded 15-second dashboard startup timeout and clean up failed workers so the tray Open action can retry.
+
 ## 1.1.2
 
 - Fixed first-launch behaviour: starting RobloxPhoinex.exe now opens the dashboard immediately instead of leaving the user with only a system-tray icon.
