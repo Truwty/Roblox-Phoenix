@@ -1594,27 +1594,6 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
-    }
-
-    #[cfg(windows)]
-    fn toggle_input_guard(&mut self) {
-        if self.input_guard.is_some() {
-            self.input_guard = None;
-            self.set_status("Input Guard disabled; the keyboard hook has been removed.", false);
-            return;
-        }
-
-        match phenoix_win32::input_guard::InputGuardSession::install() {
-            Ok(session) => {
-                self.input_guard = Some(session);
-                self.set_status(
-                    "Input Guard enabled. Only left/right Windows keys are suppressed while the official Roblox Player is foreground.",
-                    false,
-                );
-            }
-            Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
-        }
-
         ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
@@ -1659,6 +1638,27 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
+
+    }
+
+    #[cfg(windows)]
+    fn toggle_input_guard(&mut self) {
+        if self.input_guard.is_some() {
+            self.input_guard = None;
+            self.set_status("Input Guard disabled; the keyboard hook has been removed.", false);
+            return;
+        }
+
+        match phenoix_win32::input_guard::InputGuardSession::install() {
+            Ok(session) => {
+                self.input_guard = Some(session);
+                self.set_status(
+                    "Input Guard enabled. Only left/right Windows keys are suppressed while the official Roblox Player is foreground.",
+                    false,
+                );
+            }
+            Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
+        }
 
     }
 
