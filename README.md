@@ -40,7 +40,7 @@ The goal is simple: a sharp, low-overhead desktop tool that respects the game, t
 
 ## 🖥️ Screens
 
-The images below are **design preview renders** showing the intended interface direction and information hierarchy. They are not captures of the live executable. Real app screenshots will replace them after a Windows desktop capture is reviewed.
+The visuals below are **design preview renders**, not screenshots of the live executable. The repository does not yet contain a verified Windows desktop capture; real screenshots will replace these previews after the current Windows build is reviewed.
 
 <p align="center">
   <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phenoix dashboard interface direction preview" />
@@ -192,7 +192,6 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [ ] Verify the broker/tray, protected mutex/pipe ACL, UI-worker nonce handshake and live broker lifecycle on Windows
 - [x] Complete the durable transaction journal and startup recovery
 - [ ] Implement remaining external runtimes (ETW telemetry and Discord presence); Input Guard source is implemented and awaiting Windows verification
-- [ ] Complete Core Audio session control and process management
 - [ ] Pin the official update public key and implement/test the same-image rollback swapper; HTTPS staging download is implemented
 - [ ] Pass the 50-cycle Windows memory soak
 - [ ] Pass clean Windows 10 and Windows 11 release verification
