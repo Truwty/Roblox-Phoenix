@@ -2767,10 +2767,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn phenoix_window_icon() -> std::sync::Arc<egui::IconData> {
-    let decoded = image::load_from_memory(include_bytes!(
-        "../../../assets/brand/phoenix-mark.png"
-    ))
-    .expect("embedded phoenix icon must be a valid PNG");
+    let decoded = image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
+        .expect("embedded phoenix icon must be a valid PNG");
     let rgba = decoded.to_rgba8();
     std::sync::Arc::new(egui::IconData {
         rgba: rgba.into_raw(),
