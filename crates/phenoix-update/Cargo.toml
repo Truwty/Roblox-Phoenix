@@ -1,0 +1,20 @@
+[package]
+name = "phenoix-update"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+ed25519-dalek.workspace = true
+semver.workspace = true
+url.workspace = true
+ureq.workspace = true
+phenoix-win32 = { path = "../phenoix-win32" }
+
+[lints]
+workspace = true
