@@ -16,6 +16,9 @@ use std::{
 use thiserror::Error;
 use zip::ZipArchive;
 
+#[cfg(test)]
+use uuid::Uuid;
+
 pub const MAX_ARCHIVE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_PACK_FILES: usize = 128;
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
