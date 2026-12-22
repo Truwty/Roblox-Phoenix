@@ -555,6 +555,69 @@ impl ConfigProfileStore {
         }))
     }
 
+    /// Resolves the full Base → Account → Game object with one proposed layer applied.
+    /// The caller can validate this result before persisting the proposed override.
+    pub fn resolve_with_override(
+        &self,
+        scope: ConfigScope,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        feature_id: &str,
+        override_config: serde_json::Value,
+    ) -> Result<serde_json::Value, ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        if !override_config.is_object() {
+            return Err(ConfigProfileError::InvalidConfig);
+        }
+        if serde_json::to_vec(&override_config)?.len() > 64 * 1024 {
+            return Err(ConfigProfileError::ConfigTooLarge);
+        }
+
+        let mut resolved = if scope == ConfigScope::Base {
+            override_config.clone()
+        } else {
+            self.document
+                .base
+                .get(feature_id)
+                .cloned()
+                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()))
+        };
+
+        let account_layer = if scope == ConfigScope::Account {
+            Some(&override_config)
+        } else {
+            account_id.and_then(|id| {
+                self.document
+                    .accounts
+                    .get(&id)
+                    .and_then(|items| items.get(feature_id))
+            })
+        };
+        if scope == ConfigScope::Account && account_id.is_none() {
+            return Err(ConfigProfileError::MissingAccount);
+        }
+        if let Some(config) = account_layer {
+            merge_json(&mut resolved, config.clone());
+        }
+
+        let game_layer = if scope == ConfigScope::Game {
+            let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
+            let _ = id;
+            Some(&override_config)
+        } else {
+            place_id.filter(|id| *id > 0).and_then(|id| {
+                self.document
+                    .games
+                    .get(&id.to_string())
+                    .and_then(|items| items.get(feature_id))
+            })
+        };
+        if let Some(config) = game_layer {
+            merge_json(&mut resolved, config.clone());
+        }
+        Ok(resolved)
+    }
+
     pub fn resolve(
         &self,
         feature_id: &str,
@@ -721,6 +784,28 @@ mod tests {
             reopened.get_layer(ConfigScope::Base, None, None, "missing_feature").expect("empty layer"),
             serde_json::json!({})
         );
+        assert_eq!(
+            reopened
+                .resolve_with_override(
+                    ConfigScope::Account,
+                    Some(account),
+                    Some(1818),
+                    "frame_pacer",
+                    serde_json::json!({"telemetry":{"window":360}}),
+                )
+                .expect("candidate resolution"),
+            serde_json::json!({"target":144,"telemetry":{"enabled":true,"window":360}})
+        );
+        assert!(matches!(
+            reopened.resolve_with_override(
+                ConfigScope::Game,
+                Some(account),
+                Some(1818),
+                "frame_pacer",
+                serde_json::json!(["not an object"]),
+            ),
+            Err(ConfigProfileError::InvalidConfig)
+        ));
         let _ = fs::remove_file(path);
     }
 

@@ -162,7 +162,10 @@ impl PhenoixApp {
             config_storage_error,
             config_feature_id: "frame_pacer".to_owned(),
             config_scope: ConfigScope::Base,
-            config_json: "{\n  \"target\": 120,\n  \"telemetry\": true\n}".to_owned(),
+            config_json: phenoix_mods::schemas::default_config("frame_pacer")
+                .ok()
+                .and_then(|value| serde_json::to_string_pretty(&value).ok())
+                .unwrap_or_else(|| "{}".to_owned()),
             config_preview: None,
             config_error: None,
         }
@@ -557,6 +560,12 @@ impl PhenoixApp {
                 return;
             }
         };
+        if !config.is_object() {
+            self.config_error = Some("Feature configuration must be a JSON object.".to_owned());
+            self.set_status("Configuration was not saved.", true);
+            return;
+        }
+
         let account_id = self
             .accounts
             .as_ref()
@@ -575,11 +584,56 @@ impl PhenoixApp {
             return;
         };
 
+        // Account and Game layers are partial overlays. Seed the Base layer with the
+        // embedded defaults before validating those overlays against the complete schema.
+        if self.config_scope != ConfigScope::Base {
+            let base = match store.get_layer(ConfigScope::Base, None, None, &feature_id) {
+                Ok(value) => value,
+                Err(error) => {
+                    self.config_error = Some(error.to_string());
+                    return;
+                }
+            };
+            if base.as_object().is_some_and(serde_json::Map::is_empty) {
+                let defaults = match phenoix_mods::schemas::default_config(&feature_id) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        self.config_error = Some(error.to_string());
+                        return;
+                    }
+                };
+                if let Err(error) = store.save(ConfigScope::Base, None, None, &feature_id, defaults) {
+                    self.config_error = Some(error.to_string());
+                    return;
+                }
+            }
+        }
+
+        let candidate = match store.resolve_with_override(
+            self.config_scope,
+            account_id,
+            place_id,
+            &feature_id,
+            config.clone(),
+        ) {
+            Ok(value) => value,
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                self.set_status("Configuration was not saved.", true);
+                return;
+            }
+        };
+        if let Err(error) = phenoix_mods::schemas::validate_config(&feature_id, &candidate) {
+            self.config_error = Some(error.to_string());
+            self.set_status("Configuration failed schema or safety validation.", true);
+            return;
+        }
+
         match store.save(self.config_scope, account_id, place_id, &feature_id, config) {
             Ok(()) => {
                 self.config_error = None;
                 self.config_preview = None;
-                self.set_status("Feature configuration saved locally.", false);
+                self.set_status("Feature configuration saved and schema-validated.", false);
             }
             Err(error) => {
                 self.config_error = Some(error.to_string());
@@ -1387,6 +1441,9 @@ impl PhenoixApp {
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
+                    if ui.button("Load schema defaults").clicked() {
+                        self.load_feature_defaults();
+                    }
                     if ui.button("Load layer").clicked() {
                         self.load_feature_config();
                     }
