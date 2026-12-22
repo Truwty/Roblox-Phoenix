@@ -1,0 +1,20 @@
+[package]
+name = "phenoix-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "RobloxPhenoix"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+phenoix-core = { path = "../phenoix-core" }
+phenoix-ui = { path = "../phenoix-ui" }
+
+[lints]
+workspace = true
