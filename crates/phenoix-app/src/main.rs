@@ -4065,17 +4065,13 @@ impl PhoinexApp {
                     self.start_catalog_search(None, false, context.clone());
                 }
                 if show_discover {
-                    self.catalog_is_search = false;
-                    self.catalog_next_page = None;
                     self.catalog_error = None;
-                    self.catalog_games = self
-                        .catalog_sorts
-                        .get(self.catalog_selected_sort)
-                        .or_else(|| self.catalog_sorts.first())
-                        .map(|sort| sort.games.clone())
-                        .unwrap_or_default();
-                    let games = self.catalog_games.clone();
-                    self.start_catalog_sort_images(games, context.clone());
+                    self.start_catalog_sort_content(
+                        self.catalog_selected_sort,
+                        None,
+                        false,
+                        context.clone(),
+                    );
                 }
                 if refresh {
                     self.catalog_requested = false;
@@ -4123,11 +4119,7 @@ impl PhoinexApp {
                         }
                     });
                     if let Some(index) = requested_sort {
-                        self.catalog_selected_sort = index;
-                        self.catalog_games = self.catalog_sorts[index].games.clone();
-                        self.catalog_error = None;
-                        let games = self.catalog_games.clone();
-                        self.start_catalog_sort_images(games, context.clone());
+                        self.start_catalog_sort_content(index, None, false, context.clone());
                     }
                 } else if self.catalog_is_search {
                     panel.add_space(10.0);
@@ -4278,11 +4270,25 @@ impl PhoinexApp {
             }
         });
 
-        if self.catalog_is_search {
-            if let Some(token) = self.catalog_next_page.clone() {
-                ui.add_space(8.0);
-                if primary_button(ui, "Load more Roblox results") {
+        if let Some(token) = self.catalog_next_page.clone() {
+            ui.add_space(8.0);
+            if primary_button(
+                ui,
+                if self.catalog_is_search {
+                    "Load more Roblox search results"
+                } else {
+                    "Load more from this category"
+                },
+            ) {
+                if self.catalog_is_search {
                     self.start_catalog_search(Some(token), true, context.clone());
+                } else {
+                    self.start_catalog_sort_content(
+                        self.catalog_selected_sort,
+                        Some(token),
+                        true,
+                        context.clone(),
+                    );
                 }
             }
         }
