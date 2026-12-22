@@ -407,6 +407,227 @@ impl LaunchProfileStore {
     }
 }
 
+
+/// Configuration scope for a Phenoix feature profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfigScope {
+    Base,
+    Account,
+    Game,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfigDocument {
+    version: u32,
+    base: BTreeMap<String, serde_json::Value>,
+    accounts: BTreeMap<Uuid, BTreeMap<String, serde_json::Value>>,
+    games: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
+}
+
+impl Default for ConfigDocument {
+    fn default() -> Self {
+        Self {
+            version: DOCUMENT_VERSION,
+            base: BTreeMap::new(),
+            accounts: BTreeMap::new(),
+            games: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum ConfigProfileError {
+    #[error("feature ID must be a lowercase identifier")]
+    InvalidFeatureId,
+    #[error("feature configuration must be a JSON object")]
+    InvalidConfig,
+    #[error("feature configuration exceeds the 64 KiB limit")]
+    ConfigTooLarge,
+    #[error("account scope requires an account profile")]
+    MissingAccount,
+    #[error("game scope requires a public place ID")]
+    MissingGame,
+    #[error("configuration document version {0} is not supported")]
+    UnsupportedVersion(u32),
+    #[error("configuration data could not be read or written")]
+    Io(#[from] std::io::Error),
+    #[error("configuration data is malformed")]
+    Json(#[from] serde_json::Error),
+}
+
+/// Versioned Base → Account → Game configuration with recursive object merging.
+/// Unknown JSON fields are retained as data, but no imported value is ever executed.
+pub struct ConfigProfileStore {
+    path: PathBuf,
+    document: ConfigDocument,
+}
+
+impl ConfigProfileStore {
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, ConfigProfileError> {
+        let path = path.into();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let backup = path.with_extension("json.bak");
+        if !path.exists() && backup.exists() {
+            fs::rename(&backup, &path)?;
+        }
+        let document = if path.exists() {
+            let bytes = fs::read(&path)?;
+            let document: ConfigDocument = serde_json::from_slice(&bytes)?;
+            if document.version != DOCUMENT_VERSION {
+                return Err(ConfigProfileError::UnsupportedVersion(document.version));
+            }
+            document
+        } else {
+            ConfigDocument::default()
+        };
+        Ok(Self { path, document })
+    }
+
+    pub fn save(
+        &mut self,
+        scope: ConfigScope,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        feature_id: &str,
+        config: serde_json::Value,
+    ) -> Result<(), ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        if !config.is_object() {
+            return Err(ConfigProfileError::InvalidConfig);
+        }
+        if serde_json::to_vec(&config)?.len() > 64 * 1024 {
+            return Err(ConfigProfileError::ConfigTooLarge);
+        }
+
+        match scope {
+            ConfigScope::Base => {
+                self.document.base.insert(feature_id.to_owned(), config);
+            }
+            ConfigScope::Account => {
+                let id = account_id.ok_or(ConfigProfileError::MissingAccount)?;
+                self.document
+                    .accounts
+                    .entry(id)
+                    .or_default()
+                    .insert(feature_id.to_owned(), config);
+            }
+            ConfigScope::Game => {
+                let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
+                self.document
+                    .games
+                    .entry(id.to_string())
+                    .or_default()
+                    .insert(feature_id.to_owned(), config);
+            }
+        }
+        self.persist()
+    }
+
+    pub fn resolve(
+        &self,
+        feature_id: &str,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+    ) -> serde_json::Value {
+        let mut resolved = self
+            .document
+            .base
+            .get(feature_id)
+            .cloned()
+            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+
+        if let Some(id) = account_id {
+            if let Some(config) = self
+                .document
+                .accounts
+                .get(&id)
+                .and_then(|profiles| profiles.get(feature_id))
+            {
+                merge_json(&mut resolved, config.clone());
+            }
+        }
+
+        if let Some(id) = place_id.filter(|id| *id > 0) {
+            if let Some(config) = self
+                .document
+                .games
+                .get(&id.to_string())
+                .and_then(|profiles| profiles.get(feature_id))
+            {
+                merge_json(&mut resolved, config.clone());
+            }
+        }
+        resolved
+    }
+
+    fn persist(&mut self) -> Result<(), ConfigProfileError> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let bytes = serde_json::to_vec_pretty(&self.document)?;
+        let temporary = self.path.with_extension(format!("{}.tmp", Uuid::now_v7()));
+        let backup = self.path.with_extension("json.bak");
+
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+            let _ = fs::remove_file(&temporary);
+            return Err(ConfigProfileError::Io(error));
+        }
+        drop(file);
+
+        let had_previous = self.path.exists();
+        if had_previous {
+            let _ = fs::remove_file(&backup);
+            fs::rename(&self.path, &backup)?;
+        }
+        if let Err(error) = fs::rename(&temporary, &self.path) {
+            if had_previous {
+                let _ = fs::rename(&backup, &self.path);
+            }
+            let _ = fs::remove_file(&temporary);
+            return Err(ConfigProfileError::Io(error));
+        }
+        if had_previous {
+            let _ = fs::remove_file(backup);
+        }
+        Ok(())
+    }
+}
+
+fn validate_feature_id(feature_id: &str) -> Result<(), ConfigProfileError> {
+    if !(2..=64).contains(&feature_id.len())
+        || !feature_id
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+    {
+        return Err(ConfigProfileError::InvalidFeatureId);
+    }
+    Ok(())
+}
+
+fn merge_json(target: &mut serde_json::Value, overlay: serde_json::Value) {
+    match (target, overlay) {
+        (serde_json::Value::Object(target), serde_json::Value::Object(overlay)) => {
+            for (key, value) in overlay {
+                match target.get_mut(&key) {
+                    Some(existing) => merge_json(existing, value),
+                    None => {
+                        target.insert(key, value);
+                    }
+                }
+            }
+        }
+        (target, overlay) => *target = overlay,
+    }
+}
+
 fn backup_path(path: &Path) -> PathBuf {
     path.with_extension("json.bak")
 }
@@ -417,6 +638,74 @@ mod tests {
 
     fn temp_file() -> PathBuf {
         std::env::temp_dir().join(format!("phenoix-accounts-{}.json", Uuid::now_v7()))
+    }
+
+
+    #[test]
+    fn configuration_layers_merge_base_account_then_game() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        let account = Uuid::now_v7();
+
+        store
+            .save(
+                ConfigScope::Base,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!({"target":60,"telemetry":{"enabled":true,"window":120}}),
+            )
+            .expect("save base");
+        store
+            .save(
+                ConfigScope::Account,
+                Some(account),
+                None,
+                "frame_pacer",
+                serde_json::json!({"telemetry":{"window":240}}),
+            )
+            .expect("save account");
+        store
+            .save(
+                ConfigScope::Game,
+                None,
+                Some(1818),
+                "frame_pacer",
+                serde_json::json!({"target":144}),
+            )
+            .expect("save game");
+
+        assert_eq!(
+            store.resolve("frame_pacer", Some(account), Some(1818)),
+            serde_json::json!({"target":144,"telemetry":{"enabled":true,"window":240}})
+        );
+        drop(store);
+
+        let reopened = ConfigProfileStore::open(&path).expect("reopen");
+        assert_eq!(
+            reopened.resolve("frame_pacer", Some(account), Some(1818)),
+            serde_json::json!({"target":144,"telemetry":{"enabled":true,"window":240}})
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn configuration_store_rejects_invalid_feature_ids_and_non_objects() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        assert!(matches!(
+            store.save(ConfigScope::Base, None, None, "../bad", serde_json::json!({})),
+            Err(ConfigProfileError::InvalidFeatureId)
+        ));
+        assert!(matches!(
+            store.save(ConfigScope::Base, None, None, "frame_pacer", serde_json::json!([])),
+            Err(ConfigProfileError::InvalidConfig)
+        ));
+        assert!(matches!(
+            store.save(ConfigScope::Account, None, None, "frame_pacer", serde_json::json!({})),
+            Err(ConfigProfileError::MissingAccount)
+        ));
+        let _ = fs::remove_file(path);
     }
 
     #[test]
