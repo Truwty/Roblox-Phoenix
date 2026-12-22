@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/network_helper.schema.json",
+  "title": "Network Helper configuration",
+  "description": "On-demand TCP timing for approved public hosts and user-supplied official Roblox URLs only.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "probes_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "probe_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 3
+    },
+    "timeout_ms": {
+      "type": "integer",
+      "minimum": 250,
+      "maximum": 5000,
+      "default": 1500
+    },
+    "allowed_hosts": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^(?=.{1,253}$)([a-zA-Z0-9-]+\\.)*[a-zA-Z0-9-]+$"
+      },
+      "default": []
+    },
+    "reconnect_backoff_seconds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60
+      },
+      "default": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ]
+    },
+    "allow_user_bookmarks": {
+      "type": "boolean",
+      "default": true
+    },
+    "auto_hop": {
+      "type": "boolean",
+      "const": false,
+      "default": false
+    }
+  },
+  "required": [
+    "probes_enabled",
+    "probe_count",
+    "timeout_ms",
+    "allowed_hosts",
+    "reconnect_backoff_seconds",
+    "allow_user_bookmarks",
+    "auto_hop"
+  ]
+}
