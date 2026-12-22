@@ -117,8 +117,9 @@ impl AccountSwitchStateMachine {
                 old_from == from && old_to == selected
             }
             (LoadingMetadata { from, .. }, Active(next_active)) => from == next_active,
-            (AwaitingOfficialSignIn { from, .. }, Active(next_active)) => from == next_active,
-            (AwaitingOfficialSignIn { selected, .. }, Active(next_active)) => selected == next_active,
+            (AwaitingOfficialSignIn { from, selected }, Active(next_active)) => {
+                from == next_active || selected == next_active
+            },
             _ => false,
         };
         if legal {
@@ -193,6 +194,17 @@ mod tests {
         let mut machine = LaunchStateMachine::default();
         assert!(machine.transition(LaunchState::Monitoring).is_err());
         assert_eq!(machine.state(), &LaunchState::Idle);
+    }
+
+    #[test]
+    fn account_switch_allows_selected_profile_after_official_sign_in() {
+        let original = uuid::Uuid::now_v7();
+        let selected = uuid::Uuid::now_v7();
+        let mut machine = AccountSwitchStateMachine::new(original);
+        machine.transition(AccountSwitchState::GuardingCheck { from: original, to: selected }).expect("guard");
+        machine.transition(AccountSwitchState::LoadingMetadata { from: original, to: selected }).expect("metadata");
+        machine.transition(AccountSwitchState::AwaitingOfficialSignIn { from: original, selected }).expect("official sign-in");
+        machine.transition(AccountSwitchState::Active(selected)).expect("selected profile active");
     }
 
     #[test]
