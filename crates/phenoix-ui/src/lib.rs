@@ -2,7 +2,7 @@
 
 //! Safe egui presentation layer. Platform operations live in dedicated crates.
 
-use egui::{Align, Color32, Context, FontFamily, Layout, RichText, Stroke};
+use egui::{Align, Color32, FontFamily, Layout, RichText, Stroke};
 
 /// Top-level navigation selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -39,7 +39,7 @@ impl AppSection {
 }
 
 /// Render the shell. Navigation is owned by the application layer and changes only on click.
-pub fn render(ctx: &Context, active: &mut AppSection) {
+pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
     let bg = Color32::from_rgb(17, 17, 15);
     let panel = Color32::from_rgb(24, 24, 22);
     let elevated = Color32::from_rgb(32, 32, 29);
@@ -48,10 +48,10 @@ pub fn render(ctx: &Context, active: &mut AppSection) {
     let muted = Color32::from_rgb(154, 151, 142);
     let copper = Color32::from_rgb(196, 124, 61);
 
-    ctx.set_visuals(egui::Visuals::dark());
+    ui.ctx().set_visuals(egui::Visuals::dark());
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(bg).inner_margin(16.0))
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("PHENOIX").strong().size(17.0).color(text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

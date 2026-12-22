@@ -5,13 +5,5 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-[dependencies]
-thiserror.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-phenoix-core = { path = "../phenoix-core" }
-phenoix-mods = { path = "../phenoix-mods" }
-phenoix-win32 = { path = "../phenoix-win32" }
-
 [lints]
 workspace = true

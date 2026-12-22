@@ -11,9 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 eframe.workspace = true
-tracing.workspace = true
 tracing-subscriber.workspace = true
-phenoix-core = { path = "../phenoix-core" }
 phenoix-ui = { path = "../phenoix-ui" }
 
 [lints]

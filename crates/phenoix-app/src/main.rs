@@ -17,8 +17,8 @@ impl Default for PhenoixApp {
 }
 
 impl eframe::App for PhenoixApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        phenoix_ui::render(ctx, &mut self.active_section);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        phenoix_ui::render(ui, &mut self.active_section);
     }
 }
 
