@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.0.0-FF7A1A?style=flat-square" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/version-1.0.1-FF7A1A?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF7A1A?style=flat-square" alt="MIT licence" /></a>
@@ -42,7 +42,7 @@ Phoinex does not replace Roblox. Roblox authentication, game execution, catalogu
 
 The first public release is distributed as a portable Windows x64 ZIP.
 
-1. Open the [Phoinex v1.0.0 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.0.0).
+1. Open the [Phoinex v1.0.1 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.0.1).
 2. Download **RobloxPhoinex-windows-x64.zip**.
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**.

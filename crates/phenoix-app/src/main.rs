@@ -3332,7 +3332,7 @@ impl eframe::App for PhoinexApp {
                                         ui.add_space(8.0);
                                         if self.nav_expanded {
                                             ui.label(RichText::new("UNOFFICIAL WINDOWS COMPANION").small().color(muted));
-                                            ui.label(RichText::new("v1.0.0").monospace().small().color(accent));
+                                            ui.label(RichText::new("v1.0.1").monospace().small().color(accent));
                                         } else {
                                             ui.label(RichText::new("1.0").monospace().small().color(accent));
                                         }
@@ -3371,7 +3371,7 @@ impl eframe::App for PhoinexApp {
                                     self.section = Section::Accounts;
                                 }
                                 bar.with_layout(Layout::right_to_left(Align::Center), |bar| {
-                                    bar.label(RichText::new("v1.0.0").monospace().small().color(accent));
+                                    bar.label(RichText::new("v1.0.1").monospace().small().color(accent));
                                 });
                             });
                             content.add_space(10.0);
@@ -3391,6 +3391,10 @@ impl eframe::App for PhoinexApp {
                                                 (Section::Home, "Launchpad"),
                                                 (Section::Profiles, "Games"),
                                                 (Section::Accounts, "Players"),
+                                                (Section::Communities, "Communities"),
+                                                (Section::Marketplace, "Marketplace"),
+                                                (Section::Chat, "Chat"),
+                                                (Section::Monitor, "Process monitor"),
                                                 (Section::Modules, "Feature library"),
                                                 (Section::Configuration, "Configurations"),
                                                 (Section::Screenshots, "Screenshot Vault"),
@@ -3583,14 +3587,14 @@ fn phenoix_window_icon() -> std::sync::Arc<egui::IconData> {
 fn run_ui() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Roblox Phoinex")
+            .with_title("ROBLOX PHOINEX")
             .with_icon(phenoix_window_icon())
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([1180.0, 760.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "Roblox Phoinex",
+        "ROBLOX PHOINEX",
         options,
         Box::new(|_creation_context| Ok(Box::new(PhoinexApp::new()))),
     )

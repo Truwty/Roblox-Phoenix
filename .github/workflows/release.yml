@@ -91,7 +91,7 @@ jobs:
           body: |
             ## ROBLOX PHOINEX ${{ github.ref_name }}
 
-            The first public native Windows x64 companion release.
+            A maintenance release for the native Windows x64 companion.
 
             **Distribution:** portable ZIP and standalone executable.
             **Signing:** unsigned community build; no Authenticode publisher signature is included.
