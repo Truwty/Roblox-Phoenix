@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/audio_bus.schema.json",
+  "title": "Audio Bus configuration",
+  "description": "Controls Windows Core Audio session volume only. No in-process audio hooks or capture.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "duck_on_voice": {
+      "type": "boolean",
+      "default": false
+    },
+    "mute_on_focus_loss": {
+      "type": "boolean",
+      "default": false
+    },
+    "game_volume": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 100
+    },
+    "companion_volume": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 100
+    },
+    "fade_duration_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000,
+      "default": 250
+    },
+    "restore_on_exit": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "enabled",
+    "duck_on_voice",
+    "mute_on_focus_loss",
+    "game_volume",
+    "companion_volume",
+    "fade_duration_ms",
+    "restore_on_exit"
+  ]
+}
