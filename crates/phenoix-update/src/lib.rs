@@ -118,9 +118,7 @@ pub fn verify_executable_payload(
     manifest: &UpdateManifest,
     payload: &[u8],
 ) -> Result<(), UpdateError> {
-    if payload.len() as u64 != manifest.exe_size
-        || sha256_hex(payload) != manifest.exe_sha256
-    {
+    if payload.len() as u64 != manifest.exe_size || sha256_hex(payload) != manifest.exe_sha256 {
         return Err(UpdateError::PayloadMismatch);
     }
     Ok(())
