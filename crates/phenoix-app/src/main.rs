@@ -69,6 +69,57 @@ const MAX_SCREENSHOT_DIRECTORIES: usize = 1_000;
 const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
 const MAX_SCREENSHOT_FILES: usize = 500;
 
+fn load_screenshot_preview(
+    path: &Path,
+    selected_directory: &Path,
+) -> Result<(PathBuf, egui::ColorImage), String> {
+    const MAX_PREVIEW_FILE_BYTES: u64 = 32 * 1024 * 1024;
+    const MAX_PREVIEW_DIMENSION: u32 = 4096;
+    const MAX_PREVIEW_ALLOCATION: u64 = 96 * 1024 * 1024;
+
+    let selected_root = fs::canonicalize(selected_directory)
+        .map_err(|_| "The selected screenshot folder is no longer available.".to_owned())?;
+    let original_metadata = fs::symlink_metadata(path)
+        .map_err(|_| "The screenshot file is no longer available.".to_owned())?;
+    if original_metadata.file_type().is_symlink() || !original_metadata.is_file() {
+        return Err(
+            "The preview was blocked because the file is not a regular image file.".to_owned(),
+        );
+    }
+
+    let canonical_path = fs::canonicalize(path)
+        .map_err(|_| "The screenshot path could not be verified.".to_owned())?;
+    if !canonical_path.starts_with(&selected_root) {
+        return Err(
+            "The preview was blocked because the image is outside the selected folder.".to_owned(),
+        );
+    }
+
+    let metadata = fs::metadata(&canonical_path)
+        .map_err(|_| "The screenshot file could not be inspected.".to_owned())?;
+    if metadata.len() > MAX_PREVIEW_FILE_BYTES {
+        return Err("This image is larger than the 32 MiB preview limit.".to_owned());
+    }
+
+    let mut reader = image::ImageReader::open(&canonical_path)
+        .and_then(|reader| reader.with_guessed_format())
+        .map_err(|error| format!("Could not read this image: {error}"))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_PREVIEW_DIMENSION);
+    limits.max_image_height = Some(MAX_PREVIEW_DIMENSION);
+    limits.max_alloc = Some(MAX_PREVIEW_ALLOCATION);
+    reader.limits(limits);
+
+    let decoded = reader
+        .decode()
+        .map_err(|error| format!("Could not decode this image safely: {error}"))?;
+    let thumbnail = decoded.thumbnail(720, 480).to_rgba8();
+    let size = [thumbnail.width() as usize, thumbnail.height() as usize];
+    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, thumbnail.as_raw());
+
+    Ok((canonical_path, color_image))
+}
+
 fn scan_screenshot_directory(
     selected_directory: &Path,
 ) -> Result<(Vec<ScreenshotEntry>, bool), String> {
@@ -1174,54 +1225,10 @@ impl PhenoixApp {
     }
 
     fn preview_screenshot(&mut self, context: &egui::Context, path: &Path) {
-        const MAX_PREVIEW_FILE_BYTES: u64 = 32 * 1024 * 1024;
-        const MAX_PREVIEW_DIMENSION: u32 = 4096;
-        const MAX_PREVIEW_ALLOCATION: u64 = 96 * 1024 * 1024;
-
         self.screenshot_preview_error = None;
+        let selected_directory = PathBuf::from(self.screenshot_dir.trim());
 
-        let preview = (|| -> Result<(PathBuf, egui::ColorImage), String> {
-            let selected_root = fs::canonicalize(self.screenshot_dir.trim())
-                .map_err(|_| "The selected screenshot folder is no longer available.".to_owned())?;
-            let original_metadata = fs::symlink_metadata(path)
-                .map_err(|_| "The screenshot file is no longer available.".to_owned())?;
-            if original_metadata.file_type().is_symlink() || !original_metadata.is_file() {
-                return Err("The preview was blocked because the file is not a regular image file.".to_owned());
-            }
-
-            let canonical_path = fs::canonicalize(path)
-                .map_err(|_| "The screenshot path could not be verified.".to_owned())?;
-            if !canonical_path.starts_with(&selected_root) {
-                return Err("The preview was blocked because the image is outside the selected folder.".to_owned());
-            }
-
-            let metadata = fs::metadata(&canonical_path)
-                .map_err(|_| "The screenshot file could not be inspected.".to_owned())?;
-            if metadata.len() > MAX_PREVIEW_FILE_BYTES {
-                return Err("This image is larger than the 32 MiB preview limit.".to_owned());
-            }
-
-            let mut reader = image::ImageReader::open(&canonical_path)
-                .and_then(|reader| reader.with_guessed_format())
-                .map_err(|error| format!("Could not read this image: {error}"))?;
-            let mut limits = image::Limits::default();
-            limits.max_image_width = Some(MAX_PREVIEW_DIMENSION);
-            limits.max_image_height = Some(MAX_PREVIEW_DIMENSION);
-            limits.max_alloc = Some(MAX_PREVIEW_ALLOCATION);
-            reader.limits(limits);
-
-            let decoded = reader
-                .decode()
-                .map_err(|error| format!("Could not decode this image safely: {error}"))?;
-            let thumbnail = decoded.thumbnail(720, 480).to_rgba8();
-            let size = [thumbnail.width() as usize, thumbnail.height() as usize];
-            let color_image =
-                egui::ColorImage::from_rgba_unmultiplied(size, thumbnail.as_raw());
-
-            Ok((canonical_path, color_image))
-        })();
-
-        match preview {
+        match load_screenshot_preview(path, &selected_directory) {
             Ok((canonical_path, color_image)) => {
                 let texture = context.load_texture(
                     "phenoix-screenshot-preview",
@@ -1238,7 +1245,6 @@ impl PhenoixApp {
             }
         }
     }
-
     fn show_screenshot_file(&mut self, path: &Path) {
         #[cfg(windows)]
         {
@@ -2792,6 +2798,46 @@ mod screenshot_vault_tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn preview_loader_downscales_images_without_changing_the_source() {
+        let temp = TestDirectory::new();
+        let image_path = temp.0.join("preview.png");
+        let source = image::RgbaImage::from_pixel(1440, 960, image::Rgba([40, 80, 120, 255]));
+        source.save(&image_path).unwrap();
+        let original_bytes = fs::read(&image_path).unwrap();
+
+        let (canonical_path, preview) = load_screenshot_preview(&image_path, &temp.0).unwrap();
+
+        assert_eq!(canonical_path, fs::canonicalize(&image_path).unwrap());
+        assert_eq!(preview.size, [720, 480]);
+        assert_eq!(fs::read(&image_path).unwrap(), original_bytes);
+    }
+
+    #[test]
+    fn preview_loader_rejects_images_outside_the_selected_folder() {
+        let selected = TestDirectory::new();
+        let external = TestDirectory::new();
+        let image_path = external.0.join("outside.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 0, 255]))
+            .save(&image_path)
+            .unwrap();
+
+        let error = load_screenshot_preview(&image_path, &selected.0).unwrap_err();
+
+        assert!(error.contains("outside the selected folder"));
+    }
+
+    #[test]
+    fn preview_loader_rejects_images_above_the_dimension_limit() {
+        let temp = TestDirectory::new();
+        let image_path = temp.0.join("too-wide.png");
+        image::RgbaImage::from_pixel(4097, 1, image::Rgba([255, 0, 0, 255]))
+            .save(&image_path)
+            .unwrap();
+
+        assert!(load_screenshot_preview(&image_path, &temp.0).is_err());
     }
 
     #[test]
