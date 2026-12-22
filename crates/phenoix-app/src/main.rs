@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
-use phenoix_accounts::AccountStore;
+use phenoix_accounts::{AccountStore, LaunchProfileStore};
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
 use std::{
@@ -59,6 +59,10 @@ struct PhenoixApp {
     status_is_error: bool,
     last_export: Option<PathBuf>,
     network_results: Option<Vec<phenoix_mods::network::EndpointProbe>>,
+    launch_profiles: Option<LaunchProfileStore>,
+    launch_profile_error: Option<String>,
+    launch_profile_name: String,
+    launch_profile_place_id: String,
 }
 
 impl PhenoixApp {
@@ -69,6 +73,11 @@ impl PhenoixApp {
             Ok(store) => (Some(store), None),
             Err(error) => (None, Some(error.to_string())),
         };
+        let (launch_profiles, launch_profile_error) =
+            match LaunchProfileStore::open(data_dir.join("launch-profiles.json")) {
+                Ok(store) => (Some(store), None),
+                Err(error) => (None, Some(error.to_string())),
+            };
         let screenshot_dir = dirs_pictures()
             .join("Roblox Phenoix")
             .to_string_lossy()
@@ -88,6 +97,10 @@ impl PhenoixApp {
             status_is_error: false,
             last_export: None,
             network_results: None,
+            launch_profiles,
+            launch_profile_error,
+            launch_profile_name: String::new(),
+            launch_profile_place_id: String::new(),
         }
     }
 
@@ -217,6 +230,59 @@ impl PhenoixApp {
         }
         #[cfg(not(windows))]
         self.set_status(format!("Folder created at {}", path.display()), false);
+    }
+
+    fn add_launch_profile(&mut self) {
+        let place_id = match self.launch_profile_place_id.trim().parse::<u64>() {
+            Ok(value) if value > 0 => value,
+            _ => {
+                self.set_status("Enter a valid numeric public place ID.", true);
+                return;
+            }
+        };
+        let Some(store) = self.launch_profiles.as_mut() else {
+            self.set_status("Saved experience storage is unavailable.", true);
+            return;
+        };
+        match store.add_profile(&self.launch_profile_name, place_id) {
+            Ok(_) => {
+                self.launch_profile_name.clear();
+                self.launch_profile_place_id.clear();
+                self.set_status("Saved experience profile created.", false);
+            }
+            Err(error) => self.set_status(error.to_string(), true),
+        }
+    }
+
+    fn activate_launch_profile(&mut self, id: uuid::Uuid) {
+        match self.launch_profiles.as_mut().map(|store| store.set_active(id)) {
+            Some(Ok(())) => {
+                if let Some(place_id) = self
+                    .launch_profiles
+                    .as_ref()
+                    .and_then(LaunchProfileStore::active_profile)
+                    .map(|profile| profile.place_id)
+                {
+                    self.place_id = place_id.to_string();
+                }
+                self.set_status("Saved experience selected.", false);
+            }
+            Some(Err(error)) => self.set_status(error.to_string(), true),
+            None => self.set_status("Saved experience storage is unavailable.", true),
+        }
+    }
+
+    fn remove_launch_profile(&mut self, id: uuid::Uuid) {
+        match self.launch_profiles.as_mut().map(|store| store.remove(id)) {
+            Some(Ok(_)) => self.set_status("Saved experience removed.", false),
+            Some(Err(error)) => self.set_status(error.to_string(), true),
+            None => self.set_status("Saved experience storage is unavailable.", true),
+        }
+    }
+
+    fn launch_saved_profile(&mut self, id: uuid::Uuid) {
+        self.activate_launch_profile(id);
+        self.launch_place();
     }
 
     fn export_diagnostics(&mut self) {
@@ -578,18 +644,74 @@ impl PhenoixApp {
     }
 
     fn render_profiles(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Configuration profiles").size(24.0).strong());
-        ui.label(RichText::new("The profile system is intentionally limited to Phenoix-owned settings. Imported packs are data-only and may never execute code.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(RichText::new("Saved experience profiles").size(24.0).strong());
+        ui.label(RichText::new("Save named shortcuts to public Roblox experiences. Each profile contains a display name and numeric place ID only — no private-server access codes or account credentials.").color(Color32::from_rgb(163, 159, 149)));
         ui.add_space(16.0);
-        info_tile(ui, "BASE", "App-wide defaults");
-        info_tile(ui, "ACCOUNT", "Selected local profile");
-        info_tile(ui, "GAME", "Per-experience overrides");
-        ui.add_space(12.0);
-        empty_panel(
-            ui,
-            "Profile editor is not yet wired",
-            "Schema definitions are in the repository; the visual inheritance model is a foundation, not a completed profile editor.",
-        );
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(16.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("CREATE A SAVED EXPERIENCE").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label("Name");
+                        ui.add_sized([260.0, 34.0], TextEdit::singleline(&mut self.launch_profile_name).hint_text("e.g. Favourite game"));
+                    });
+                    ui.vertical(|ui| {
+                        ui.label("Public place ID");
+                        ui.add_sized([200.0, 34.0], TextEdit::singleline(&mut self.launch_profile_place_id).hint_text("Numeric place ID"));
+                    });
+                });
+                ui.add_space(10.0);
+                if primary_button(ui, "Save experience") {
+                    self.add_launch_profile();
+                }
+            });
+
+        ui.add_space(18.0);
+        ui.label(RichText::new("SAVED EXPERIENCES").small().strong().color(Color32::from_rgb(163, 159, 149)));
+        ui.add_space(8.0);
+        let profiles = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
+        let active_id = self.launch_profiles.as_ref().and_then(LaunchProfileStore::active_profile_id);
+        if profiles.is_empty() {
+            empty_panel(ui, "No saved experiences yet", "Add a public place ID above to create a one-click launch shortcut.");
+        }
+        for profile in profiles {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(25, 25, 23))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .corner_radius(egui::CornerRadius::same(7))
+                .inner_margin(12.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(&profile.name).strong().size(16.0));
+                            ui.label(RichText::new(format!("Public place ID · {}", profile.place_id)).small().color(Color32::from_rgb(163, 159, 149)));
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            if ui.button("Delete").clicked() {
+                                self.remove_launch_profile(profile.id);
+                            }
+                            if ui.button("Launch").clicked() {
+                                self.launch_saved_profile(profile.id);
+                            }
+                            if active_id == Some(profile.id) {
+                                ui.label(RichText::new("SELECTED").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                            } else if ui.button("Select").clicked() {
+                                self.activate_launch_profile(profile.id);
+                            }
+                        });
+                    });
+                });
+            ui.add_space(6.0);
+        }
+        if let Some(error) = &self.launch_profile_error {
+            ui.colored_label(Color32::LIGHT_RED, format!("Profile storage error: {error}"));
+        }
     }
 
     fn render_diagnostics(&mut self, ui: &mut egui::Ui) {

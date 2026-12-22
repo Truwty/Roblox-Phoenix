@@ -216,6 +216,198 @@ impl AccountStore {
     }
 }
 
+
+/// One saved public experience shortcut. It stores only a name and numeric place ID.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaunchProfile {
+    pub id: Uuid,
+    pub name: String,
+    pub place_id: u64,
+    pub created_at_unix: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LaunchProfileDocument {
+    version: u32,
+    profiles: BTreeMap<Uuid, LaunchProfile>,
+    active_profile_id: Option<Uuid>,
+}
+
+impl Default for LaunchProfileDocument {
+    fn default() -> Self {
+        Self {
+            version: DOCUMENT_VERSION,
+            profiles: BTreeMap::new(),
+            active_profile_id: None,
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum LaunchProfileError {
+    #[error("saved experience profile already exists")]
+    Duplicate,
+    #[error("saved experience profile was not found")]
+    NotFound,
+    #[error("name or public place ID is invalid")]
+    InvalidProfile,
+    #[error("launch profile document version {0} is not supported")]
+    UnsupportedVersion(u32),
+    #[error("launch profile data could not be read or written")]
+    Io(#[from] std::io::Error),
+    #[error("launch profile data is malformed")]
+    Json(#[from] serde_json::Error),
+}
+
+/// Persistent favourites for public experiences. Private-server access codes are not accepted.
+pub struct LaunchProfileStore {
+    path: PathBuf,
+    document: LaunchProfileDocument,
+}
+
+impl LaunchProfileStore {
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, LaunchProfileError> {
+        let path = path.into();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let backup = backup_path(&path);
+        if !path.exists() && backup.exists() {
+            fs::rename(&backup, &path)?;
+        }
+        let document = if path.exists() {
+            let bytes = fs::read(&path)?;
+            let document: LaunchProfileDocument = serde_json::from_slice(&bytes)?;
+            if document.version != DOCUMENT_VERSION {
+                return Err(LaunchProfileError::UnsupportedVersion(document.version));
+            }
+            document
+        } else {
+            LaunchProfileDocument::default()
+        };
+        let mut store = Self { path, document };
+        store.reconcile_active();
+        Ok(store)
+    }
+
+    pub fn active_profile_id(&self) -> Option<Uuid> {
+        self.document.active_profile_id
+    }
+
+    pub fn active_profile(&self) -> Option<&LaunchProfile> {
+        self.document
+            .active_profile_id
+            .and_then(|id| self.document.profiles.get(&id))
+    }
+
+    pub fn list(&self) -> Vec<LaunchProfile> {
+        self.document.profiles.values().cloned().collect()
+    }
+
+    pub fn add_profile(&mut self, name: &str, place_id: u64) -> Result<Uuid, LaunchProfileError> {
+        let name = name.trim();
+        if !(2..=40).contains(&name.chars().count())
+            || name.chars().any(char::is_control)
+            || place_id == 0
+        {
+            return Err(LaunchProfileError::InvalidProfile);
+        }
+        if self
+            .document
+            .profiles
+            .values()
+            .any(|profile| profile.name.eq_ignore_ascii_case(name))
+        {
+            return Err(LaunchProfileError::Duplicate);
+        }
+        let created_at_unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
+        let profile = LaunchProfile {
+            id: Uuid::now_v7(),
+            name: name.to_owned(),
+            place_id,
+            created_at_unix,
+        };
+        let id = profile.id;
+        self.document.profiles.insert(id, profile);
+        if self.document.active_profile_id.is_none() {
+            self.document.active_profile_id = Some(id);
+        }
+        self.persist()?;
+        Ok(id)
+    }
+
+    pub fn set_active(&mut self, id: Uuid) -> Result<(), LaunchProfileError> {
+        if !self.document.profiles.contains_key(&id) {
+            return Err(LaunchProfileError::NotFound);
+        }
+        self.document.active_profile_id = Some(id);
+        self.persist()
+    }
+
+    pub fn remove(&mut self, id: Uuid) -> Result<LaunchProfile, LaunchProfileError> {
+        let removed = self
+            .document
+            .profiles
+            .remove(&id)
+            .ok_or(LaunchProfileError::NotFound)?;
+        if self.document.active_profile_id == Some(id) {
+            self.document.active_profile_id = self.document.profiles.keys().next().copied();
+        }
+        self.persist()?;
+        Ok(removed)
+    }
+
+    fn persist(&mut self) -> Result<(), LaunchProfileError> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let bytes = serde_json::to_vec_pretty(&self.document)?;
+        let temporary = self.path.with_extension(format!("{}.tmp", Uuid::now_v7()));
+        let backup = backup_path(&self.path);
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+            let _ = fs::remove_file(&temporary);
+            return Err(LaunchProfileError::Io(error));
+        }
+        drop(file);
+
+        let had_previous = self.path.exists();
+        if had_previous {
+            let _ = fs::remove_file(&backup);
+            fs::rename(&self.path, &backup)?;
+        }
+        if let Err(error) = fs::rename(&temporary, &self.path) {
+            if had_previous {
+                let _ = fs::rename(&backup, &self.path);
+            }
+            let _ = fs::remove_file(&temporary);
+            return Err(LaunchProfileError::Io(error));
+        }
+        if had_previous {
+            let _ = fs::remove_file(backup);
+        }
+        Ok(())
+    }
+
+    fn reconcile_active(&mut self) {
+        let active_exists = self
+            .document
+            .active_profile_id
+            .is_some_and(|id| self.document.profiles.contains_key(&id));
+        if !active_exists {
+            self.document.active_profile_id = self.document.profiles.keys().next().copied();
+        }
+    }
+}
+
 fn backup_path(path: &Path) -> PathBuf {
     path.with_extension("json.bak")
 }
@@ -226,6 +418,32 @@ mod tests {
 
     fn temp_file() -> PathBuf {
         std::env::temp_dir().join(format!("phenoix-accounts-{}.json", Uuid::now_v7()))
+    }
+
+
+    #[test]
+    fn saved_experience_profiles_survive_reopen() {
+        let path = temp_file();
+        let mut store = LaunchProfileStore::open(&path).expect("open");
+        let id = store.add_profile("My favourite game", 1818).expect("add");
+        assert_eq!(store.active_profile_id(), Some(id));
+        drop(store);
+
+        let reopened = LaunchProfileStore::open(&path).expect("reopen");
+        let active = reopened.active_profile().expect("active preset");
+        assert_eq!(active.name, "My favourite game");
+        assert_eq!(active.place_id, 1818);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn saved_experience_profiles_reject_invalid_ids_and_duplicate_names() {
+        let path = temp_file();
+        let mut store = LaunchProfileStore::open(&path).expect("open");
+        assert!(matches!(store.add_profile("bad", 0), Err(LaunchProfileError::InvalidProfile)));
+        store.add_profile("Crossroads", 1818).expect("first");
+        assert!(matches!(store.add_profile("crossroads", 1818), Err(LaunchProfileError::Duplicate)));
+        let _ = fs::remove_file(path);
     }
 
     #[test]
