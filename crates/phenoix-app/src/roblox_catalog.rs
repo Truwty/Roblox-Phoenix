@@ -86,9 +86,7 @@ fn get_json(agent: &Agent, url: &Url, label: &str) -> Result<Value, String> {
 fn get_image(agent: &Agent, url: &str) -> Option<Vec<u8>> {
     let parsed = Url::parse(url).ok()?;
     let host = parsed.host_str()?;
-    if parsed.scheme() != "https"
-        || !(host == "rbxcdn.com" || host.ends_with(".rbxcdn.com"))
-    {
+    if parsed.scheme() != "https" || !(host == "rbxcdn.com" || host.ends_with(".rbxcdn.com")) {
         return None;
     }
 
@@ -214,9 +212,10 @@ fn parse_sort_content(value: &Value) -> CatalogSortPage {
             let mut games = Vec::new();
             for entry in entries {
                 if let Some(game) = parse_game(entry) {
-                    if !games.iter().any(|existing: &CatalogGame| {
-                        existing.universe_id == game.universe_id
-                    }) {
+                    if !games
+                        .iter()
+                        .any(|existing: &CatalogGame| existing.universe_id == game.universe_id)
+                    {
                         games.push(game);
                     }
                 }
@@ -256,9 +255,10 @@ fn parse_search(value: &Value) -> CatalogSearchPage {
             if let Some(contents) = group.get("contents").and_then(Value::as_array) {
                 for content in contents {
                     if let Some(game) = parse_game(content) {
-                        if !games.iter().any(|existing: &CatalogGame| {
-                            existing.universe_id == game.universe_id
-                        }) {
+                        if !games
+                            .iter()
+                            .any(|existing: &CatalogGame| existing.universe_id == game.universe_id)
+                        {
                             games.push(game);
                         }
                     }
@@ -302,11 +302,7 @@ pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
 
         let response = get_json(&agent, &url, "Roblox Discover")?;
         sorts.extend(parse_discovery(&response));
-        next_token = [
-            "nextSortsPageToken",
-            "nextPageToken",
-            "sortsPageToken",
-        ]
+        next_token = ["nextSortsPageToken", "nextPageToken", "sortsPageToken"]
         .iter()
         .find_map(|key| response.get(*key).and_then(Value::as_str))
         .filter(|token| !token.is_empty())
@@ -356,10 +352,7 @@ pub fn get_sort_content(
     Ok(page)
 }
 
-pub fn search_games(
-    query: &str,
-    page_token: Option<&str>,
-) -> Result<CatalogSearchPage, String> {
+pub fn search_games(query: &str, page_token: Option<&str>) -> Result<CatalogSearchPage, String> {
     let query = query.trim();
     if query.is_empty() {
         return Err("Enter a game name to search the Roblox catalogue.".to_owned());
@@ -382,7 +375,9 @@ pub fn search_games(
     let response = get_json(&agent, &url, "Roblox game search")?;
     let page = parse_search(&response);
     if page.games.is_empty() {
-        return Err("Roblox did not return any matching experiences. Try another search.".to_owned());
+        return Err(
+            "Roblox did not return any matching experiences. Try another search.".to_owned(),
+        );
     }
     Ok(page)
 }
@@ -404,7 +399,14 @@ fn fetch_icon_urls(
             continue;
         };
         url.query_pairs_mut()
-            .append_pair(query_key, &chunk.iter().map(u64::to_string).collect::<Vec<_>>().join(","))
+            .append_pair(
+                query_key,
+                &chunk
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            )
             .append_pair("size", "256x256")
             .append_pair("format", "Png")
             .append_pair("isCircular", "false")
