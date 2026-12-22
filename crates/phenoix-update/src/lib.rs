@@ -565,7 +565,7 @@ mod tests {
     #[test]
     fn rejects_executables_over_the_configured_size_limit() {
         let payload = b"synthetic";
-        let (raw, signature, public_key) = signed_manifest(
+        let (raw, _signature, public_key) = signed_manifest(
             "0.2.0",
             19041,
             "https://github.com/Truwty/app/releases/download/v0.2.0/app.exe",

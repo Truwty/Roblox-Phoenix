@@ -527,19 +527,6 @@ fn read_exact_with_timeout(
     Ok(())
 }
 
-fn read_request(pipe: HANDLE) -> Result<BrokerRequest, BrokerError> {
-    let mut length_bytes = [0u8; 4];
-    read_exact(pipe, &mut length_bytes)?;
-    let length = u32::from_le_bytes(length_bytes) as usize;
-    if length == 0 || length > MAX_FRAME_BYTES {
-        return Err(BrokerError::InvalidResponse);
-    }
-    let mut frame = vec![0u8; length + 4];
-    frame[..4].copy_from_slice(&length_bytes);
-    read_exact(pipe, &mut frame[4..])?;
-    decode_frame(&frame).map_err(|_| BrokerError::InvalidResponse)
-}
-
 fn write_all(handle: HANDLE, mut bytes: &[u8]) -> Result<(), BrokerError> {
     while !bytes.is_empty() {
         let mut written = 0u32;
