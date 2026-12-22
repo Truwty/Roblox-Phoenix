@@ -1,43 +1,196 @@
-# Roblox Phenoix
+<p align="center">
+  <img src="assets/brand/phoenix-mark.svg" width="150" alt="Roblox Phenoix phoenix mark" />
+</p>
 
-**Roblox Phenoix** is an open-source, Windows x64 companion launcher and desktop utility for Roblox. The intended release artifact is a standalone executable named `RobloxPhenoix.exe`.
+<p align="center">
+  <img src="assets/readme/hero.svg" width="100%" alt="Roblox Phenoix — a sharper companion for your Roblox setup" />
+</p>
 
-> **Compatibility and safety boundary:** Phenoix does not modify, replace, inject into, hook, or write memory to the Roblox client. It does not bypass Hyperion/Byfron, collect Roblox authentication cookies, or automate private-server discovery. Roblox's official third-party-program guidance prohibits changing the Roblox app, its files, memory, or assets. Phenoix therefore limits itself to documented settings, external Windows facilities, user-owned media, read-only telemetry, and separate companion features.
+<p align="center">
+  <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-C47C3D?style=flat-square" alt="MIT licence" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-34332F?style=flat-square" alt="Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/language-Rust%202024-34332F?style=flat-square" alt="Rust 2024" />
+  <img src="https://img.shields.io/badge/runtime-native%20x64-C47C3D?style=flat-square" alt="Native x64" />
+</p>
 
-## Status
+<p align="center">
+  <strong>A security-first Roblox companion launcher for Windows.</strong><br />
+  Profiles, external tools, user-owned media and diagnostics — in one focused desktop app.
+</p>
 
-This repository has been initialised with the architecture specification and implementation scaffold. It is **not yet a finished launcher or a released executable**. Windows CI is the source of truth for compilation; no local Windows/MSVC build is claimed.
+<p align="center">
+  <a href="#-features">Features</a> ·
+  <a href="#-screens">Screens</a> ·
+  <a href="#-security-first-by-design">Security</a> ·
+  <a href="#-build-from-source">Build</a> ·
+  <a href="#-roadmap">Roadmap</a> ·
+  <a href="#-contributing">Contributing</a>
+</p>
 
-## Design
+---
 
-- Rust 1.100.1, Edition 2024, target `x86_64-pc-windows-msvc`.
-- `egui` + OpenGL/`glow` native UI; no Electron, Chromium, WebView2, Tauri, Python, or Node runtime.
-- Unsafe Win32 FFI is confined to `phenoix-win32`.
-- Account profiles are metadata-only. Roblox sign-in remains in the official Roblox client/browser flow; Phenoix does not read or store `.ROBLOSECURITY` cookies or other Roblox session tokens.
-- Private-server bookmark secrets, where enabled, are protected with current-user DPAPI.
-- Modpacks contain Phenoix configuration and user-owned companion assets only.
-- Self-updates verify a detached Ed25519 signature and SHA-256 before a same-volume swap with boot-health rollback.
+## The idea
 
-## Documentation
+**Roblox Phenoix** is a native Windows companion built in Rust. It brings local account profiles, carefully scoped Windows utilities, user-owned screenshot tools, diagnostics and configuration packs into one place — without modifying the Roblox client.
 
-- [Architecture and contracts](ARCHITECTURE.md)
-- [12-feature catalogue and safety tiers](MOD_CATALOG.md)
-- [Security model](SECURITY.md)
-- [Windows build and signing](BUILDING.md)
-- [Verification suite](TESTING.md)
+The goal is simple: a sharp, low-overhead desktop tool that respects the game, the operating system and the user's data.
 
-## Build
+> **Phenoix is not an executor, cheat, client patcher or Hyperion bypass.** It does not inject into Roblox, write to game memory, replace client assets or collect Roblox session cookies.
 
-On Windows with the Rust 1.100.1 MSVC toolchain installed:
+## 🖥️ Screens
+
+The images below are **design preview renders** showing the intended visual direction and information hierarchy. They are not screenshots of a released build. The actual interface is being implemented against the same charcoal-and-copper design system.
+
+<p align="center">
+  <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phenoix dashboard interface direction preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/features-preview.svg" width="100%" alt="Phenoix feature catalog preview render" />
+</p>
+
+## ⚙️ Features
+
+Phenoix has 12 built-in feature modules planned. The table deliberately distinguishes a written specification from working runtime code.
+
+| Feature | Purpose | Current implementation status |
+|---|---|---|
+| Frame Pacer | Target presets and read-only frame-time telemetry | Specification |
+| Phenoix Asset Packs | Themes for Phenoix and user-owned media | Specification |
+| FFlag Catalogue | Import and compare snapshots without writing to Roblox | Specification |
+| Audio Bus | Per-application Windows Core Audio controls | Specification |
+| Screenshot Effects | Non-destructive effects on exported screenshots | Specification |
+| Input Guard | Opt-in Windows-key suppression while the game is foreground | Specification |
+| Activity Sanitiser | Privacy-filtered Discord Rich Presence | Specification |
+| Screenshot Vault | Watch, organise and manage user-selected captures | Specification |
+| Network Helper | On-demand public endpoint diagnostics and bookmarks | Specification |
+| Crash Forensics | Secret-redacted, opt-in diagnostic exports | Partial foundation |
+| RAM Parker | Conservative external Windows process controls | Specification |
+| Modpack Profiles | Signed, data-only packs and dependency resolution | Specification |
+
+See [MOD_CATALOG.md](MOD_CATALOG.md) for the detailed tier, configuration schema, execution boundaries, failure handling and expected resource impact of every module.
+
+## 🛡️ Security-first by design
+
+The boundary is strict:
+
+- **No Hyperion / Byfron tampering.** No DLL injection, manual mapping, API hooking, process memory writes, debugger spoofing or kernel drivers.
+- **No Roblox client file replacement.** Texture packs and themes target Phenoix, the user's desktop or exported screenshot copies — never Roblox installation or game assets.
+- **No hidden authentication handling.** Phenoix does not read, import or store `.ROBLOSECURITY`, browser cookies, Roblox passwords or session tokens. Roblox sign-in remains in the official client/browser flow.
+- **No private server discovery.** User-supplied bookmark links may be stored using current-user DPAPI; Phenoix does not enumerate servers or extract live JobIds.
+- **No executable modpacks.** Imported `.phenoixpack` files are data-only, signature-checked and path-validated.
+- **Diagnostics are opt-in.** Exports redact secrets and local identifiers before packaging.
+
+Read the complete [security model](SECURITY.md) before contributing to launch, process or archive-handling code.
+
+## 🧱 Technology
+
+| Layer | Choice |
+|---|---|
+| Language | Rust 1.100.1 · Edition 2024 |
+| Target | `x86_64-pc-windows-msvc` |
+| UI | egui 0.37 + OpenGL/glow |
+| Platform layer | Win32 through the isolated `phenoix-win32` crate |
+| Vault | Windows DPAPI + zeroising secret buffers |
+| Update integrity | Ed25519 signature + SHA-256 verification |
+| Distribution target | One standalone `RobloxPhenoix.exe` |
+| Licence | MIT |
+
+There is no Electron, Chromium, WebView2, Tauri, Python or Node runtime requirement. The UI is event-driven rather than a permanent idle 60 FPS loop. The target working-set budgets are **under 60 MiB with the UI open** and **under 20 MiB for the parked broker**; these remain acceptance targets until the Windows soak test has been implemented and run.
+
+## 🚀 Build from source
+
+### Requirements
+
+- Windows 10 or Windows 11, x64
+- Visual Studio 2022 Build Tools with the C++ workload and Windows SDK
+- Rust 1.100.1 with the MSVC target
+
+### Compile
+
+Open PowerShell in the repository:
 
 ```powershell
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
 rustup target add --toolchain 1.100.1 x86_64-pc-windows-msvc
+
 cargo build --release --locked --target x86_64-pc-windows-msvc
 ```
 
-The first Windows CI bootstrap generates and commits the dependency lockfile before enforcing locked builds. See [BUILDING.md](BUILDING.md).
+The intended executable output is:
 
-## Open source
+```text
+target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe
+```
 
-The source is licensed under the MIT License. Dependencies retain their own licences; release packaging must include the third-party notices. Roblox is a trademark of Roblox Corporation. This project is independent and is not endorsed by Roblox.
+The project is still in active development. A successful source build is not the same thing as a completed launcher or a signed release. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
+
+## 🗂️ Repository map
+
+```text
+crates/
+├── phenoix-app/       Application entry point
+├── phenoix-ui/        egui shell and visual system
+├── phenoix-core/      Domain contracts and state machines
+├── phenoix-accounts/  Local profile metadata
+├── phenoix-vault/     Zeroising secret storage
+├── phenoix-mods/      Static feature registry and schemas
+├── phenoix-launch/    Launch transaction and rollback
+├── phenoix-update/    Signed update verification
+├── phenoix-ipc/       URI routing and IPC contracts
+├── phenoix-diag/      Redaction and diagnostic export
+└── phenoix-win32/     The only crate allowed to use unsafe Win32 FFI
+
+assets/
+├── brand/             Phoenix logo artwork
+└── readme/            README preview renders
+
+schemas/mods/          12 JSON Schema 2020-12 feature configs
+.github/workflows/     Windows CI and push notification automation
+```
+
+## 🧭 Roadmap
+
+- [x] Establish the Rust workspace and crate boundaries
+- [x] Create the 12 closed JSON configuration schemas
+- [x] Define account, feature and launch/update state contracts
+- [x] Add the initial egui shell and visual design system
+- [x] Add the DPAPI adapter foundation and redacted ZIP exporter
+- [x] Publish the security model and implementation catalogue
+- [ ] Complete Windows broker, tray icon, single-instance mutex and SID-scoped IPC
+- [ ] Complete the durable transaction journal and startup recovery
+- [ ] Implement the 12 external / launcher-managed feature runtimes
+- [ ] Complete the signed single-EXE updater and rollback swapper
+- [ ] Pass the 50-cycle Windows memory soak
+- [ ] Pass clean Windows 10 and Windows 11 release verification
+- [ ] Produce and sign the standalone release executable
+
+Roadmap checkboxes are updated only when the corresponding work is implemented and verified.
+
+## 🤝 Contributing
+
+Contributions are welcome — especially Windows testing, Rust review, accessibility, documentation and security hardening.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Keep unsafe code inside `phenoix-win32`.
+3. Do not introduce Roblox client modification, injection, exploit or anti-cheat evasion functionality.
+4. Add tests for state transitions, rollback, redaction and malformed input.
+5. Run formatting and the workspace tests before opening a pull request.
+
+Please report security vulnerabilities privately rather than posting credentials, private-server links or exploit details in public issues.
+
+## 📚 Project documentation
+
+- [Architecture and Rust contracts](ARCHITECTURE.md)
+- [12-feature deep dive](MOD_CATALOG.md)
+- [Threat model and security rules](SECURITY.md)
+- [Windows build and Authenticode signing](BUILDING.md)
+- [Verification suite](TESTING.md)
+- [Contributing guide](CONTRIBUTING.md)
+
+## Licence and disclaimer
+
+Roblox Phenoix is released under the [MIT License](LICENSE). Third-party dependencies retain their own licences; official release packaging must include the relevant notices.
+
+Roblox is a trademark of Roblox Corporation. This is an independent community project and is not affiliated with, endorsed by or sponsored by Roblox Corporation.
