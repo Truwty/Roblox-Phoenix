@@ -1,0 +1,13 @@
+[package]
+name = "phenoix-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+egui.workspace = true
+phenoix-core = { path = "../phenoix-core" }
+
+[lints]
+workspace = true
