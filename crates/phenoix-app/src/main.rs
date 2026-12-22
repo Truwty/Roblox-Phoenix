@@ -19,16 +19,18 @@ enum Section {
     Accounts,
     Modules,
     Profiles,
+    Screenshots,
     Diagnostics,
     Settings,
 }
 
 impl Section {
-    const ALL: [(Self, &'static str); 6] = [
+    const ALL: [(Self, &'static str); 7] = [
         (Self::Home, "Home"),
         (Self::Accounts, "Accounts"),
         (Self::Modules, "Modules"),
         (Self::Profiles, "Profiles"),
+        (Self::Screenshots, "Screenshots"),
         (Self::Diagnostics, "Diagnostics"),
         (Self::Settings, "Settings"),
     ];
@@ -43,6 +45,14 @@ impl Section {
             Self::Settings => "Settings",
         }
     }
+}
+
+#[derive(Debug, Clone)]
+struct ScreenshotEntry {
+    path: PathBuf,
+    name: String,
+    size_bytes: u64,
+    modified_unix: u64,
 }
 
 struct PhenoixApp {
@@ -63,6 +73,8 @@ struct PhenoixApp {
     launch_profile_error: Option<String>,
     launch_profile_name: String,
     launch_profile_place_id: String,
+    screenshot_entries: Vec<ScreenshotEntry>,
+    screenshot_scan_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -78,10 +90,12 @@ impl PhenoixApp {
                 Ok(store) => (Some(store), None),
                 Err(error) => (None, Some(error.to_string())),
             };
-        let screenshot_dir = dirs_pictures()
-            .join("Roblox Phenoix")
-            .to_string_lossy()
-            .into_owned();
+        let default_screenshot_dir = dirs_pictures().join("Roblox Phenoix");
+        let screenshot_dir = fs::read_to_string(data_dir.join("screenshot-directory.txt"))
+            .ok()
+            .map(|path| path.trim().to_owned())
+            .filter(|path| !path.is_empty())
+            .unwrap_or_else(|| default_screenshot_dir.to_string_lossy().into_owned());
 
         Self {
             section: Section::Home,
@@ -101,6 +115,8 @@ impl PhenoixApp {
             launch_profile_error,
             launch_profile_name: String::new(),
             launch_profile_place_id: String::new(),
+            screenshot_entries: Vec::new(),
+            screenshot_scan_error: None,
         }
     }
 
@@ -341,6 +357,134 @@ impl PhenoixApp {
         }
     }
 
+    fn save_screenshot_directory(&mut self) {
+        let value = self.screenshot_dir.trim();
+        if value.is_empty() || value.chars().any(char::is_control) {
+            self.set_status("Choose a valid screenshot folder path.", true);
+            return;
+        }
+        if let Err(error) = fs::create_dir_all(&self.data_dir) {
+            self.set_status(format!("Could not access application data folder: {error}"), true);
+            return;
+        }
+
+        let destination = self.data_dir.join("screenshot-directory.txt");
+        let temporary = self.data_dir.join(format!(
+            "screenshot-directory-{}.tmp",
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos()
+        ));
+        let backup = self.data_dir.join("screenshot-directory.txt.bak");
+        let write_result = (|| -> std::io::Result<()> {
+            use std::io::Write as _;
+            let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            file.write_all(value.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+
+            let had_previous = destination.exists();
+            if had_previous {
+                let _ = fs::remove_file(&backup);
+                fs::rename(&destination, &backup)?;
+            }
+            if let Err(error) = fs::rename(&temporary, &destination) {
+                if had_previous {
+                    let _ = fs::rename(&backup, &destination);
+                }
+                let _ = fs::remove_file(&temporary);
+                return Err(error);
+            }
+            if had_previous {
+                let _ = fs::remove_file(&backup);
+            }
+            Ok(())
+        })();
+
+        match write_result {
+            Ok(()) => self.set_status("Screenshot folder preference saved.", false),
+            Err(error) => self.set_status(format!("Could not save screenshot folder: {error}"), true),
+        }
+    }
+
+    fn refresh_screenshots(&mut self) {
+        let directory = PathBuf::from(self.screenshot_dir.trim());
+        if !directory.is_dir() {
+            self.screenshot_entries.clear();
+            self.screenshot_scan_error = Some(
+                "The selected screenshot folder does not exist. Open the folder to create it, then scan again."
+                    .to_owned(),
+            );
+            self.set_status("Screenshot folder is not available.", true);
+            return;
+        }
+
+        let entries = match fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.screenshot_entries.clear();
+                self.screenshot_scan_error = Some(error.to_string());
+                self.set_status("Could not read the selected screenshot folder.", true);
+                return;
+            }
+        };
+
+        let mut found = Vec::new();
+        for entry in entries.flatten() {
+            if found.len() >= 500 {
+                break;
+            }
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let extension = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !matches!(
+                extension.as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif"
+            ) {
+                continue;
+            }
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            let modified_unix = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs())
+                .unwrap_or_default();
+            found.push(ScreenshotEntry {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                path,
+                size_bytes: metadata.len(),
+                modified_unix,
+            });
+        }
+        found.sort_by(|left, right| right.modified_unix.cmp(&left.modified_unix));
+        let count = found.len();
+        self.screenshot_entries = found;
+        self.screenshot_scan_error = None;
+        self.set_status(format!("Found {count} image files in the selected folder."), false);
+    }
+
+    fn show_screenshot_file(&mut self, path: &Path) {
+        #[cfg(windows)]
+        {
+            match Command::new("explorer.exe")
+                .arg(format!("/select,{}", path.display()))
+                .spawn()
+            {
+                Ok(_) => self.set_status("Opened screenshot location in File Explorer.", false),
+                Err(error) => self.set_status(format!("Could not open File Explorer: {error}"), true),
+            }
+        }
+        #[cfg(not(windows))]
+        self.set_status(format!("Screenshot: {}", path.display()), false);
+    }
+
     fn render_home(&mut self, ui: &mut egui::Ui) {
         let active = self.active_profile();
         ui.label(
@@ -515,6 +659,71 @@ impl PhenoixApp {
         }
     }
 
+    fn render_screenshots(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Screenshot Vault").size(24.0).strong());
+        ui.label(
+            RichText::new("Browse image files in the folder you selected. Phenoix does not scan Roblox installation folders or read image contents during indexing.")
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
+        ui.add_space(14.0);
+        ui.label(RichText::new(self.screenshot_dir.clone()).monospace().small());
+        ui.horizontal(|ui| {
+            if primary_button(ui, "Scan selected folder") {
+                self.refresh_screenshots();
+            }
+            if ui.button("Open folder").clicked() {
+                self.open_folder(Path::new(&self.screenshot_dir).to_path_buf().as_path());
+            }
+        });
+        if let Some(error) = &self.screenshot_scan_error {
+            ui.add_space(8.0);
+            ui.colored_label(Color32::LIGHT_RED, error);
+        }
+        ui.add_space(12.0);
+        if self.screenshot_entries.is_empty() && self.screenshot_scan_error.is_none() {
+            empty_panel(
+                ui,
+                "No scan results yet",
+                "Choose a screenshot folder in Settings and scan it to list PNG, JPG, WEBP, BMP and GIF files.",
+            );
+        }
+        for entry in self.screenshot_entries.clone() {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(25, 25, 23))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .corner_radius(egui::CornerRadius::same(6))
+                .inner_margin(10.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(&entry.name).strong());
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · modified {} · {}",
+                                    format_bytes(entry.size_bytes),
+                                    entry.modified_unix,
+                                    entry.path.display()
+                                ))
+                                .small()
+                                .color(Color32::from_rgb(163, 159, 149)),
+                            );
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            if ui.button("Show").clicked() {
+                                self.show_screenshot_file(&entry.path);
+                            }
+                        });
+                    });
+                });
+            ui.add_space(5.0);
+        }
+        ui.label(
+            RichText::new("Read-only index, capped at 500 files. Watch mode, thumbnails and image effects are not implemented yet.")
+                .small()
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
+    }
+
     fn render_modules(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Feature library").size(24.0).strong());
         ui.label(RichText::new("The registry and JSON configuration schemas are embedded. Only modules marked implemented below have runtime actions today.").color(Color32::from_rgb(163, 159, 149)));
@@ -557,8 +766,8 @@ impl PhenoixApp {
             ),
             (
                 "Screenshot Vault",
-                "Open and organise a user-selected screenshot folder.",
-                "Basic folder support",
+                "Index and open images from a user-selected folder.",
+                "Basic gallery",
             ),
             (
                 "Network Helper",
@@ -800,6 +1009,9 @@ impl PhenoixApp {
                 if ui.button("Open screenshot folder").clicked() {
                     self.open_folder(Path::new(&self.screenshot_dir).to_path_buf().as_path());
                 }
+                if ui.button("Save screenshot location").clicked() {
+                    self.save_screenshot_directory();
+                }
             });
             ui.add_space(12.0);
             ui.label(RichText::new("SCREENSHOT LOCATION").small().strong().color(Color32::from_rgb(196, 124, 61)));
@@ -880,6 +1092,7 @@ impl eframe::App for PhenoixApp {
                         Section::Accounts => self.render_accounts(ui),
                         Section::Modules => self.render_modules(ui),
                         Section::Profiles => self.render_profiles(ui),
+                        Section::Screenshots => self.render_screenshots(ui),
                         Section::Diagnostics => self.render_diagnostics(ui),
                         Section::Settings => self.render_settings(ui),
                     });
@@ -925,6 +1138,18 @@ fn dirs_pictures() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
         .join("Pictures")
+}
+
+fn format_bytes(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = KIB * 1024;
+    if bytes >= MIB {
+        format!("{:.1} MiB", bytes as f64 / MIB as f64)
+    } else if bytes >= KIB {
+        format!("{:.1} KiB", bytes as f64 / KIB as f64)
+    } else {
+        format!("{bytes} B")
+    }
 }
 
 fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
