@@ -32,7 +32,8 @@ fn to_wide(value: &OsStr) -> Vec<u16> {
 pub fn open_supported_uri(uri: &str) -> Result<(), UriLaunchError> {
     let supported = uri.starts_with("roblox-player:1+")
         || uri.starts_with("roblox://experiences/start?")
-        || uri.starts_with("https://www.roblox.com/");
+        || uri.starts_with("https://www.roblox.com/")
+        || uri == "ms-settings:apps-volume";
     if !supported {
         return Err(UriLaunchError::UnsupportedUri);
     }
@@ -100,4 +101,9 @@ mod tests {
     fn zero_place_id_is_rejected() {
         assert!(matches!(open_place(0), Err(UriLaunchError::UnsupportedUri)));
     }
+}
+
+/// Opens the Windows per-app volume settings page. Phenoix does not change mixer values itself.
+pub fn open_app_volume_settings() -> Result<(), UriLaunchError> {
+    open_supported_uri("ms-settings:apps-volume")
 }

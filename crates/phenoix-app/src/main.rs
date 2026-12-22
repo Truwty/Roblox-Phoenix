@@ -267,6 +267,16 @@ impl PhenoixApp {
         self.set_status("Experience launching is supported on Windows builds.", true);
     }
 
+    fn open_audio_settings(&mut self) {
+        #[cfg(windows)]
+        match phenoix_win32::launcher::open_app_volume_settings() {
+            Ok(()) => self.set_status("Opened Windows per-app volume settings.", false),
+            Err(error) => self.set_status(format!("Could not open audio settings: {error}"), true),
+        }
+        #[cfg(not(windows))]
+        self.set_status("Per-app volume settings are available on Windows builds.", true);
+    }
+
     fn open_roblox_home(&mut self) {
         #[cfg(windows)]
         match phenoix_win32::launcher::open_roblox_home() {
@@ -944,144 +954,28 @@ impl PhenoixApp {
 
     fn render_modules(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Feature library").size(24.0).strong());
-        ui.label(RichText::new("The registry and JSON configuration schemas are embedded. Only modules marked implemented below have runtime actions today.").color(Color32::from_rgb(163, 159, 149)));
-        ui.add_space(16.0);
+        ui.label(
+            RichText::new("The registry and JSON configuration schemas are embedded. Every row shows the actual runtime status; written specifications are not presented as finished features.")
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
+        ui.add_space(14.0);
+
         let features = [
-            (
-                "Frame Pacer",
-                "Read-only frame-time telemetry and advisory presets.",
-                "Planned",
-            ),
-            (
-                "Phenoix Asset Packs",
-                "Themes and media owned by Phenoix or the user.",
-                "Planned",
-            ),
-            (
-                "FFlag Catalogue",
-                "Compare user-imported JSON snapshots. No client writes.",
-                "Basic viewer",
-            ),
-            (
-                "Audio Bus",
-                "Windows Core Audio controls for the Roblox session.",
-                "Planned",
-            ),
-            (
-                "Screenshot Effects",
-                "Non-destructive effects on exported screenshots.",
-                "Planned",
-            ),
-            (
-                "Input Guard",
-                "Foreground-scoped Windows-key suppression.",
-                "Planned",
-            ),
-            (
-                "Activity Sanitiser",
-                "Privacy-filtered external Discord presence.",
-                "Planned",
-            ),
-            (
-                "Screenshot Vault",
-                "Index and open images from a user-selected folder.",
-                "Basic gallery",
-            ),
-            (
-                "Network Helper",
-                "Connection checks against Roblox service endpoints.",
-                "Implemented",
-            ),
-            (
-                "Crash Forensics",
-                "Opt-in redacted diagnostics archive.",
-                "Implemented",
-            ),
-            (
-                "RAM Parker",
-                "Conservative external Windows priority controls.",
-                "Planned",
-            ),
-            (
-                "Modpack Profiles",
-                "Data-only packs with path and signature checks.",
-                "Planned",
-            ),
+            ("Frame Pacer", "Advisory settings only; no Roblox client cap or ETW telemetry.", "Planned"),
+            ("Phenoix Asset Packs", "Hash-checked data-only theme archive import.", "Basic import"),
+            ("FFlag Catalogue", "Compare user-selected JSON snapshots; read-only.", "Basic viewer"),
+            ("Audio Bus", "Shortcut to Windows per-app volume settings.", "Settings shortcut"),
+            ("Screenshot Effects", "Non-destructive image presets written to new PNG files.", "Basic"),
+            ("Input Guard", "Foreground-scoped Windows-key suppression.", "Planned"),
+            ("Activity Sanitiser", "Privacy-filtered external Discord presence.", "Planned"),
+            ("Screenshot Vault", "Index and open images in a user-selected folder.", "Basic gallery"),
+            ("Network Helper", "TCP checks against three fixed Roblox HTTPS endpoints.", "Implemented"),
+            ("Crash Forensics", "Opt-in, redacted diagnostics ZIP export.", "Basic"),
+            ("RAM Parker", "Conservative external Windows process priority controls.", "Planned"),
+            ("Modpack Profiles", "Hash-checked JSON-only profile archive import.", "Basic import"),
         ];
+
         for (index, (name, description, state)) in features.into_iter().enumerate() {
-            egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(14.0)
-            .show(ui, |ui| {
-                ui.label(RichText::new("PHENOIX DATA PACKS").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                ui.label(
-                    RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
-                        .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
-                );
-                ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
-                egui::ComboBox::from_label("Pack type")
-                    .selected_text(self.pack_kind.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.pack_kind,
-                            phenoix_mods::packs::PackKind::Theme,
-                            "Phenoix theme assets",
-                        );
-                        ui.selectable_value(
-                            &mut self.pack_kind,
-                            phenoix_mods::packs::PackKind::Profile,
-                            "Modpack profile data",
-                        );
-                    });
-                if primary_button(ui, "Verify and install data pack") {
-                    self.install_data_pack();
-                }
-                if let Some(error) = &self.pack_error {
-                    ui.colored_label(Color32::LIGHT_RED, error);
-                }
-                if let Some(installed) = &self.pack_import {
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(format!(
-                        "Installed · {} v{} · {} file(s)",
-                        installed.manifest.name,
-                        installed.manifest.version,
-                        installed.manifest.files.len()
-                    )).strong().color(Color32::from_rgb(133, 176, 137)));
-                    ui.label(RichText::new(installed.path.display().to_string()).small().monospace());
-                    if let Some(backup) = &installed.backup_path {
-                        ui.label(RichText::new(format!("Previous version backed up at {}", backup.display())).small().color(Color32::from_rgb(163, 159, 149)));
-                    }
-                }
-            });
-            egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(14.0)
-            .show(ui, |ui| {
-                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                ui.label(RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.").small().color(Color32::from_rgb(163, 159, 149)));
-                ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
-                egui::ComboBox::from_label("Effect preset")
-                    .selected_text(self.effect_preset.label())
-                    .show_ui(ui, |ui| {
-                        for preset in phenoix_mods::screenshot_effects::ScreenshotEffect::ALL {
-                            ui.selectable_value(&mut self.effect_preset, preset, preset.label());
-                        }
-                    });
-                if primary_button(ui, "Create effect copy") {
-                    self.create_screenshot_effect_copy();
-                }
-                if let Some(error) = &self.effect_error {
-                    ui.colored_label(Color32::LIGHT_RED, error);
-                }
-                if let Some(path) = &self.effect_output {
-                    ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
-                }
-            });
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
                 .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
@@ -1102,8 +996,8 @@ impl PhenoixApp {
                                     .color(Color32::from_rgb(163, 159, 149)),
                             );
                         });
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let color = if state == "Implemented" {
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            let color = if state == "Implemented" || state == "Basic" || state == "Basic gallery" || state == "Basic viewer" || state == "Basic import" {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
                                 Color32::from_rgb(196, 124, 61)
@@ -1114,6 +1008,89 @@ impl PhenoixApp {
                 });
             ui.add_space(6.0);
         }
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("PHENOIX DATA PACKS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
+                egui::ComboBox::from_label("Pack type")
+                    .selected_text(self.pack_kind.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Theme, "Phenoix theme assets");
+                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Profile, "Modpack profile data");
+                    });
+                if primary_button(ui, "Verify and install data pack") {
+                    self.install_data_pack();
+                }
+                if let Some(error) = &self.pack_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(installed) = &self.pack_import {
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "Installed · {} v{} · {} file(s)",
+                            installed.manifest.name,
+                            installed.manifest.version,
+                            installed.manifest.files.len()
+                        ))
+                        .strong()
+                        .color(Color32::from_rgb(133, 176, 137)),
+                    );
+                    ui.label(RichText::new(installed.path.display().to_string()).small().monospace());
+                    if let Some(backup) = &installed.backup_path {
+                        ui.label(
+                            RichText::new(format!("Previous version backed up at {}", backup.display()))
+                                .small()
+                                .color(Color32::from_rgb(163, 159, 149)),
+                        );
+                    }
+                }
+            });
+
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
+                egui::ComboBox::from_label("Effect preset")
+                    .selected_text(self.effect_preset.label())
+                    .show_ui(ui, |ui| {
+                        for preset in phenoix_mods::screenshot_effects::ScreenshotEffect::ALL {
+                            ui.selectable_value(&mut self.effect_preset, preset, preset.label());
+                        }
+                    });
+                if primary_button(ui, "Create effect copy") {
+                    self.create_screenshot_effect_copy();
+                }
+                if let Some(error) = &self.effect_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(path) = &self.effect_output {
+                    ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
+                }
+            });
+
+        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
             .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
@@ -1139,7 +1116,11 @@ impl PhenoixApp {
                 }
                 if let Some(diff) = &self.fflag_diff {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(format!("{} differences{}", diff.total_changes, if diff.truncated { " · showing first 500" } else { "" })).strong());
+                    ui.label(RichText::new(format!(
+                        "{} differences{}",
+                        diff.total_changes,
+                        if diff.truncated { " · showing first 500" } else { "" }
+                    )).strong());
                     for change in &diff.changes {
                         let (label, color) = match change.kind {
                             phenoix_mods::fflag::ChangeKind::Added => ("ADDED", Color32::from_rgb(133, 176, 137)),
@@ -1153,6 +1134,8 @@ impl PhenoixApp {
                     }
                 }
             });
+
+        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
             .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
@@ -1177,11 +1160,25 @@ impl PhenoixApp {
                         let latency = result.elapsed.map(|value| format!("{} ms", value.as_millis())).unwrap_or_else(|| "—".to_owned());
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(format!("{}:{}", result.host, result.port)).monospace().small());
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 ui.label(RichText::new(format!("{label} · {latency}")).small().color(color));
                             });
                         });
                     }
+                }
+            });
+
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("Per-app volume levels are managed by Windows. This shortcut opens the native mixer; Phenoix does not fake or persist mixer values.").small().color(Color32::from_rgb(163, 159, 149)));
+                if primary_button(ui, "Open Windows app volume settings") {
+                    self.open_audio_settings();
                 }
             });
     }
