@@ -436,7 +436,8 @@ impl PhenoixApp {
     fn create_screenshot_effect_copy(&mut self) {
         let source = PathBuf::from(self.effect_source_path.trim());
         if source.as_os_str().is_empty() {
-            self.effect_error = Some("Enter a source image path or choose one in Screenshot Vault.".to_owned());
+            self.effect_error =
+                Some("Enter a source image path or choose one in Screenshot Vault.".to_owned());
             return;
         }
         let output_directory = self.data_dir.join("processed-screenshots");
@@ -448,7 +449,10 @@ impl PhenoixApp {
             Ok(path) => {
                 self.effect_error = None;
                 self.effect_output = Some(path);
-                self.set_status("Effect copy created. The source image was not changed.", false);
+                self.set_status(
+                    "Effect copy created. The source image was not changed.",
+                    false,
+                );
             }
             Err(error) => {
                 self.effect_output = None;
@@ -909,7 +913,7 @@ impl PhenoixApp {
                     ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
                 }
             });
-        egui::Frame::new()
+            egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
                 .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
                 .corner_radius(egui::CornerRadius::same(7))

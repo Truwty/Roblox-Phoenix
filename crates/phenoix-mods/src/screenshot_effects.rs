@@ -107,7 +107,8 @@ pub fn process_copy(
         return Err(ScreenshotEffectError::TooLarge);
     }
     let supported = matches!(
-        source.extension()
+        source
+            .extension()
             .and_then(|extension| extension.to_str())
             .unwrap_or("")
             .to_ascii_lowercase()
