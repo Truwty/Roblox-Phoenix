@@ -1,18 +1,99 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 860" role="img" aria-labelledby="title desc">
-<title id="title">Phoinex Launchpad — interface concept render</title><desc id="desc">A concept layout for the Phoinex native desktop launcher. This is not a live application screenshot.</desc>
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F0D0C"/><stop offset="1" stop-color="#211713"/></linearGradient></defs>
-<rect width="1440" height="860" rx="26" fill="url(#bg)"/><rect x="36" y="32" width="1368" height="796" rx="16" fill="#0F0D0C" stroke="#4A3328" stroke-width="2"/><rect x="38" y="34" width="1364" height="52" rx="14" fill="#181412"/>
-<text x="76" y="67" fill="#F5EFE6" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="20" font-weight="800">ROBLOX PHOINEX</text><text x="1170" y="67" fill="#A58F7F" font-family="Consolas,monospace" font-size="12">INTERFACE CONCEPT · NOT A SCREENSHOT</text>
-<rect x="54" y="104" width="212" height="690" rx="10" fill="#181412" stroke="#3A2920"/><text x="80" y="143" fill="#A58F7F" font-family="Consolas,monospace" font-size="12" letter-spacing="2">WORKSPACE</text>
-<rect x="69" y="163" width="182" height="44" rx="7" fill="#3A2117" stroke="#FF7A1A"/><text x="91" y="192" fill="#FF7A1A" font-family="Segoe UI,Arial,sans-serif" font-size="17" font-weight="700">⌂  Launchpad</text>
-<g fill="#D9C9BB" font-family="Segoe UI,Arial,sans-serif" font-size="17"><text x="91" y="254">▣  Games</text><text x="91" y="302">◎  Players</text><text x="91" y="350">◈  Communities</text><text x="91" y="398">◇  Marketplace</text><text x="91" y="446">↗  Chat</text></g>
-<path d="M78 472H240" stroke="#3A2920"/><text x="80" y="509" fill="#A58F7F" font-family="Consolas,monospace" font-size="12" letter-spacing="2">TOOLS</text>
-<g fill="#BBA99B" font-family="Segoe UI,Arial,sans-serif" font-size="15"><text x="91" y="552">▥  Process monitor</text><text x="91" y="594">▤  Feature library</text><text x="91" y="636">⚙  Configurations</text><text x="91" y="678">▧  Screenshot Vault</text><text x="91" y="720">⌁  Diagnostics</text><text x="91" y="762">⚒  Settings</text></g>
-<text x="300" y="155" fill="#F5EFE6" font-family="Segoe UI,Arial,sans-serif" font-size="34" font-weight="700">Your Roblox setup, one place.</text><text x="302" y="190" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="16">Local metadata, saved experiences and controlled Windows tools.</text>
-<rect x="300" y="220" width="1060" height="206" rx="10" fill="#181412" stroke="#3A2920"/><text x="330" y="260" fill="#FF7A1A" font-family="Consolas,monospace" font-size="13" letter-spacing="2">READY TO PLAY</text><text x="330" y="315" fill="#F5EFE6" font-family="Segoe UI,Arial,sans-serif" font-size="28" font-weight="700">Launch the official Roblox client</text><text x="330" y="352" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="16">Sign-in and game execution remain in Roblox's official client.</text>
-<rect x="330" y="372" width="176" height="38" rx="7" fill="#FF7A1A"/><text x="418" y="397" fill="#1C120C" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle">Launch Roblox</text><rect x="520" y="372" width="170" height="38" rx="7" fill="#211713" stroke="#5D3929"/><text x="605" y="397" fill="#E8D7C7" font-family="Segoe UI,Arial,sans-serif" font-size="15" text-anchor="middle">Open website</text>
-<g><rect x="300" y="450" width="330" height="140" rx="10" fill="#181412" stroke="#3A2920"/><text x="326" y="485" fill="#A58F7F" font-family="Consolas,monospace" font-size="12">LOCAL PROFILES</text><text x="326" y="534" fill="#F5EFE6" font-family="Segoe UI,Arial,sans-serif" font-size="31" font-weight="700">—</text><text x="326" y="565" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="14">Saved on this PC</text></g>
-<g><rect x="646" y="450" width="330" height="140" rx="10" fill="#181412" stroke="#3A2920"/><text x="672" y="485" fill="#A58F7F" font-family="Consolas,monospace" font-size="12">SAVED EXPERIENCES</text><text x="672" y="534" fill="#F5EFE6" font-family="Segoe UI,Arial,sans-serif" font-size="31" font-weight="700">—</text><text x="672" y="565" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="14">Public place shortcuts</text></g>
-<g><rect x="992" y="450" width="368" height="140" rx="10" fill="#181412" stroke="#3A2920"/><text x="1018" y="485" fill="#A58F7F" font-family="Consolas,monospace" font-size="12">CLIENT ACCESS</text><text x="1018" y="534" fill="#FF7A1A" font-family="Segoe UI,Arial,sans-serif" font-size="28" font-weight="700">OFFICIAL</text><text x="1018" y="565" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="14">Roblox URI hand-off</text></g>
-<rect x="300" y="612" width="1060" height="160" rx="10" fill="#181412" stroke="#3A2920"/><text x="330" y="651" fill="#FF7A1A" font-family="Consolas,monospace" font-size="12" letter-spacing="2">CONTINUE PLAYING</text><text x="330" y="704" fill="#F5EFE6" font-family="Segoe UI,Arial,sans-serif" font-size="21" font-weight="700">Your saved experiences appear here</text><text x="330" y="740" fill="#A58F7F" font-family="Segoe UI,Arial,sans-serif" font-size="14">Example layout only · real saved content is read from your local profile store.</text>
+<title id="title">Phoinex 1.1.0 Launchpad concept</title>
+<desc id="desc">A dark desktop Roblox companion with gold, orange and crimson accents, compact icon navigation, a welcome hero, saved experience cards and a right-side profile and client panel.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a0909"/><stop offset="1" stop-color="#17100d"/></linearGradient>
+  <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#482312"/><stop offset=".58" stop-color="#24130f"/><stop offset="1" stop-color="#35110d"/></linearGradient>
+  <linearGradient id="ember" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f6b345"/><stop offset=".55" stop-color="#ed6f26"/><stop offset="1" stop-color="#c43827"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="28"/></filter>
+</defs>
+<rect width="1440" height="860" rx="24" fill="url(#bg)"/>
+<g opacity=".2" fill="#ffbf64"><circle cx="230" cy="80" r="2"/><circle cx="680" cy="135" r="2"/><circle cx="1200" cy="720" r="2"/><circle cx="1000" cy="200" r="1.5"/><circle cx="530" cy="690" r="1.5"/></g>
+<rect x="16" y="16" width="1408" height="828" rx="18" fill="#0e0c0b" stroke="#453022"/>
+<rect x="16" y="16" width="82" height="828" rx="18" fill="#15110f"/>
+<path d="M98 16V844" stroke="#3d2b20"/>
+<rect x="37" y="35" width="40" height="40" rx="12" fill="#311b11" stroke="#8b4b27"/>
+<path d="M57 42l8 10-5 2-3 11-6-9-7-2 13-12z" fill="none" stroke="#f6b345" stroke-width="2.2" stroke-linejoin="round"/>
+<g font-family="Inter,Segoe UI,sans-serif" font-size="20" fill="#c9b9a7" text-anchor="middle">
+<text x="57" y="124" fill="#f6b345">⌂</text><text x="57" y="184">▣</text><text x="57" y="244">◎</text><text x="57" y="304">◈</text><text x="57" y="364">◇</text><text x="57" y="424">↗</text>
+<text x="57" y="705">▥</text><text x="57" y="757">▤</text><text x="57" y="809">⚙</text></g>
+<rect x="28" y="101" width="58" height="44" rx="11" fill="#3d2618" stroke="#d17a34"/>
+<rect x="116" y="34" width="1288" height="58" rx="12" fill="#17120f" stroke="#3f2e22"/>
+<text x="142" y="70" font-family="Inter,Segoe UI,sans-serif" font-size="20" font-weight="700" fill="#f8f1e5">PHOINEX</text>
+<text x="249" y="70" font-family="Inter,Segoe UI,sans-serif" font-size="13" fill="#f6b345">/ LAUNCHPAD</text>
+<rect x="475" y="47" width="390" height="34" rx="8" fill="#0e0c0b" stroke="#493324"/>
+<text x="494" y="69" font-family="Inter,Segoe UI,sans-serif" font-size="13" fill="#8f7b68">Search your library and tools…</text>
+<rect x="1080" y="47" width="125" height="34" rx="8" fill="#24170f" stroke="#70401f"/>
+<text x="1142" y="69" text-anchor="middle" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#f6b345">Quick actions</text>
+<rect x="1218" y="47" width="164" height="34" rx="8" fill="#211914" stroke="#493324"/>
+<text x="1300" y="69" text-anchor="middle" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#e8d9c6">◎ Local profile</text>
+<text x="121" y="132" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#f6b345">WELCOME BACK</text>
+<text x="121" y="172" font-family="Inter,Segoe UI,sans-serif" font-size="29" font-weight="700" fill="#f8f1e5">Your Roblox. Ready when you are.</text>
+<text x="121" y="199" font-family="Inter,Segoe UI,sans-serif" font-size="14" fill="#a99580">Your Roblox setup, library and desktop tools — together.</text>
+<rect x="120" y="220" width="850" height="232" rx="18" fill="url(#hero)" stroke="#93532e"/>
+<ellipse cx="842" cy="340" rx="110" ry="90" fill="#df6825" opacity=".18" filter="url(#glow)"/>
+<text x="154" y="263" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#ffbd66">PHOINEX / LAUNCHPAD</text>
+<text x="154" y="316" font-family="Inter,Segoe UI,sans-serif" font-size="36" font-weight="700" fill="#fff3df">Make every session</text>
+<text x="154" y="358" font-family="Inter,Segoe UI,sans-serif" font-size="36" font-weight="700" fill="#fff3df">feel like yours.</text>
+<text x="154" y="389" font-family="Inter,Segoe UI,sans-serif" font-size="14" fill="#d5b799">A cleaner home for your Roblox games.</text>
+<rect x="154" y="409" width="145" height="30" rx="8" fill="url(#ember)"/>
+<text x="226" y="429" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" fill="#21130c" text-anchor="middle">Launch Roblox</text>
+<rect x="311" y="409" width="112" height="30" rx="8" fill="#281912" stroke="#8d4d2a"/>
+<text x="367" y="429" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#f8e5ce" text-anchor="middle">Browse games</text>
+<circle cx="824" cy="334" r="70" fill="none" stroke="#e9a64e" stroke-width="2" opacity=".75"/>
+<circle cx="824" cy="334" r="48" fill="none" stroke="#c4512c" stroke-width="1.5" opacity=".8"/>
+<path d="M824 274l19 38-19 20-19-20 19-38zM824 352l14 29-14 17-14-17 14-29z" fill="#f6b345" opacity=".9"/>
+<text x="121" y="493" font-family="Inter,Segoe UI,sans-serif" font-size="19" font-weight="700" fill="#f8f1e5">Your games</text>
+<text x="121" y="517" font-family="Inter,Segoe UI,sans-serif" font-size="13" fill="#a99580">Pick up where you left off.</text>
+<text x="918" y="493" text-anchor="end" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#f6b345">View library →</text>
+<g>
+<rect x="120" y="536" width="266" height="166" rx="12" fill="#17120f" stroke="#493324"/>
+<rect x="132" y="548" width="242" height="48" rx="7" fill="#542817"/>
+<circle cx="346" cy="572" r="18" fill="none" stroke="#ffbd66"/>
+<text x="146" y="576" font-family="Inter,Segoe UI,sans-serif" font-size="10" fill="#ffdda8">PHOINEX LIBRARY</text>
+<text x="143" y="625" font-family="Inter,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#f8f1e5">Saved experience one</text>
+<text x="143" y="647" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#a99580">PLACE 123456789</text>
+<text x="143" y="669" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#cd9245">Played before</text>
+<rect x="132" y="680" width="70" height="13" rx="5" fill="#f6b345"/>
+<text x="167" y="690" font-family="Inter,Segoe UI,sans-serif" font-size="8" text-anchor="middle" font-weight="700" fill="#21130c">PLAY</text>
+<rect x="400" y="536" width="266" height="166" rx="12" fill="#17120f" stroke="#493324"/>
+<rect x="412" y="548" width="242" height="48" rx="7" fill="#5b3914"/>
+<circle cx="626" cy="572" r="18" fill="none" stroke="#ffbd66"/>
+<text x="426" y="576" font-family="Inter,Segoe UI,sans-serif" font-size="10" fill="#ffdda8">PHOINEX LIBRARY</text>
+<text x="423" y="625" font-family="Inter,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#f8f1e5">Saved experience two</text>
+<text x="423" y="647" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#a99580">PLACE 987654321</text>
+<text x="423" y="669" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#cd9245">Saved</text>
+<rect x="412" y="680" width="70" height="13" rx="5" fill="#f6b345"/>
+<text x="447" y="690" font-family="Inter,Segoe UI,sans-serif" font-size="8" text-anchor="middle" font-weight="700" fill="#21130c">PLAY</text>
+<rect x="680" y="536" width="290" height="166" rx="12" fill="#17120f" stroke="#493324"/>
+<rect x="692" y="548" width="266" height="48" rx="7" fill="#421d1b"/>
+<circle cx="930" cy="572" r="18" fill="none" stroke="#ffbd66"/>
+<text x="706" y="576" font-family="Inter,Segoe UI,sans-serif" font-size="10" fill="#ffdda8">PHOINEX LIBRARY</text>
+<text x="703" y="625" font-family="Inter,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#f8f1e5">Saved experience three</text>
+<text x="703" y="647" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#a99580">PLACE 456789123</text>
+<text x="703" y="669" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#cd9245">Not launched yet</text>
+<rect x="692" y="680" width="70" height="13" rx="5" fill="#f6b345"/>
+<text x="727" y="690" font-family="Inter,Segoe UI,sans-serif" font-size="8" text-anchor="middle" font-weight="700" fill="#21130c">PLAY</text>
+</g>
+<rect x="996" y="110" width="386" height="194" rx="14" fill="#17120f" stroke="#493324"/>
+<text x="1020" y="143" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" letter-spacing="1" fill="#f6b345">YOUR PROFILE</text>
+<circle cx="1048" cy="192" r="23" fill="#3c2115" stroke="#c87537"/>
+<text x="1048" y="199" font-family="Inter,Segoe UI,sans-serif" font-size="18" fill="#f6b345" text-anchor="middle">T</text>
+<text x="1085" y="190" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#f8f1e5">TruSnooze</text>
+<text x="1085" y="214" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#a99580">@Truwty · local profile</text>
+<text x="1020" y="264" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#a99580">Roblox ID details stay on this device.</text>
+<rect x="996" y="320" width="386" height="172" rx="14" fill="#17120f" stroke="#493324"/>
+<text x="1020" y="353" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" letter-spacing="1" fill="#f6b345">ROBLOX CLIENT</text>
+<circle cx="1030" cy="390" r="5" fill="#c43827"/>
+<text x="1048" y="395" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#c43827">NOT DETECTED</text>
+<text x="1020" y="425" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#a99580">Open Roblox to see live process telemetry.</text>
+<rect x="1020" y="448" width="158" height="27" rx="7" fill="#24170f" stroke="#70401f"/>
+<text x="1099" y="466" font-family="Inter,Segoe UI,sans-serif" font-size="11" fill="#f6b345" text-anchor="middle">Open process monitor</text>
+<rect x="996" y="508" width="386" height="194" rx="14" fill="#21150f" stroke="#70401f"/>
+<text x="1020" y="542" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" letter-spacing="1" fill="#ffb94e">FEATURED FROM YOUR LIBRARY</text>
+<text x="1020" y="580" font-family="Inter,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#f8f1e5">Saved experience one</text>
+<text x="1020" y="605" font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="#a99580">Public place · 123456789</text>
+<rect x="1020" y="631" width="190" height="34" rx="8" fill="url(#ember)"/>
+<text x="1115" y="653" font-family="Inter,Segoe UI,sans-serif" font-size="12" font-weight="700" fill="#21130c" text-anchor="middle">Launch featured game</text>
+<text x="121" y="759" font-family="Inter,Segoe UI,sans-serif" font-size="10" fill="#756451">LOCAL FIRST · NO INJECTION · NO CLIENT PATCHES</text>
 </svg>
