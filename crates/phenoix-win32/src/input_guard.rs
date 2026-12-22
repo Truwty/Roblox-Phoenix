@@ -4,7 +4,11 @@
 //! Narrow opt-in Windows-key suppression while the official Roblox Player owns the foreground.
 //! The hook never records, stores, or forwards keyboard events to application code.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{
+    marker::PhantomData,
+    rc::Rc,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use thiserror::Error;
 use windows_sys::Win32::{
@@ -32,6 +36,7 @@ pub enum InputGuardError {
 
 pub struct InputGuardSession {
     hook: windows_sys::Win32::UI::WindowsAndMessaging::HHOOK,
+    _thread_bound: PhantomData<Rc<()>>,
 }
 
 impl InputGuardSession {
@@ -65,7 +70,7 @@ impl InputGuardSession {
             });
         }
 
-        Ok(Self { hook })
+        Ok(Self { hook, _thread_bound: PhantomData })
     }
 
     pub fn is_active(&self) -> bool {
@@ -82,7 +87,7 @@ impl Drop for InputGuardSession {
 }
 
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code >= 0 && INPUT_GUARD_ACTIVE.load(Ordering::Acquire) {
+    if code == 0 && INPUT_GUARD_ACTIVE.load(Ordering::Acquire) {
         let is_keyboard_transition = matches!(
             wparam as u32,
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP
