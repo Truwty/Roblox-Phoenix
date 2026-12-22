@@ -2,7 +2,7 @@
 
 //! Safe egui presentation layer. Platform operations live in dedicated crates.
 
-use egui::{Align, Color32, Context, FontFamily, Layout, RichText, Stroke, Vec2};
+use egui::{Align, Color32, Context, FontFamily, Layout, RichText, Stroke};
 
 /// Render the current shell view. State and actions are supplied by the application layer.
 pub fn render(ctx: &Context) {
@@ -80,6 +80,4 @@ pub fn render(ctx: &Context) {
             });
         });
 
-    ctx.request_repaint_after(std::time::Duration::from_secs(30));
-    let _ = Vec2::ZERO;
 }
