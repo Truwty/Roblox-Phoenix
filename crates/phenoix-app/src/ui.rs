@@ -121,4 +121,3 @@ pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
             );
         });
 }
-

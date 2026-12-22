@@ -23,9 +23,9 @@ mod navigation;
 mod ui;
 
 use navigation::Section;
-use ui::{empty_panel, format_bytes, format_duration, info_tile, metric_card, primary_button};
 #[cfg(windows)]
 use ui::sparkline;
+use ui::{empty_panel, format_bytes, format_duration, info_tile, metric_card, primary_button};
 
 
 #[derive(Debug, Clone)]
