@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/fflag_catalog.schema.json",
+  "title": "Read-only FFlag catalogue configuration",
+  "description": "Displays user-imported JSON snapshots and documentation-only recommendations. Writes to Roblox are structurally disabled.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "mode": {
+      "type": "string",
+      "const": "read_only",
+      "default": "read_only"
+    },
+    "show_unknown": {
+      "type": "boolean",
+      "default": false
+    },
+    "compare_source": {
+      "type": "string",
+      "enum": [
+        "user_import",
+        "embedded_reference"
+      ],
+      "default": "user_import"
+    },
+    "selected_preset": {
+      "type": "string",
+      "enum": [
+        "Performance",
+        "Competitive",
+        "Visuals",
+        "Custom"
+      ],
+      "default": "Performance"
+    },
+    "max_snapshot_mib": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16,
+      "default": 16
+    },
+    "writes_to_roblox": {
+      "type": "boolean",
+      "const": false,
+      "default": false
+    }
+  },
+  "required": [
+    "enabled",
+    "mode",
+    "show_unknown",
+    "compare_source",
+    "selected_preset",
+    "max_snapshot_mib",
+    "writes_to_roblox"
+  ]
+}
