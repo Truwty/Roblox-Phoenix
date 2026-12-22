@@ -195,6 +195,8 @@ See [BUILDING.md](BUILDING.md) for portable packaging, checksums and signing not
 ~~~text
 crates/
 ├── phenoix-app/       Native application entry point and page composition
+│   ├── navigation.rs  Primary and tools navigation model
+│   └── ui.rs          Shared widgets and display helpers
 ├── phenoix-ui/        Shared egui presentation primitives
 ├── phenoix-core/      Domain contracts and state machines
 ├── phenoix-accounts/  Local profile and configuration stores

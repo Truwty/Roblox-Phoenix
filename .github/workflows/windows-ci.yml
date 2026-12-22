@@ -12,7 +12,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -30,24 +30,6 @@ jobs:
           rustc --version
           cargo --version
           rustup target add x86_64-pc-windows-msvc
-
-      - name: Apply rustfmt and commit formatted Rust source
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          git fetch origin $env:GITHUB_HEAD_REF
-          git checkout -B $env:GITHUB_HEAD_REF "origin/$env:GITHUB_HEAD_REF"
-          cargo fmt --all
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- '*.rs'
-          if (git diff --cached --quiet) {
-            Write-Host "Rust sources already formatted."
-          } else {
-            git commit -m "style: format Phoinex 1.0 Rust source"
-            git push origin "HEAD:$env:GITHUB_HEAD_REF"
-          }
 
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
