@@ -1784,6 +1784,7 @@ name = "phenoix-app"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "image",
  "phenoix-accounts",
  "phenoix-core",
  "phenoix-diag",
