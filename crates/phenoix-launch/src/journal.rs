@@ -313,9 +313,9 @@ fn validate_area(area: &str) -> Result<(), TransactionError> {
 
 fn validate_identifier(value: &str) -> Result<(), TransactionError> {
     if (2..=64).contains(&value.len())
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_')
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+        })
     {
         Ok(())
     } else {
@@ -384,10 +384,7 @@ fn existing_directory(path: &Path) -> Result<bool, TransactionError> {
     }
 }
 
-fn write_staged_files(
-    staging: &Path,
-    files: &[TransactionFile],
-) -> Result<(), TransactionError> {
+fn write_staged_files(staging: &Path, files: &[TransactionFile]) -> Result<(), TransactionError> {
     for file in files {
         let relative = validate_relative_file_path(&file.path)?;
         let destination = staging.join(relative);
@@ -405,10 +402,7 @@ fn write_staged_files(
     Ok(())
 }
 
-fn persist_new_journal(
-    path: &Path,
-    record: &JournalRecord,
-) -> Result<(), TransactionError> {
+fn persist_new_journal(path: &Path, record: &JournalRecord) -> Result<(), TransactionError> {
     let temporary = path.with_extension("json.tmp");
     let contents = serde_json::to_vec(record)?;
     let mut output = OpenOptions::new()
@@ -534,27 +528,19 @@ mod tests {
     use super::*;
 
     fn test_root(label: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!(
-            "phenoix-journal-{label}-{}",
-            Uuid::now_v7()
-        ));
+        let root = std::env::temp_dir().join(format!("phenoix-journal-{label}-{}", Uuid::now_v7()));
         fs::create_dir_all(&root).expect("create temporary root");
         root
     }
 
-    fn pending_record(
-        transaction_id: &str,
-        name: &str,
-        had_destination: bool,
-    ) -> JournalRecord {
+    fn pending_record(transaction_id: &str, name: &str, had_destination: bool) -> JournalRecord {
         JournalRecord {
             format_version: 1,
             transaction_id: transaction_id.to_owned(),
             area: "themes".to_owned(),
             name: name.to_owned(),
             staging_name: format!(".stage-{transaction_id}"),
-            backup_name: had_destination
-                .then(|| format!(".backup-{name}-{transaction_id}")),
+            backup_name: had_destination.then(|| format!(".backup-{name}-{transaction_id}")),
             had_destination,
         }
     }
@@ -576,7 +562,10 @@ mod tests {
         )
         .expect("install transaction");
 
-        assert_eq!(fs::read(result.destination.join("theme.json")).unwrap(), b"new");
+        assert_eq!(
+            fs::read(result.destination.join("theme.json")).unwrap(),
+            b"new"
+        );
         let backup = result.backup_path.expect("previous version backup");
         assert_eq!(fs::read(backup.join("theme.json")).unwrap(), b"old");
         assert_eq!(

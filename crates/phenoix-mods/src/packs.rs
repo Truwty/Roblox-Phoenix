@@ -3,6 +3,7 @@
 //! Safe, data-only Phenoix pack importer.
 //! Archives are never executed, and extracted paths are confined to Phenoix-owned storage.
 
+use phenoix_launch::{TransactionError, TransactionFile, install_directory_transactionally};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,7 +15,6 @@ use std::{
 };
 use thiserror::Error;
 use zip::ZipArchive;
-use phenoix_launch::{install_directory_transactionally, TransactionError, TransactionFile};
 
 pub const MAX_ARCHIVE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_PACK_FILES: usize = 128;
