@@ -787,23 +787,22 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if let (Some(sort_id), Some(session_id)) = (first_sort, session_id) {
-                    if let Ok(page) =
-                        roblox_catalog::get_sort_content(&sort_id, None, Some(&session_id))
-                    {
-                        let games = page.games.clone();
-                        let _ = sender.send(CatalogWorkerMessage::SortContent {
-                            sort_id,
-                            append: false,
-                            result: Ok(page),
-                        });
-                        context.request_repaint();
-                        if !games.is_empty() {
-                            let images = roblox_catalog::download_game_icons(&games, 80);
-                            let _ = sender.send(CatalogWorkerMessage::GameImages(images));
-                            context.request_repaint();
-                        }
-                    } else if !first_sort_games.is_empty() {
-                        let images = roblox_catalog::download_game_icons(&first_sort_games, 80);
+                    let result =
+                        roblox_catalog::get_sort_content(&sort_id, None, Some(&session_id));
+                    let games = result
+                        .as_ref()
+                        .ok()
+                        .map(|page| page.games.clone())
+                        .unwrap_or_default();
+                    let _ = sender.send(CatalogWorkerMessage::SortContent {
+                        sort_id,
+                        append: false,
+                        result,
+                    });
+                    context.request_repaint();
+
+                    if !games.is_empty() {
+                        let images = roblox_catalog::download_game_icons(&games, 80);
                         let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                         context.request_repaint();
                     }
@@ -904,7 +903,6 @@ impl PhoinexApp {
             self.catalog_session_id.clone()
         } else {
             self.catalog_session_id = None;
-            self.catalog_sort_session_id = None;
             None
         };
         if !append {
