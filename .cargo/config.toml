@@ -1,0 +1,7 @@
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[registry]
+# Cargo 1.100+ honours this setting. Cargo.lock remains the authoritative
+# resolved dependency graph; the age gate is additional supply-chain friction.
+global-min-publish-age = "14 days"
