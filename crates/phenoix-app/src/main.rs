@@ -844,43 +844,6 @@ impl PhenoixApp {
         }
     }
 
-    fn restore_previous_pack(&mut self) {
-        let Some((backup_path, expected_kind)) = self
-            .pack_import
-            .as_ref()
-            .and_then(|installed| {
-                installed
-                    .backup_path
-                    .clone()
-                    .map(|path| (path, installed.manifest.kind))
-            })
-        else {
-            self.pack_error = Some("No previous pack version is available to restore.".to_owned());
-            return;
-        };
-
-        match phenoix_mods::packs::restore_backup(
-            &backup_path,
-            &self.data_dir,
-            expected_kind,
-        ) {
-            Ok(installed) => {
-                let name = installed.manifest.name.clone();
-                let version = installed.manifest.version.clone();
-                self.pack_import = Some(installed);
-                self.pack_error = None;
-                self.set_status(
-                    format!("Restored {name} v{version}. The version replaced is retained as the next backup."),
-                    false,
-                );
-            }
-            Err(error) => {
-                self.pack_error = Some(error.to_string());
-                self.set_status("Previous pack restore was rejected; the installed version was not changed.", true);
-            }
-        }
-    }
-
     fn refresh_pack_backups(&mut self) {
         match phenoix_mods::packs::list_backups(&self.data_dir) {
             Ok(backups) => {
@@ -1654,13 +1617,6 @@ impl PhenoixApp {
                     }
                 }
 
-                let has_previous_backup = self
-                    .pack_import
-                    .as_ref()
-                    .is_some_and(|installed| installed.backup_path.is_some());
-                if has_previous_backup && primary_button(ui, "Restore previous pack version") {
-                    self.restore_previous_pack();
-                }
                 if let Some(installed) = &self.pack_import {
                     ui.add_space(6.0);
                     ui.label(
