@@ -38,6 +38,12 @@ pub struct CatalogSort {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogDiscovery {
+    pub sorts: Vec<CatalogSort>,
+    pub session_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogSortPage {
     pub games: Vec<CatalogGame>,
     pub next_page_token: Option<String>,
@@ -286,7 +292,7 @@ fn parse_search(value: &Value, session_id: String) -> CatalogSearchPage {
     }
 }
 
-pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
+pub fn discover_sorts() -> Result<CatalogDiscovery, String> {
     let agent = agent();
     let session_id = Uuid::now_v7().to_string();
     let mut next_token: Option<String> = None;
@@ -324,7 +330,7 @@ pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
     if sorts.is_empty() {
         return Err("Roblox Discover returned no public game categories.".to_owned());
     }
-    Ok(sorts)
+    Ok(CatalogDiscovery { sorts, session_id })
 }
 
 pub fn get_sort_content(
