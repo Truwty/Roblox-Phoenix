@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Rebuilt the desktop shell around a compact expandable icon rail and a slim breadcrumb/search/action header.
+- Reworked the Launchpad into a two-column dashboard with a branded hero, local library cards, profile summary, real Roblox process-detection status and quick access.
+- Added a saved-experience detail view with official Roblox game-page linking, place ID, local selection status and launch controls.
+- Applied a consistent black, gold, orange and crimson visual system across reusable components and existing pages.
+- Preserved the native Rust/egui architecture, local storage formats, official Roblox launch flow, process-monitor boundaries and existing modules.
+- Refreshed README artwork and verification documentation for the new interface.
+
 ## 1.0.2
 
 - Added persistent custom community bookmarks for supported public Discord, Yapin and Roblox Communities URLs, with strict HTTPS host/path validation.
