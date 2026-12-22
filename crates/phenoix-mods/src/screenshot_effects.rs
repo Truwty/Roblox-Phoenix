@@ -7,7 +7,6 @@ use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 use thiserror::Error;
 use uuid::Uuid;
