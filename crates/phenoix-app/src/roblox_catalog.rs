@@ -38,6 +38,12 @@ pub struct CatalogSort {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogSortPage {
+    pub games: Vec<CatalogGame>,
+    pub next_page_token: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogSearchPage {
     pub games: Vec<CatalogGame>,
     pub next_page_token: Option<String>,
@@ -107,13 +113,21 @@ fn text(value: &Value, key: &str) -> String {
         .to_owned()
 }
 
-fn number(value: &Value, key: &str) -> u64 {
-    value.get(key).and_then(Value::as_u64).unwrap_or_default()
+fn number(value: &Value, keys: &[&str]) -> u64 {
+    keys.iter()
+        .find_map(|key| value.get(*key).and_then(Value::as_u64))
+        .unwrap_or_default()
 }
 
 fn parse_game(value: &Value) -> Option<CatalogGame> {
-    let universe_id = number(value, "universeId");
-    let root_place_id = number(value, "rootPlaceId");
+    let universe_id = number(value, &["universeId", "universe_id", "universeID"]).max(
+        value
+            .get("universe")
+            .and_then(|universe| universe.get("id"))
+            .and_then(Value::as_u64)
+            .unwrap_or_default(),
+    );
+    let root_place_id = number(value, &["rootPlaceId", "placeId", "rootPlaceID"]);
     let name = text(value, "name");
     if universe_id == 0 || root_place_id == 0 || name.is_empty() {
         return None;
@@ -124,14 +138,19 @@ fn parse_game(value: &Value) -> Option<CatalogGame> {
         root_place_id,
         name,
         description: text(value, "description"),
-        player_count: value
-            .get("playerCount")
-            .and_then(Value::as_u64)
-            .or_else(|| value.get("playing").and_then(Value::as_u64))
-            .unwrap_or_default(),
-        total_up_votes: number(value, "totalUpVotes"),
-        total_down_votes: number(value, "totalDownVotes"),
-        creator_name: text(value, "creatorName"),
+        player_count: number(value, &["playerCount", "playing"]),
+        total_up_votes: number(value, &["totalUpVotes", "upVotes"]),
+        total_down_votes: number(value, &["totalDownVotes", "downVotes"]),
+        creator_name: if text(value, "creatorName").is_empty() {
+            value
+                .get("creator")
+                .and_then(|creator| creator.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        } else {
+            text(value, "creatorName")
+        },
         is_sponsored: value
             .get("isSponsored")
             .and_then(Value::as_bool)
@@ -167,6 +186,46 @@ fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
             })
         })
         .collect()
+}
+
+fn parse_sort_content(value: &Value) -> CatalogSortPage {
+    let mut games = Vec::new();
+    let mut container = value;
+    for key in ["games", "content", "items", "gameData", "data"] {
+        if let Some(list) = value.get(key).and_then(Value::as_array) {
+            for item in list {
+                if let Some(game) = parse_game(item) {
+                    if !games.iter().any(|existing: &CatalogGame| {
+                        existing.universe_id == game.universe_id
+                    }) {
+                        games.push(game);
+                    }
+                }
+            }
+            container = value;
+            break;
+        }
+        if let Some(nested) = value.get(key).filter(|entry| entry.is_object()) {
+            container = nested;
+        }
+    }
+
+    let next_page_token = [
+        "nextSortContentPageToken",
+        "nextPageToken",
+        "sortContentPageToken",
+        "nextPageCursor",
+        "nextCursor",
+    ]
+    .iter()
+    .find_map(|key| container.get(*key).and_then(Value::as_str))
+    .filter(|token| !token.is_empty())
+    .map(ToOwned::to_owned);
+
+    CatalogSortPage {
+        games,
+        next_page_token,
+    }
 }
 
 fn parse_search(value: &Value) -> CatalogSearchPage {
@@ -207,19 +266,79 @@ fn parse_search(value: &Value) -> CatalogSearchPage {
 
 pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
     let agent = agent();
-    let mut url = Url::parse(&format!("{API_HOST}/explore-api/v1/get-sorts"))
-        .map_err(|error| format!("Could not build Roblox Discover URL: {error}"))?;
-    url.query_pairs_mut()
-        .append_pair("sessionId", &Uuid::now_v7().to_string())
-        .append_pair("device", "computer")
-        .append_pair("country", "gb");
+    let session_id = Uuid::now_v7().to_string();
+    let mut next_token: Option<String> = None;
+    let mut sorts = Vec::new();
 
-    let response = get_json(&agent, &url, "Roblox Discover")?;
-    let sorts = parse_discovery(&response);
+    // Roblox may page the category list. Five requests is a defensive upper bound.
+    for _ in 0..5 {
+        let mut url = Url::parse(&format!("{API_HOST}/explore-api/v1/get-sorts"))
+            .map_err(|error| format!("Could not build Roblox Discover URL: {error}"))?;
+        {
+            let mut query = url.query_pairs_mut();
+            query
+                .append_pair("sessionId", &session_id)
+                .append_pair("device", "computer")
+                .append_pair("country", "gb");
+            if let Some(token) = next_token.as_deref() {
+                query.append_pair("sortsPageToken", token);
+            }
+        }
+
+        let response = get_json(&agent, &url, "Roblox Discover")?;
+        sorts.extend(parse_discovery(&response));
+        next_token = [
+            "nextSortsPageToken",
+            "nextPageToken",
+            "sortsPageToken",
+        ]
+        .iter()
+        .find_map(|key| response.get(*key).and_then(Value::as_str))
+        .filter(|token| !token.is_empty())
+        .map(ToOwned::to_owned);
+
+        if next_token.is_none() {
+            break;
+        }
+    }
+
+    sorts.dedup_by(|left, right| left.sort_id == right.sort_id);
     if sorts.is_empty() {
         return Err("Roblox Discover returned no public game categories.".to_owned());
     }
     Ok(sorts)
+}
+
+pub fn get_sort_content(
+    sort_id: &str,
+    page_token: Option<&str>,
+) -> Result<CatalogSortPage, String> {
+    let sort_id = sort_id.trim();
+    if sort_id.is_empty() {
+        return Err("Roblox Discover category was missing its sort ID.".to_owned());
+    }
+
+    let agent = agent();
+    let mut url = Url::parse(&format!("{API_HOST}/explore-api/v1/get-sort-content"))
+        .map_err(|error| format!("Could not build Roblox category URL: {error}"))?;
+    {
+        let mut query = url.query_pairs_mut();
+        query
+            .append_pair("sessionId", &Uuid::now_v7().to_string())
+            .append_pair("sortId", sort_id)
+            .append_pair("device", "computer")
+            .append_pair("country", "gb");
+        if let Some(token) = page_token.filter(|token| !token.is_empty()) {
+            query.append_pair("sortContentPageToken", token);
+        }
+    }
+
+    let response = get_json(&agent, &url, "Roblox Discover category")?;
+    let page = parse_sort_content(&response);
+    if page.games.is_empty() {
+        return Err("Roblox did not return any experiences for this category.".to_owned());
+    }
+    Ok(page)
 }
 
 pub fn search_games(
