@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/modpack_profiles.schema.json",
+  "title": "Modpack Profiles configuration",
+  "description": "Imports data-only .phenoixpack archives and resolves Phenoix configuration inheritance.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "active_pack": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "default": "default"
+    },
+    "verify_signature": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    },
+    "allow_unsigned_local": {
+      "type": "boolean",
+      "default": false
+    },
+    "max_archive_mib": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 50
+    },
+    "max_entries": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "default": 10000
+    },
+    "inheritance_order": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "base",
+          "account",
+          "game"
+        ]
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "default": [
+        "base",
+        "account",
+        "game"
+      ]
+    },
+    "allow_executable_payloads": {
+      "type": "boolean",
+      "const": false,
+      "default": false
+    }
+  },
+  "required": [
+    "enabled",
+    "active_pack",
+    "verify_signature",
+    "allow_unsigned_local",
+    "max_archive_mib",
+    "max_entries",
+    "inheritance_order",
+    "allow_executable_payloads"
+  ]
+}
