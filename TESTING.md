@@ -48,14 +48,13 @@ Export a ZIP. Inspect every entry's name and decompressed bytes, then scan the Z
 
 ## Unit tests and static checks
 
-Release CI runs:
-- cargo test --workspace --locked;
-- cargo clippy --workspace --all-targets --locked -- -D warnings;
-- schema validation for all 12 JSON Schema 2020-12 files and default config examples;
-- ZIP-slip, duplicate path, symlink, ZIP bomb and malformed manifest tests;
-- updater signature, hash, downgrade and redirect allowlist tests;
-- URI parser fuzz/property tests;
-- IPC size, ACL and invalid-state tests.
+The Windows x64 GitHub Actions workflow runs on pushes to `main` and pull requests targeting `main`:
+- `cargo fmt --all -- --check`;
+- `cargo test --workspace --locked` (unit and integration tests, including schema, archive-path, hash, updater-policy, IPC and screenshot-scan checks);
+- `cargo build --release --locked --target x86_64-pc-windows-msvc`;
+- creates an unsigned portable ZIP with `portable.flag` and a SHA-256 checksum file, then uploads the package as a 14-day workflow artifact.
+
+The current workflow does **not** run Clippy, a fuzz/property-test harness, or the live Windows acceptance tests below. Those remain separate verification work.
 
 Do not mark Test A or the end-to-end Test C as passed until the actual broker, window worker, Win32 sampler and ZIP exporter exist and the test has run on Windows hardware. Unit tests of helper functions are not a substitute for the soak test.
 
@@ -66,7 +65,7 @@ Install version A of a test theme/profile, then install version B with the same 
 
 ## Test I — Screenshot Vault recursive safety
 
-Create a selected screenshot folder containing images at the root and in nested subfolders, plus non-image files. Scan and confirm supported images from subfolders appear while non-images do not. Create a symlink/junction pointing to a folder outside the selected root and confirm its files are not indexed. Create a deep directory tree and confirm scanning stops at depth 5. Add more than 500 images and confirm the UI reports truncation and returns at most 500. Confirm that the original image files are never modified.
+Create a selected screenshot folder containing images at the root and in nested subfolders, plus non-image files. Scan and confirm supported images from subfolders appear while non-images do not. Create a symlink/junction pointing to a folder outside the selected root and confirm its files are not indexed. Create a deep directory tree and confirm scanning stops at depth 5. Add more than 500 images and confirm the UI reports truncation and returns at most 500. Click **Preview** on a 1440 × 960 PNG and confirm the preview is downscaled to 720 × 480 while the original file hash stays unchanged. Confirm a preview outside the selected root, a file larger than 32 MiB and an image above 4096 × 4096 are rejected. Use **Use for effects** and confirm the Modules page opens with that image path selected. Confirm that original images are never modified.
 
 ## Test G — Discord Presence Sanitiser
 

@@ -15,7 +15,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
 | Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; Windows CI passes. Live focus-loss/cleanup checks remain pending. |
 | Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; Windows CI passes. Live Discord handshake/clear test pending. |
-| Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; canonicalises paths, skips symlinks and external targets; workspace tests pass. |
+| Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; canonicalises paths, skips symlinks and external targets. On-demand previews enforce a 32 MiB source-file cap and 4096 × 4096 dimension limits, then downscale to a maximum of 720 × 480. Preview tests are in the current Windows verification run. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
 | RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
@@ -98,7 +98,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/screenshot_effects.schema.json. Defaults: enabled=false, profile="neutral", output_format="png", quality=90, process_queue_when_game_idle=true. Profiles are neutral, high_contrast, warm, monochrome and custom; strength 0–100.
 
-**Current runtime:** applies Grayscale, Sepia, Warm, Cool or High Contrast to a user-selected PNG/JPEG/WEBP/BMP/GIF image and writes a new PNG in Phenoix-owned processed-screenshots storage. Alpha is preserved and the source is never overwritten. Preview panes and output metadata are not implemented.
+**Current runtime:** applies Grayscale, Sepia, Warm, Cool or High Contrast to a user-selected PNG/JPEG/WEBP/BMP/GIF image and writes a new PNG in Phenoix-owned processed-screenshots storage. Alpha is preserved and the source is never overwritten. Effect-specific before/after panes and output metadata are not implemented; Screenshot Vault has a separate on-demand preview.
 
 **Failure/rollback:** invalid image or unsupported pixel format leaves the source untouched. A partial output is written to a temp file and deleted if conversion fails. Output quota and free disk space are checked before processing.
 
@@ -142,7 +142,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/screenshot_vault.schema.json. Defaults: enabled=false, compression="lossless_webp", max_age_days=90, max_storage_gib=5, run_queue_when_game_idle=true. Age range 1–3650 days; storage cap 1–100 GiB.
 
-**Current runtime:** indexes up to 500 supported image files in one user-selected directory and can reveal them in Explorer. The selected path is persisted. Recursive scanning, ReadDirectoryChangesW watch mode, thumbnails, compression and pruning are not implemented.
+**Current runtime:** recursively indexes up to 500 supported image files in one user-selected directory and can reveal them in Explorer. The selected path is persisted. A user-requested preview revalidates canonical path containment, rejects sources over 32 MiB or 4096 × 4096 pixels, decodes only after the user clicks **Preview**, and displays a downscaled image up to 720 × 480 without altering the source. ReadDirectoryChangesW watch mode, a thumbnail grid, compression and pruning are not implemented.
 
 **Failure/rollback:** ignore partial/temp files; if compression fails retain the original and mark the item failed; never prune while an export is active; prune in a reversible trash/quarantine stage before final deletion.
 
