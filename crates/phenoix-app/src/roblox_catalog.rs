@@ -194,7 +194,9 @@ fn parse_sort_content(value: &Value) -> CatalogSortPage {
             return None;
         }
         for key in ["games", "content", "items", "gameData", "data"] {
-            let candidate = value.get(key)?;
+            let Some(candidate) = value.get(key) else {
+                continue;
+            };
             if let Some(entries) = candidate.as_array() {
                 return Some(entries);
             }
@@ -512,6 +514,29 @@ mod tests {
         assert_eq!(sorts[0].games[0].universe_id, 123);
         assert_eq!(sorts[0].games[0].root_place_id, 456);
         assert_eq!(sorts[0].games[0].player_count, 789);
+    }
+
+    #[test]
+    fn sort_content_accepts_nested_game_lists_and_page_tokens() {
+        let payload = serde_json::json!({
+            "content": {
+                "data": {
+                    "games": [{
+                        "universeId": 999,
+                        "rootPlaceId": 888,
+                        "name": "Nested chart game",
+                        "playing": 77
+                    }]
+                }
+            },
+            "nextSortContentPageToken": "chart-next"
+        });
+
+        let page = parse_sort_content(&payload);
+        assert_eq!(page.games.len(), 1);
+        assert_eq!(page.games[0].universe_id, 999);
+        assert_eq!(page.games[0].player_count, 77);
+        assert_eq!(page.next_page_token.as_deref(), Some("chart-next"));
     }
 
     #[test]
