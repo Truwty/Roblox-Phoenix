@@ -5,6 +5,9 @@
 //! ownership-checked wrappers. Platform contracts are expanded in ARCHITECTURE.md.
 
 #[cfg(windows)]
+pub mod dpapi;
+
+#[cfg(windows)]
 pub use windows_sys::Win32::Foundation::HANDLE;
 
 /// Reports whether this build is running on Windows.
