@@ -1,12 +1,11 @@
 #![allow(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-//! The only crate allowed to contain unsafe code. All exported operations have safe wrappers.
+//! The only crate allowed to contain unsafe code. All exported operations must have safe,
+//! ownership-checked wrappers. Platform contracts are expanded in ARCHITECTURE.md.
 
 #[cfg(windows)]
 pub mod dpapi;
-#[cfg(windows)]
-pub mod launcher;
 
 #[cfg(windows)]
 pub use windows_sys::Win32::Foundation::HANDLE;

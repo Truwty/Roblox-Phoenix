@@ -1,20 +1,11 @@
 #![forbid(unsafe_code)]
 
-//! Persistent, metadata-only Roblox account profiles.
-//! Roblox passwords, cookies, access tokens and session state are never read or stored.
+//! Local account labels and preferences. Roblox session credentials are never read or stored.
 
-use phenoix_core::AccountProfile;
-use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    fs::{self, OpenOptions},
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::collections::BTreeMap;
+use phenoix_core::{AccountProfile};
 use thiserror::Error;
 use uuid::Uuid;
-
-const DOCUMENT_VERSION: u32 = 1;
 
 #[derive(Debug, Error)]
 pub enum AccountStoreError {
@@ -22,231 +13,31 @@ pub enum AccountStoreError {
     Duplicate,
     #[error("account profile was not found")]
     NotFound,
-    #[error("username, display name or user ID is invalid")]
-    InvalidProfile,
-    #[error("account document version {0} is not supported")]
-    UnsupportedVersion(u32),
-    #[error("account data could not be read or written")]
-    Io(#[from] std::io::Error),
-    #[error("account data is malformed")]
-    Json(#[from] serde_json::Error),
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AccountDocument {
-    version: u32,
+#[derive(Default)]
+pub struct AccountRegistry {
     profiles: BTreeMap<Uuid, AccountProfile>,
-    active_profile_id: Option<Uuid>,
 }
 
-impl Default for AccountDocument {
-    fn default() -> Self {
-        Self {
-            version: DOCUMENT_VERSION,
-            profiles: BTreeMap::new(),
-            active_profile_id: None,
-        }
-    }
-}
-
-/// A durable store for user-entered Roblox profile metadata.
-pub struct AccountStore {
-    path: PathBuf,
-    document: AccountDocument,
-}
-
-impl AccountStore {
-    /// Opens an existing account database or creates an empty in-memory document.
-    /// A backup left by an interrupted replacement is recovered when the main file is missing.
-    pub fn open(path: impl Into<PathBuf>) -> Result<Self, AccountStoreError> {
-        let path = path.into();
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-
-        let backup = backup_path(&path);
-        if !path.exists() && backup.exists() {
-            fs::rename(&backup, &path)?;
-        }
-
-        let document = if path.exists() {
-            let bytes = fs::read(&path)?;
-            let document: AccountDocument = serde_json::from_slice(&bytes)?;
-            if document.version != DOCUMENT_VERSION {
-                return Err(AccountStoreError::UnsupportedVersion(document.version));
-            }
-            document
-        } else {
-            AccountDocument::default()
-        };
-
-        let mut store = Self { path, document };
-        store.reconcile_active_profile();
-        Ok(store)
-    }
-
-    /// Returns the storage path without exposing any account credentials (none are stored).
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    pub fn active_profile_id(&self) -> Option<Uuid> {
-        self.document.active_profile_id
-    }
-
-    pub fn active_profile(&self) -> Option<&AccountProfile> {
-        self.document.active_profile_id
-            .and_then(|id| self.document.profiles.get(&id))
-    }
-
-    pub fn get(&self, id: Uuid) -> Option<&AccountProfile> {
-        self.document.profiles.get(&id)
-    }
-
-    /// Clones the small metadata records for safe use in UI iteration.
-    pub fn list(&self) -> Vec<AccountProfile> {
-        self.document.profiles.values().cloned().collect()
-    }
-
-    /// Adds and persists a profile from user-confirmed public metadata.
-    pub fn add_profile(
-        &mut self,
-        username: &str,
-        display_name: &str,
-        user_id: u64,
-    ) -> Result<Uuid, AccountStoreError> {
-        let username = username.trim();
-        let display_name = display_name.trim();
-        let valid_username = (3..=20).contains(&username.len())
-            && username.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
-        let valid_display = !display_name.is_empty()
-            && display_name.chars().count() <= 32
-            && !display_name.chars().any(char::is_control);
-        if !valid_username || !valid_display || user_id == 0 {
-            return Err(AccountStoreError::InvalidProfile);
-        }
-        if self.document.profiles.values().any(|p| p.user_id == user_id) {
+impl AccountRegistry {
+    pub fn insert(&mut self, profile: AccountProfile) -> Result<(), AccountStoreError> {
+        if self.profiles.contains_key(&profile.id) {
             return Err(AccountStoreError::Duplicate);
         }
-
-        let profile = AccountProfile::new(username.to_owned(), display_name.to_owned(), user_id);
-        let id = profile.id;
-        self.document.profiles.insert(id, profile);
-        if self.document.active_profile_id.is_none() {
-            self.document.active_profile_id = Some(id);
-        }
-        self.persist()?;
-        Ok(id)
-    }
-
-    pub fn set_active(&mut self, id: Uuid) -> Result<(), AccountStoreError> {
-        if !self.document.profiles.contains_key(&id) {
-            return Err(AccountStoreError::NotFound);
-        }
-        self.document.active_profile_id = Some(id);
-        self.persist()
-    }
-
-    pub fn remove(&mut self, id: Uuid) -> Result<AccountProfile, AccountStoreError> {
-        let removed = self.document.profiles.remove(&id).ok_or(AccountStoreError::NotFound)?;
-        if self.document.active_profile_id == Some(id) {
-            self.document.active_profile_id = self.document.profiles.keys().next().copied();
-        }
-        self.persist()?;
-        Ok(removed)
-    }
-
-    pub fn persist(&mut self) -> Result<(), AccountStoreError> {
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let bytes = serde_json::to_vec_pretty(&self.document)?;
-        let temporary = self.path.with_extension(format!("{}.tmp", Uuid::now_v7()));
-        let backup = backup_path(&self.path);
-
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
-        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
-            let _ = fs::remove_file(&temporary);
-            return Err(AccountStoreError::Io(error));
-        }
-        drop(file);
-
-        let had_previous = self.path.exists();
-        if had_previous {
-            let _ = fs::remove_file(&backup);
-            fs::rename(&self.path, &backup)?;
-        }
-        if let Err(error) = fs::rename(&temporary, &self.path) {
-            if had_previous {
-                let _ = fs::rename(&backup, &self.path);
-            }
-            let _ = fs::remove_file(&temporary);
-            return Err(AccountStoreError::Io(error));
-        }
-        if had_previous {
-            let _ = fs::remove_file(backup);
-        }
+        self.profiles.insert(profile.id, profile);
         Ok(())
     }
 
-    fn reconcile_active_profile(&mut self) {
-        let active_exists = self.document.active_profile_id
-            .is_some_and(|id| self.document.profiles.contains_key(&id));
-        if !active_exists {
-            self.document.active_profile_id = self.document.profiles.keys().next().copied();
-        }
-    }
-}
-
-fn backup_path(path: &Path) -> PathBuf {
-    path.with_extension("json.bak")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp_file() -> PathBuf {
-        std::env::temp_dir().join(format!("phenoix-accounts-{}.json", Uuid::now_v7()))
+    pub fn get(&self, id: &Uuid) -> Option<&AccountProfile> {
+        self.profiles.get(id)
     }
 
-    #[test]
-    fn profile_survives_reopen_and_active_selection() {
-        let path = temp_file();
-        let mut store = AccountStore::open(&path).expect("open");
-        let id = store.add_profile("Example_User", "Example", 123456).expect("add");
-        assert_eq!(store.active_profile_id(), Some(id));
-        store.set_active(id).expect("activate");
-        drop(store);
-
-        let reopened = AccountStore::open(&path).expect("reopen");
-        let profile = reopened.active_profile().expect("active profile");
-        assert_eq!(profile.username, "Example_User");
-        assert_eq!(profile.user_id, 123456);
-        assert_eq!(profile.auth_state, phenoix_core::AuthState::ManualVerificationRequired);
-        let _ = fs::remove_file(path);
+    pub fn remove(&mut self, id: &Uuid) -> Result<AccountProfile, AccountStoreError> {
+        self.profiles.remove(id).ok_or(AccountStoreError::NotFound)
     }
 
-    #[test]
-    fn invalid_metadata_and_duplicate_user_ids_are_rejected() {
-        let path = temp_file();
-        let mut store = AccountStore::open(&path).expect("open");
-        assert!(matches!(store.add_profile("x", "Name", 1), Err(AccountStoreError::InvalidProfile)));
-        store.add_profile("Example", "Example", 7).expect("first");
-        assert!(matches!(store.add_profile("Second", "Second", 7), Err(AccountStoreError::Duplicate)));
-        let _ = fs::remove_file(path);
-    }
-
-    #[test]
-    fn removing_active_profile_selects_next_available_profile() {
-        let path = temp_file();
-        let mut store = AccountStore::open(&path).expect("open");
-        let first = store.add_profile("First_User", "First", 10).expect("first");
-        let second = store.add_profile("Second_User", "Second", 11).expect("second");
-        store.set_active(first).expect("activate first");
-        store.remove(first).expect("remove first");
-        assert_eq!(store.active_profile_id(), Some(second));
-        let _ = fs::remove_file(path);
+    pub fn iter(&self) -> impl Iterator<Item = &AccountProfile> {
+        self.profiles.values()
     }
 }
