@@ -9,12 +9,15 @@
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     io::{self, Write},
     path::{Component, Path, PathBuf},
 };
 use thiserror::Error;
 use uuid::Uuid;
+
+#[cfg(unix)]
+use std::fs::File;
 
 const JOURNAL_DIRECTORY: &str = ".phenoix-transactions";
 const MAX_FILES: usize = 129;
