@@ -1,0 +1,72 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/phenoix-app",
+  "crates/phenoix-ui",
+  "crates/phenoix-core",
+  "crates/phenoix-accounts",
+  "crates/phenoix-vault",
+  "crates/phenoix-mods",
+  "crates/phenoix-launch",
+  "crates/phenoix-update",
+  "crates/phenoix-ipc",
+  "crates/phenoix-diag",
+  "crates/phenoix-win32",
+]
+default-members = ["crates/phenoix-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+authors = ["Roblox Phenoix contributors"]
+repository = "https://github.com/Truwty/Roblox-Phoenix"
+
+[workspace.dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "glow"] }
+egui = "0.37.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+uuid = { version = "1.19", features = ["v7", "serde"] }
+smallvec = { version = "1.15", features = ["serde"] }
+zeroize = { version = "1.8", features = ["alloc"] }
+sha2 = "0.10"
+ed25519-dalek = { version = "2.2", features = ["rand_core"] }
+semver = { version = "1.0", features = ["serde"] }
+url = "2.5"
+ureq = { version = "3.1", default-features = false, features = ["rustls"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Pipes",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+zip = { version = "6.0", default-features = false, features = ["deflate"] }
+tempfile = "3.24"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+overflow-checks = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
