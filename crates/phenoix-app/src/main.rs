@@ -217,6 +217,8 @@ struct PhenoixApp {
     launch_profile_place_id: String,
     screenshot_entries: Vec<ScreenshotEntry>,
     screenshot_scan_error: Option<String>,
+    screenshot_preview: Option<(PathBuf, egui::TextureHandle)>,
+    screenshot_preview_error: Option<String>,
     fflag_baseline_path: String,
     fflag_compare_path: String,
     fflag_diff: Option<phenoix_mods::fflag::SnapshotDiff>,
@@ -336,6 +338,8 @@ impl PhenoixApp {
             launch_profile_place_id: String::new(),
             screenshot_entries: Vec::new(),
             screenshot_scan_error: None,
+            screenshot_preview: None,
+            screenshot_preview_error: None,
             fflag_baseline_path: String::new(),
             fflag_compare_path: String::new(),
             fflag_diff: None,
@@ -1132,6 +1136,8 @@ impl PhenoixApp {
     }
 
     fn refresh_screenshots(&mut self) {
+        self.screenshot_preview = None;
+        self.screenshot_preview_error = None;
         let directory = PathBuf::from(self.screenshot_dir.trim());
         if !directory.is_dir() {
             self.screenshot_entries.clear();
@@ -1163,6 +1169,72 @@ impl PhenoixApp {
                 self.screenshot_entries.clear();
                 self.screenshot_scan_error = Some(error);
                 self.set_status("Could not scan the selected screenshot folder.", true);
+            }
+        }
+    }
+
+    fn preview_screenshot(&mut self, context: &egui::Context, path: &Path) {
+        const MAX_PREVIEW_FILE_BYTES: u64 = 32 * 1024 * 1024;
+        const MAX_PREVIEW_DIMENSION: u32 = 4096;
+        const MAX_PREVIEW_ALLOCATION: u64 = 96 * 1024 * 1024;
+
+        self.screenshot_preview_error = None;
+
+        let preview = (|| -> Result<(PathBuf, egui::ColorImage), String> {
+            let selected_root = fs::canonicalize(self.screenshot_dir.trim())
+                .map_err(|_| "The selected screenshot folder is no longer available.".to_owned())?;
+            let original_metadata = fs::symlink_metadata(path)
+                .map_err(|_| "The screenshot file is no longer available.".to_owned())?;
+            if original_metadata.file_type().is_symlink() || !original_metadata.is_file() {
+                return Err("The preview was blocked because the file is not a regular image file.".to_owned());
+            }
+
+            let canonical_path = fs::canonicalize(path)
+                .map_err(|_| "The screenshot path could not be verified.".to_owned())?;
+            if !canonical_path.starts_with(&selected_root) {
+                return Err("The preview was blocked because the image is outside the selected folder.".to_owned());
+            }
+
+            let metadata = fs::metadata(&canonical_path)
+                .map_err(|_| "The screenshot file could not be inspected.".to_owned())?;
+            if metadata.len() > MAX_PREVIEW_FILE_BYTES {
+                return Err("This image is larger than the 32 MiB preview limit.".to_owned());
+            }
+
+            let mut reader = image::ImageReader::open(&canonical_path)
+                .and_then(|reader| reader.with_guessed_format())
+                .map_err(|error| format!("Could not read this image: {error}"))?;
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(MAX_PREVIEW_DIMENSION);
+            limits.max_image_height = Some(MAX_PREVIEW_DIMENSION);
+            limits.max_alloc = Some(MAX_PREVIEW_ALLOCATION);
+            reader.limits(limits);
+
+            let decoded = reader
+                .decode()
+                .map_err(|error| format!("Could not decode this image safely: {error}"))?;
+            let thumbnail = decoded.thumbnail(720, 480).to_rgba8();
+            let size = [thumbnail.width() as usize, thumbnail.height() as usize];
+            let color_image =
+                egui::ColorImage::from_rgba_unmultiplied(size, thumbnail.as_raw());
+
+            Ok((canonical_path, color_image))
+        })();
+
+        match preview {
+            Ok((canonical_path, color_image)) => {
+                let texture = context.load_texture(
+                    "phenoix-screenshot-preview",
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                );
+                self.screenshot_preview = Some((canonical_path, texture));
+                self.set_status("Screenshot preview loaded. The source image was not changed.", false);
+            }
+            Err(error) => {
+                self.screenshot_preview = None;
+                self.screenshot_preview_error = Some(error);
+                self.set_status("Could not create a screenshot preview.", true);
             }
         }
     }
@@ -1400,8 +1472,12 @@ impl PhenoixApp {
                     ui.horizontal(|ui| {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(&entry.name).strong());
-                            if ui.button("Effects").clicked() {
+                            if ui.button("Use for effects").clicked() {
                                 self.effect_source_path = entry.path.to_string_lossy().into_owned();
+                                self.section = Section::Modules;
+                            }
+                            if ui.button("Preview").clicked() {
+                                self.preview_screenshot(ui.ctx(), &entry.path);
                             }
                         });
                         ui.label(
@@ -1423,8 +1499,45 @@ impl PhenoixApp {
                 });
             ui.add_space(5.0);
         }
+        if let Some(error) = &self.screenshot_preview_error {
+            ui.add_space(8.0);
+            ui.colored_label(Color32::LIGHT_RED, error);
+        }
+
+        let mut close_preview = false;
+        if let Some((path, texture)) = &self.screenshot_preview {
+            ui.add_space(12.0);
+            egui::Frame::new()
+                .fill(Color32::from_rgb(25, 25, 23))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .corner_radius(egui::CornerRadius::same(7))
+                .inner_margin(12.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!(
+                                "PREVIEW · {}",
+                                path.file_name().unwrap_or_default().to_string_lossy()
+                            ))
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(196, 124, 61)),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            close_preview = ui.button("Close preview").clicked();
+                        });
+                    });
+                    ui.add_space(8.0);
+                    ui.image((texture.id(), texture.size_vec2()));
+                });
+        }
+        if close_preview {
+            self.screenshot_preview = None;
+        }
+
+        ui.add_space(10.0);
         ui.label(
-            RichText::new("Read-only recursive index, depth capped at 5, 500 files, and symlinks/external targets excluded. Watch mode, thumbnails and image effects are not implemented yet.")
+            RichText::new("Read-only recursive index, depth capped at 5 and 500 files. Previews are loaded only when requested, limited to 32 MiB per source file and 4096 × 4096 pixels, then downscaled. Watch mode is not implemented.")
                 .small()
                 .color(Color32::from_rgb(163, 159, 149)),
         );
