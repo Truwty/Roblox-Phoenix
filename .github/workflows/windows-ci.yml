@@ -1,0 +1,65 @@
+name: Windows x64 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Confirm pinned toolchain
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Bootstrap lockfile once
+        shell: pwsh
+        run: |
+          if (-not (Test-Path Cargo.lock)) {
+            cargo generate-lockfile
+          }
+
+      - name: Format
+        run: cargo fmt --all
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Publish initial lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "build: commit resolved Cargo.lock"
+            git push origin HEAD:main
+          }
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: RobloxPhenoix-windows-x64
+          path: target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe
+          if-no-files-found: error
+          retention-days: 14
