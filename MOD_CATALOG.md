@@ -192,15 +192,15 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Tier:** launcher_managed.
 
-**Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_signature=true, allow_unsigned_local=false, max_archive_mib=50, max_entries=10000. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
+**Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_sha256=true, max_archive_mib=16, max_entries=128, executable payloads=false. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
 
-**Current runtime:** unsigned JSON-only profile archives can be installed by the bounded data-only importer. Ed25519 publisher signatures, dependency resolution, conflict UI and transaction-journal activation are not implemented. SHA-256 checks integrity against the manifest; it does not establish who created the archive.
+**Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution, conflict UI and transaction-journal activation are not implemented.
 
-**Failure/rollback:** signature failure rejects the pack. Missing dependency or cycle prevents activation. Conflict requires user resolution; never silently choose one. A bad entry aborts the whole import. Uncommitted profile writes roll back from byte-identical backups.
+**Failure/rollback:** invalid SHA-256, oversized entries, unsupported or executable file types, duplicate paths, ZIP symlinks and path traversal reject the entire archive. Replacing a pack retains the previous directory as a backup. Dependency resolution and conflict activation are not implemented.
 
 **Resource budget:** zero game-time work; archive verification is import-time CPU and disk work. In-memory dependency graph is bounded by 10,000 entries.
 
-**Safety:** ZIP contains data only. No DLL, EXE, scripts, plugins, Lua injection, Roblox files or external executable payloads. Ed25519 signatures authenticate publisher identity/integrity, not safety; schema and path validation still apply.
+**Safety:** ZIP contains data only. No DLL, EXE, scripts, plugins, Lua injection, Roblox files or external executable payloads. SHA-256 confirms the payload matches its manifest, not that the package is trusted. The UI identifies every import as unsigned.
 
 ## Resource and impact summary
 

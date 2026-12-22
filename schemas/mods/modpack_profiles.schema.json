@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/modpack_profiles.schema.json",
   "title": "Modpack Profiles configuration",
-  "description": "Imports data-only .phenoixpack archives and resolves Phenoix configuration inheritance.",
+  "description": "Imports unsigned, data-only .phenoixpack archives. SHA-256 is checked against the manifest but does not authenticate the publisher.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -16,26 +16,22 @@
       "maxLength": 64,
       "default": "default"
     },
-    "verify_signature": {
+    "verify_sha256": {
       "type": "boolean",
       "const": true,
       "default": true
     },
-    "allow_unsigned_local": {
-      "type": "boolean",
-      "default": false
-    },
     "max_archive_mib": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 50,
-      "default": 50
+      "maximum": 16,
+      "default": 16
     },
     "max_entries": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 10000,
-      "default": 10000
+      "maximum": 128,
+      "default": 128
     },
     "inheritance_order": {
       "type": "array",
@@ -65,8 +61,7 @@
   "required": [
     "enabled",
     "active_pack",
-    "verify_signature",
-    "allow_unsigned_local",
+    "verify_sha256",
     "max_archive_mib",
     "max_entries",
     "inheritance_order",
