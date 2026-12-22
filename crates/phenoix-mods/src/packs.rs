@@ -249,10 +249,7 @@ fn read_and_validate_archive(
     Ok((manifest, output))
 }
 
-fn validate_manifest(
-    manifest: &PackManifest,
-    expected_kind: PackKind,
-) -> Result<(), PackError> {
+fn validate_manifest(manifest: &PackManifest, expected_kind: PackKind) -> Result<(), PackError> {
     let valid_id = (2..=64).contains(&manifest.id.len())
         && manifest
             .id
@@ -334,8 +331,20 @@ fn valid_sha256(value: &str) -> bool {
 fn is_executable_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "exe" | "dll" | "sys" | "bat" | "cmd" | "ps1" | "msi" | "com" | "scr" | "vbs"
-            | "js" | "jar" | "py" | "sh"
+        "exe"
+            | "dll"
+            | "sys"
+            | "bat"
+            | "cmd"
+            | "ps1"
+            | "msi"
+            | "com"
+            | "scr"
+            | "vbs"
+            | "js"
+            | "jar"
+            | "py"
+            | "sh"
     )
 }
 
@@ -346,7 +355,7 @@ mod tests {
     #[test]
     fn archive_install_verifies_hashes_and_keeps_previous_pack_backup() {
         use std::io::{Cursor, Write};
-        use zip::{write::SimpleFileOptions, ZipWriter};
+        use zip::{ZipWriter, write::SimpleFileOptions};
 
         fn write_archive(path: &Path, contents: &[u8]) {
             let digest = format!("{:x}", Sha256::digest(contents));
@@ -385,15 +394,24 @@ mod tests {
         write_archive(&archive, first_contents);
 
         let first = install_archive(&archive, &root, PackKind::Theme).expect("first import");
-        assert_eq!(fs::read(first.path.join("theme.json")).expect("read first"), first_contents);
+        assert_eq!(
+            fs::read(first.path.join("theme.json")).expect("read first"),
+            first_contents
+        );
         assert!(first.backup_path.is_none());
 
         let second_contents = br#"{"accent":"amber"}"#;
         write_archive(&archive, second_contents);
         let second = install_archive(&archive, &root, PackKind::Theme).expect("replace import");
         let backup = second.backup_path.expect("previous pack backup retained");
-        assert_eq!(fs::read(backup.join("theme.json")).expect("read backup"), first_contents);
-        assert_eq!(fs::read(second.path.join("theme.json")).expect("read second"), second_contents);
+        assert_eq!(
+            fs::read(backup.join("theme.json")).expect("read backup"),
+            first_contents
+        );
+        assert_eq!(
+            fs::read(second.path.join("theme.json")).expect("read second"),
+            second_contents
+        );
 
         let _ = fs::remove_file(archive);
         let _ = fs::remove_dir_all(root);
@@ -402,7 +420,7 @@ mod tests {
     #[test]
     fn archive_install_rejects_a_hash_mismatch() {
         use std::io::{Cursor, Write};
-        use zip::{write::SimpleFileOptions, ZipWriter};
+        use zip::{ZipWriter, write::SimpleFileOptions};
 
         let nonce = Uuid::now_v7();
         let root = std::env::temp_dir().join(format!("phenoix-pack-bad-{nonce}"));
@@ -421,9 +439,15 @@ mod tests {
             }],
         };
         let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
-        writer.start_file("manifest.json", SimpleFileOptions::default()).expect("start manifest");
-        writer.write_all(&serde_json::to_vec(&manifest).expect("manifest")).expect("write manifest");
-        writer.start_file("theme.json", SimpleFileOptions::default()).expect("start theme");
+        writer
+            .start_file("manifest.json", SimpleFileOptions::default())
+            .expect("start manifest");
+        writer
+            .write_all(&serde_json::to_vec(&manifest).expect("manifest"))
+            .expect("write manifest");
+        writer
+            .start_file("theme.json", SimpleFileOptions::default())
+            .expect("start theme");
         writer.write_all(contents).expect("write theme");
         fs::write(&archive, writer.finish().expect("finish").into_inner()).expect("archive file");
 

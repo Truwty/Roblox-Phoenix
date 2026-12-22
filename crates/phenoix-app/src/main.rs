@@ -963,7 +963,7 @@ impl PhenoixApp {
                     }
                 }
             });
-        egui::Frame::new()
+            egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
             .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
             .corner_radius(egui::CornerRadius::same(8))
