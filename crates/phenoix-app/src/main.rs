@@ -2588,7 +2588,11 @@ mod screenshot_vault_tests {
         assert!(entries.iter().any(|entry| entry.name == "root.png"));
         assert!(entries.iter().any(|entry| entry.name == "nested.webp"));
         let canonical_root = fs::canonicalize(&temp.0).unwrap();
-        assert!(entries.iter().all(|entry| entry.path.starts_with(&canonical_root)));
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.path.starts_with(&canonical_root))
+        );
     }
 
     #[test]
