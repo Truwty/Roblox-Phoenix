@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Added live public Roblox Discover categories and category-content requests.
+- Added Roblox Omni Search with page-token pagination and a clear distinction between catalogue search and local Phoinex search.
+- Loaded official experience icons from Roblox's thumbnail APIs and cached image bytes locally for faster repeat visits.
+- Added a live Discover row to the Launchpad and save/play actions that use the official Roblox launch broker.
+- Kept catalogue traffic read-only and unauthenticated; no Roblox cookies or credentials are requested.
+
 ## 1.1.0
 
 - Rebuilt the desktop shell around a compact expandable icon rail and a slim breadcrumb/search/action header.
