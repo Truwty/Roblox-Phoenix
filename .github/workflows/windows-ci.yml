@@ -75,6 +75,7 @@ jobs:
           New-Item -ItemType Directory -Path $dist -Force | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe" (Join-Path $dist "RobloxPhenoix.exe")
           Copy-Item "README.md","LICENSE","SECURITY.md","BUILDING.md" $dist
+          New-Item -ItemType File -Path (Join-Path $dist "portable.flag") -Force | Out-Null
           $hash = (Get-FileHash (Join-Path $dist "RobloxPhenoix.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  RobloxPhenoix.exe" | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
           Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "RobloxPhenoix-windows-x64.zip") -Force

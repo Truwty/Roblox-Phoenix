@@ -18,6 +18,10 @@ After Cargo.lock has been committed:
     cargo test --workspace --locked
     cargo clippy --workspace --all-targets --locked -- -D warnings
 
+## Portable ZIP
+
+The Windows CI portable archive includes `portable.flag` beside `RobloxPhenoix.exe`. When that marker is present, the app stores its Phenoix data under `phenoix_data/` beside the executable instead of using `%LOCALAPPDATA%\\RobloxPhenoix`. Extract the complete ZIP to a user-writable folder before running it; do not launch the executable from inside the ZIP viewer.
+
 The output path is:
 
     target\x86_64-pc-windows-msvc\release\RobloxPhenoix.exe

@@ -170,6 +170,10 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 .github/workflows/     Windows CI and push notification automation
 ```
 
+## 📦 Portable build
+
+The Windows x64 Actions artifact includes a portable ZIP. Extract the full archive to a user-writable folder and run `RobloxPhenoix.exe`; the included `portable.flag` makes data live in the adjacent `phenoix_data/` folder. The package is unsigned and includes a SHA-256 sidecar for the executable.
+
 ## 🧭 Roadmap
 
 - [x] Establish the Rust workspace and crate boundaries
