@@ -41,12 +41,14 @@ pub struct CatalogSort {
 pub struct CatalogSortPage {
     pub games: Vec<CatalogGame>,
     pub next_page_token: Option<String>,
+    pub session_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogSearchPage {
     pub games: Vec<CatalogGame>,
     pub next_page_token: Option<String>,
+    pub session_id: String,
 }
 
 #[derive(Debug)]
@@ -189,7 +191,7 @@ fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
         .collect()
 }
 
-fn parse_sort_content(value: &Value) -> CatalogSortPage {
+fn parse_sort_content(value: &Value, session_id: String) -> CatalogSortPage {
     fn find_game_list<'a>(value: &'a Value, depth: usize) -> Option<&'a Vec<Value>> {
         if depth > 3 {
             return None;
@@ -242,10 +244,11 @@ fn parse_sort_content(value: &Value) -> CatalogSortPage {
     CatalogSortPage {
         games,
         next_page_token,
+        session_id,
     }
 }
 
-fn parse_search(value: &Value) -> CatalogSearchPage {
+fn parse_search(value: &Value, session_id: String) -> CatalogSearchPage {
     let mut games = Vec::new();
     if let Some(groups) = value.get("searchResults").and_then(Value::as_array) {
         for group in groups {
@@ -279,6 +282,7 @@ fn parse_search(value: &Value) -> CatalogSearchPage {
     CatalogSearchPage {
         games,
         next_page_token,
+        session_id,
     }
 }
 
@@ -326,6 +330,7 @@ pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
 pub fn get_sort_content(
     sort_id: &str,
     page_token: Option<&str>,
+    session_id: Option<&str>,
 ) -> Result<CatalogSortPage, String> {
     let sort_id = sort_id.trim();
     if sort_id.is_empty() {
@@ -333,12 +338,15 @@ pub fn get_sort_content(
     }
 
     let agent = agent();
+    let session_id = session_id
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
     let mut url = Url::parse(&format!("{API_HOST}/explore-api/v1/get-sort-content"))
         .map_err(|error| format!("Could not build Roblox category URL: {error}"))?;
     {
         let mut query = url.query_pairs_mut();
         query
-            .append_pair("sessionId", &Uuid::now_v7().to_string())
+            .append_pair("sessionId", &session_id)
             .append_pair("sortId", sort_id)
             .append_pair("device", "computer")
             .append_pair("country", "gb");
@@ -348,20 +356,27 @@ pub fn get_sort_content(
     }
 
     let response = get_json(&agent, &url, "Roblox Discover category")?;
-    let page = parse_sort_content(&response);
+    let page = parse_sort_content(&response, session_id);
     if page.games.is_empty() {
         return Err("Roblox did not return any experiences for this category.".to_owned());
     }
     Ok(page)
 }
 
-pub fn search_games(query: &str, page_token: Option<&str>) -> Result<CatalogSearchPage, String> {
+pub fn search_games(
+    query: &str,
+    page_token: Option<&str>,
+    session_id: Option<&str>,
+) -> Result<CatalogSearchPage, String> {
     let query = query.trim();
     if query.is_empty() {
         return Err("Enter a game name to search the Roblox catalogue.".to_owned());
     }
 
     let agent = agent();
+    let session_id = session_id
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
     let mut url = Url::parse(&format!("{API_HOST}/search-api/omni-search"))
         .map_err(|error| format!("Could not build Roblox search URL: {error}"))?;
     {
@@ -369,14 +384,14 @@ pub fn search_games(query: &str, page_token: Option<&str>) -> Result<CatalogSear
         pairs
             .append_pair("searchQuery", query)
             .append_pair("pageType", "all")
-            .append_pair("sessionId", &Uuid::now_v7().to_string());
+            .append_pair("sessionId", &session_id);
         if let Some(token) = page_token.filter(|token| !token.is_empty()) {
             pairs.append_pair("pageToken", token);
         }
     }
 
     let response = get_json(&agent, &url, "Roblox game search")?;
-    let page = parse_search(&response);
+    let page = parse_search(&response, session_id);
     if page.games.is_empty() {
         return Err(
             "Roblox did not return any matching experiences. Try another search.".to_owned(),
@@ -554,7 +569,7 @@ mod tests {
             "nextSortContentPageToken": "chart-next"
         });
 
-        let page = parse_sort_content(&payload);
+        let page = parse_sort_content(&payload, "test-session".to_owned());
         assert_eq!(page.games.len(), 1);
         assert_eq!(page.games[0].universe_id, 999);
         assert_eq!(page.games[0].player_count, 77);
@@ -581,7 +596,7 @@ mod tests {
             ]
         });
 
-        let page = parse_search(&payload);
+        let page = parse_search(&payload, "test-session".to_owned());
         assert_eq!(page.games.len(), 1);
         assert_eq!(page.games[0].name, "Search Result");
         assert_eq!(page.games[0].root_place_id, 654);
