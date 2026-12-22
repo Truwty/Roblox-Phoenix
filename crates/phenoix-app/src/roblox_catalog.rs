@@ -4,7 +4,8 @@
 //! No cookies, CSRF tokens, Open Cloud keys, or Roblox page scraping are used.
 
 use serde_json::Value;
-use std::time::Duration;
+use std::{io::Read, sync::mpsc, thread, time::Duration};
+use ureq::Agent;
 use url::Url;
 use uuid::Uuid;
 
@@ -48,55 +49,53 @@ pub struct CatalogImage {
     pub bytes: Vec<u8>,
 }
 
-fn agent() -> ureq::Agent {
-    let config = ureq::Agent::config_builder()
+fn agent() -> Agent {
+    let config = Agent::config_builder()
+        .https_only(true)
+        .max_redirects(0)
+        .user_agent(USER_AGENT)
         .timeout_global(Some(REQUEST_TIMEOUT))
+        .timeout_connect(Some(REQUEST_TIMEOUT))
         .build();
-    config.into()
+    Agent::new_with_config(config)
 }
 
-fn get_json(agent: &ureq::Agent, url: &Url, label: &str) -> Result<Value, String> {
-    let mut response = agent
+fn get_json(agent: &Agent, url: &Url, label: &str) -> Result<Value, String> {
+    let response = agent
         .get(url.as_str())
-        .header("User-Agent", USER_AGENT)
         .header("Accept", "application/json")
         .call()
         .map_err(|error| format!("{label}: {error}"))?;
-
-    let body = response
-        .body_mut()
-        .with_config()
-        .limit(JSON_LIMIT)
-        .read_to_string()
+    let (_, body) = response.into_parts();
+    let mut reader = body.into_with_config().limit(JSON_LIMIT).reader();
+    let mut contents = String::new();
+    reader
+        .read_to_string(&mut contents)
         .map_err(|error| format!("{label}: response body could not be read: {error}"))?;
 
-    serde_json::from_str(&body)
+    serde_json::from_str(&contents)
         .map_err(|error| format!("{label}: Roblox returned invalid JSON: {error}"))
 }
 
-fn get_image(agent: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
+fn get_image(agent: &Agent, url: &str) -> Option<Vec<u8>> {
     let parsed = Url::parse(url).ok()?;
+    let host = parsed.host_str()?;
     if parsed.scheme() != "https"
-        || !parsed
-            .host_str()
-            .is_some_and(|host| host == "rbxcdn.com" || host.ends_with(".rbxcdn.com"))
+        || !(host == "rbxcdn.com" || host.ends_with(".rbxcdn.com"))
     {
         return None;
     }
 
-    let mut response = agent
+    let response = agent
         .get(parsed.as_str())
-        .header("User-Agent", USER_AGENT)
         .header("Accept", "image/png,image/webp,image/*")
         .call()
         .ok()?;
-
-    response
-        .body_mut()
-        .with_config()
-        .limit(IMAGE_LIMIT)
-        .read_to_vec()
-        .ok()
+    let (_, body) = response.into_parts();
+    let mut reader = body.into_with_config().limit(IMAGE_LIMIT).reader();
+    let mut bytes = Vec::new();
+    reader.read_to_end(&mut bytes).ok()?;
+    (!bytes.is_empty()).then_some(bytes)
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -255,7 +254,7 @@ pub fn search_games(
 }
 
 fn fetch_icon_urls(
-    agent: &ureq::Agent,
+    agent: &Agent,
     ids: &[u64],
     endpoint_path: &str,
     query_key: &str,
@@ -299,6 +298,30 @@ fn fetch_icon_urls(
     icons
 }
 
+fn download_images(agent: &Agent, icons: Vec<(u64, String)>) -> Vec<CatalogImage> {
+    let mut images = Vec::with_capacity(icons.len());
+
+    // Keep concurrent CDN traffic bounded; each wave has at most eight requests.
+    for wave in icons.chunks(8) {
+        let (sender, receiver) = mpsc::channel();
+        thread::scope(|scope| {
+            for (target_id, image_url) in wave {
+                let sender = sender.clone();
+                let image_url = image_url.clone();
+                let target_id = *target_id;
+                scope.spawn(move || {
+                    if let Some(bytes) = get_image(agent, &image_url) {
+                        let _ = sender.send(CatalogImage { target_id, bytes });
+                    }
+                });
+            }
+        });
+        drop(sender);
+        images.extend(receiver.into_iter());
+    }
+    images
+}
+
 pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogImage> {
     let agent = agent();
     let ids = games
@@ -309,13 +332,7 @@ pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogIm
         .collect::<Vec<_>>();
     let icons = fetch_icon_urls(&agent, &ids, "/v1/games/icons", "universeIds");
 
-    let mut images = Vec::new();
-    for (target_id, image_url) in icons {
-        if let Some(bytes) = get_image(&agent, &image_url) {
-            images.push(CatalogImage { target_id, bytes });
-        }
-    }
-    images
+    download_images(&agent, icons)
 }
 
 pub fn download_place_icons(place_ids: &[u64], limit: usize) -> Vec<CatalogImage> {
@@ -328,13 +345,7 @@ pub fn download_place_icons(place_ids: &[u64], limit: usize) -> Vec<CatalogImage
         .collect::<Vec<_>>();
     let icons = fetch_icon_urls(&agent, &ids, "/v1/places/gameicons", "placeIds");
 
-    let mut images = Vec::new();
-    for (target_id, image_url) in icons {
-        if let Some(bytes) = get_image(&agent, &image_url) {
-            images.push(CatalogImage { target_id, bytes });
-        }
-    }
-    images
+    download_images(&agent, icons)
 }
 
 #[cfg(test)]
