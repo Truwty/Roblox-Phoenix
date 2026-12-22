@@ -9,7 +9,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    time::{SystemTime, UNIX_EPOCH},
+    sync::mpsc::{self, Receiver, TryRecvError},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tracing_subscriber::EnvFilter;
 
@@ -74,6 +75,7 @@ struct PhenoixApp {
     status_is_error: bool,
     last_export: Option<PathBuf>,
     network_results: Option<Vec<phenoix_mods::network::EndpointProbe>>,
+    network_receiver: Option<Receiver<Vec<phenoix_mods::network::EndpointProbe>>>,
     launch_profiles: Option<LaunchProfileStore>,
     launch_profile_error: Option<String>,
     launch_profile_name: String,
@@ -140,6 +142,7 @@ impl PhenoixApp {
             status_is_error: false,
             last_export: None,
             network_results: None,
+            network_receiver: None,
             launch_profiles,
             launch_profile_error,
             launch_profile_name: String::new(),
@@ -168,6 +171,46 @@ impl PhenoixApp {
                 .unwrap_or_else(|| "{}".to_owned()),
             config_preview: None,
             config_error: None,
+        }
+    }
+
+    fn start_network_probe(&mut self, context: egui::Context) {
+        if self.network_receiver.is_some() {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel();
+        self.network_receiver = Some(receiver);
+        self.network_results = None;
+        self.set_status("Testing the fixed Roblox HTTPS endpoints…", false);
+
+        let thread_result = std::thread::Builder::new()
+            .name("phenoix-network-probe".to_owned())
+            .spawn(move || {
+                let results = phenoix_mods::network::probe_known_roblox_endpoints(
+                    Duration::from_millis(900),
+                );
+                let _ = sender.send(results);
+                context.request_repaint();
+            });
+        if let Err(error) = thread_result {
+            self.network_receiver = None;
+            self.set_status(format!("Could not start network checks: {error}"), true);
+        }
+    }
+
+    fn collect_network_probe(&mut self) {
+        let result = self.network_receiver.as_ref().map(Receiver::try_recv);
+        match result {
+            Some(Ok(results)) => {
+                self.network_receiver = None;
+                self.network_results = Some(results);
+                self.set_status("Roblox endpoint connectivity check finished.", false);
+            }
+            Some(Err(TryRecvError::Disconnected)) => {
+                self.network_receiver = None;
+                self.set_status("The network-check worker stopped unexpectedly.", true);
+            }
+            Some(Err(TryRecvError::Empty)) | None => {}
         }
     }
 
@@ -648,7 +691,20 @@ impl PhenoixApp {
             );
             return;
         };
-        let resolved = store.resolve(feature_id, account_id, place_id);
+        let defaults = match phenoix_mods::schemas::default_config(feature_id) {
+            Ok(value) => value,
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                return;
+            }
+        };
+        let resolved = match store.resolve_with_defaults(feature_id, account_id, place_id, defaults) {
+            Ok(value) => value,
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                return;
+            }
+        };
         if let Err(error) = phenoix_mods::schemas::validate_config(feature_id, &resolved) {
             self.config_error = Some(error.to_string());
             self.config_preview = None;
@@ -1305,9 +1361,10 @@ impl PhenoixApp {
                 ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(196, 124, 61)));
                 ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(163, 159, 149)));
                 ui.add_space(8.0);
-                if primary_button(ui, "Test Roblox endpoints") {
-                    self.network_results = Some(phenoix_mods::network::probe_known_roblox_endpoints(std::time::Duration::from_millis(900)));
-                    self.set_status("Roblox endpoint connectivity check finished.", false);
+                if self.network_receiver.is_some() {
+                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(163, 159, 149)));
+                } else if primary_button(ui, "Test Roblox endpoints") {
+                    self.start_network_probe(ui.ctx().clone());
                 }
                 if let Some(results) = &self.network_results {
                     ui.add_space(8.0);
@@ -1649,6 +1706,7 @@ impl PhenoixApp {
 
 impl eframe::App for PhenoixApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.collect_network_probe();
         let bg = Color32::from_rgb(17, 17, 15);
         let panel = Color32::from_rgb(24, 24, 22);
         let elevated = Color32::from_rgb(32, 32, 29);

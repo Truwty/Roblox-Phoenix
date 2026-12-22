@@ -618,6 +618,40 @@ impl ConfigProfileStore {
         Ok(resolved)
     }
 
+    /// Resolves the full Base → Account → Game configuration with schema defaults
+    /// as the starting point. This method is read-only and safe for preview rendering.
+    pub fn resolve_with_defaults(
+        &self,
+        feature_id: &str,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        base_defaults: serde_json::Value,
+    ) -> Result<serde_json::Value, ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        if !base_defaults.is_object() {
+            return Err(ConfigProfileError::InvalidConfig);
+        }
+        if serde_json::to_vec(&base_defaults)?.len() > 64 * 1024 {
+            return Err(ConfigProfileError::ConfigTooLarge);
+        }
+
+        let mut resolved = base_defaults;
+        if let Some(config) = self.document.base.get(feature_id) {
+            merge_json(&mut resolved, config.clone());
+        }
+        if let Some(id) = account_id {
+            if let Some(config) = self.document.accounts.get(&id).and_then(|items| items.get(feature_id)) {
+                merge_json(&mut resolved, config.clone());
+            }
+        }
+        if let Some(id) = place_id.filter(|id| *id > 0) {
+            if let Some(config) = self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id)) {
+                merge_json(&mut resolved, config.clone());
+            }
+        }
+        Ok(resolved)
+    }
+
     /// Resolves the full Base → Account → Game object with a proposed layer applied,
     /// using the supplied schema defaults when no Base layer has been saved yet.
     /// This method never writes to disk.
@@ -945,6 +979,30 @@ mod tests {
         assert_eq!(
             store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
             serde_json::json!({})
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn preview_resolution_uses_defaults_then_base_account_and_game() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        let account = Uuid::now_v7();
+        store.save(ConfigScope::Base, None, None, "frame_pacer", serde_json::json!({"target":90}))
+            .expect("base");
+        store.save(ConfigScope::Account, Some(account), None, "frame_pacer", serde_json::json!({"telemetry":{"window":240}}))
+            .expect("account");
+        store.save(ConfigScope::Game, None, Some(1818), "frame_pacer", serde_json::json!({"target":165}))
+            .expect("game");
+        let resolved = store.resolve_with_defaults(
+            "frame_pacer",
+            Some(account),
+            Some(1818),
+            serde_json::json!({"enabled":false,"target":60,"telemetry":{"enabled":true,"window":120}}),
+        ).expect("resolved config");
+        assert_eq!(
+            resolved,
+            serde_json::json!({"enabled":false,"target":165,"telemetry":{"enabled":true,"window":240}})
         );
         let _ = fs::remove_file(path);
     }
