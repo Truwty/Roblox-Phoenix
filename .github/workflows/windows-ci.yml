@@ -48,12 +48,16 @@ jobs:
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "build: refresh lockfile and rustfmt"
+            if ($LASTEXITCODE -ne 0) { throw "Could not create formatting/lockfile commit." }
             git fetch origin main
+            if ($LASTEXITCODE -ne 0) { throw "Could not fetch latest main." }
             git merge-base --is-ancestor origin/main HEAD
             if ($LASTEXITCODE -eq 0) {
               git push origin HEAD:main
+              if ($LASTEXITCODE -ne 0) { throw "Could not publish formatting/lockfile commit." }
             } else {
-              Write-Host "main advanced during this run; skipping the formatting/lockfile push. Tests and build will still run on this commit."
+              Write-Host "main advanced during this run; skipping this bot push. Tests and build will still run on this commit."
+              exit 0
             }
           }
 
