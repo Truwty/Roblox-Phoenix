@@ -1,0 +1,418 @@
+#![forbid(unsafe_code)]
+
+//! Read-only integration with Roblox's public Discover, search and thumbnail APIs.
+//! No cookies, CSRF tokens, Open Cloud keys, or Roblox page scraping are used.
+
+use serde_json::Value;
+use std::time::Duration;
+use url::Url;
+use uuid::Uuid;
+
+const API_HOST: &str = "https://apis.roblox.com";
+const THUMBNAILS_HOST: &str = "https://thumbnails.roblox.com";
+const USER_AGENT: &str = "RobloxPhoinex/1.1 (+https://github.com/Truwty/Roblox-Phoenix)";
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const JSON_LIMIT: u64 = 4 * 1024 * 1024;
+const IMAGE_LIMIT: u64 = 2 * 1024 * 1024;
+const ICON_BATCH_SIZE: usize = 50;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogGame {
+    pub universe_id: u64,
+    pub root_place_id: u64,
+    pub name: String,
+    pub description: String,
+    pub player_count: u64,
+    pub total_up_votes: u64,
+    pub total_down_votes: u64,
+    pub creator_name: String,
+    pub is_sponsored: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogSort {
+    pub sort_id: String,
+    pub display_name: String,
+    pub games: Vec<CatalogGame>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogSearchPage {
+    pub games: Vec<CatalogGame>,
+    pub next_page_token: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct CatalogImage {
+    pub target_id: u64,
+    pub bytes: Vec<u8>,
+}
+
+fn agent() -> ureq::Agent {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(REQUEST_TIMEOUT))
+        .build();
+    config.into()
+}
+
+fn get_json(agent: &ureq::Agent, url: &Url, label: &str) -> Result<Value, String> {
+    let mut response = agent
+        .get(url.as_str())
+        .header("User-Agent", USER_AGENT)
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|error| format!("{label}: {error}"))?;
+
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(JSON_LIMIT)
+        .read_to_string()
+        .map_err(|error| format!("{label}: response body could not be read: {error}"))?;
+
+    serde_json::from_str(&body)
+        .map_err(|error| format!("{label}: Roblox returned invalid JSON: {error}"))
+}
+
+fn get_image(agent: &ureq::Agent, url: &str) -> Option<Vec<u8>> {
+    let parsed = Url::parse(url).ok()?;
+    if parsed.scheme() != "https"
+        || !parsed
+            .host_str()
+            .is_some_and(|host| host == "rbxcdn.com" || host.ends_with(".rbxcdn.com"))
+    {
+        return None;
+    }
+
+    let mut response = agent
+        .get(parsed.as_str())
+        .header("User-Agent", USER_AGENT)
+        .header("Accept", "image/png,image/webp,image/*")
+        .call()
+        .ok()?;
+
+    response
+        .body_mut()
+        .with_config()
+        .limit(IMAGE_LIMIT)
+        .read_to_vec()
+        .ok()
+}
+
+fn text(value: &Value, key: &str) -> String {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
+fn number(value: &Value, key: &str) -> u64 {
+    value.get(key).and_then(Value::as_u64).unwrap_or_default()
+}
+
+fn parse_game(value: &Value) -> Option<CatalogGame> {
+    let universe_id = number(value, "universeId");
+    let root_place_id = number(value, "rootPlaceId");
+    let name = text(value, "name");
+    if universe_id == 0 || root_place_id == 0 || name.is_empty() {
+        return None;
+    }
+
+    Some(CatalogGame {
+        universe_id,
+        root_place_id,
+        name,
+        description: text(value, "description"),
+        player_count: value
+            .get("playerCount")
+            .and_then(Value::as_u64)
+            .or_else(|| value.get("playing").and_then(Value::as_u64))
+            .unwrap_or_default(),
+        total_up_votes: number(value, "totalUpVotes"),
+        total_down_votes: number(value, "totalDownVotes"),
+        creator_name: text(value, "creatorName"),
+        is_sponsored: value
+            .get("isSponsored")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    })
+}
+
+fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
+    let Some(sorts) = value.get("sorts").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+
+    sorts
+        .iter()
+        .filter(|sort| text(sort, "contentType") == "Games")
+        .filter_map(|sort| {
+            let sort_id = text(sort, "sortId");
+            let display_name = text(sort, "sortDisplayName");
+            let games = sort
+                .get("games")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().filter_map(parse_game).collect::<Vec<_>>())
+                .unwrap_or_default();
+
+            if sort_id.is_empty() || display_name.is_empty() || games.is_empty() {
+                return None;
+            }
+
+            Some(CatalogSort {
+                sort_id,
+                display_name,
+                games,
+            })
+        })
+        .collect()
+}
+
+fn parse_search(value: &Value) -> CatalogSearchPage {
+    let mut games = Vec::new();
+    if let Some(groups) = value.get("searchResults").and_then(Value::as_array) {
+        for group in groups {
+            let content_type = text(group, "contentGroupType");
+            if !content_type.eq_ignore_ascii_case("game")
+                && !content_type.eq_ignore_ascii_case("games")
+            {
+                continue;
+            }
+            if let Some(contents) = group.get("contents").and_then(Value::as_array) {
+                for content in contents {
+                    if let Some(game) = parse_game(content) {
+                        if !games.iter().any(|existing: &CatalogGame| {
+                            existing.universe_id == game.universe_id
+                        }) {
+                            games.push(game);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let next_page_token = value
+        .get("nextPageToken")
+        .and_then(Value::as_str)
+        .filter(|token| !token.is_empty())
+        .map(ToOwned::to_owned);
+
+    CatalogSearchPage {
+        games,
+        next_page_token,
+    }
+}
+
+pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
+    let agent = agent();
+    let mut url = Url::parse(&format!("{API_HOST}/explore-api/v1/get-sorts"))
+        .map_err(|error| format!("Could not build Roblox Discover URL: {error}"))?;
+    url.query_pairs_mut()
+        .append_pair("sessionId", &Uuid::now_v7().to_string())
+        .append_pair("device", "computer")
+        .append_pair("country", "gb");
+
+    let response = get_json(&agent, &url, "Roblox Discover")?;
+    let sorts = parse_discovery(&response);
+    if sorts.is_empty() {
+        return Err("Roblox Discover returned no public game categories.".to_owned());
+    }
+    Ok(sorts)
+}
+
+pub fn search_games(
+    query: &str,
+    page_token: Option<&str>,
+) -> Result<CatalogSearchPage, String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Err("Enter a game name to search the Roblox catalogue.".to_owned());
+    }
+
+    let agent = agent();
+    let mut url = Url::parse(&format!("{API_HOST}/search-api/omni-search"))
+        .map_err(|error| format!("Could not build Roblox search URL: {error}"))?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        pairs
+            .append_pair("searchQuery", query)
+            .append_pair("pageType", "all")
+            .append_pair("sessionId", &Uuid::now_v7().to_string());
+        if let Some(token) = page_token.filter(|token| !token.is_empty()) {
+            pairs.append_pair("pageToken", token);
+        }
+    }
+
+    let response = get_json(&agent, &url, "Roblox game search")?;
+    let page = parse_search(&response);
+    if page.games.is_empty() {
+        return Err("Roblox did not return any matching experiences. Try another search.".to_owned());
+    }
+    Ok(page)
+}
+
+fn fetch_icon_urls(
+    agent: &ureq::Agent,
+    ids: &[u64],
+    endpoint_path: &str,
+    query_key: &str,
+) -> Vec<(u64, String)> {
+    let mut icons = Vec::new();
+
+    for chunk in ids.chunks(ICON_BATCH_SIZE) {
+        if chunk.is_empty() {
+            continue;
+        }
+
+        let Ok(mut url) = Url::parse(&format!("{THUMBNAILS_HOST}{endpoint_path}")) else {
+            continue;
+        };
+        url.query_pairs_mut()
+            .append_pair(query_key, &chunk.iter().map(u64::to_string).collect::<Vec<_>>().join(","))
+            .append_pair("size", "256x256")
+            .append_pair("format", "Png")
+            .append_pair("isCircular", "false")
+            .append_pair("returnPolicy", "PlaceHolder");
+
+        let Ok(response) = get_json(agent, &url, "Roblox game thumbnails") else {
+            continue;
+        };
+        let Some(entries) = response.get("data").and_then(Value::as_array) else {
+            continue;
+        };
+
+        for entry in entries {
+            let id = entry
+                .get("targetId")
+                .and_then(Value::as_u64)
+                .unwrap_or_default();
+            let image_url = text(entry, "imageUrl");
+            if id > 0 && !image_url.is_empty() {
+                icons.push((id, image_url));
+            }
+        }
+    }
+
+    icons
+}
+
+pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogImage> {
+    let agent = agent();
+    let ids = games
+        .iter()
+        .take(limit)
+        .map(|game| game.universe_id)
+        .filter(|id| *id > 0)
+        .collect::<Vec<_>>();
+    let icons = fetch_icon_urls(&agent, &ids, "/v1/games/icons", "universeIds");
+
+    let mut images = Vec::new();
+    for (target_id, image_url) in icons {
+        if let Some(bytes) = get_image(&agent, &image_url) {
+            images.push(CatalogImage { target_id, bytes });
+        }
+    }
+    images
+}
+
+pub fn download_place_icons(place_ids: &[u64], limit: usize) -> Vec<CatalogImage> {
+    let agent = agent();
+    let ids = place_ids
+        .iter()
+        .copied()
+        .filter(|id| *id > 0)
+        .take(limit)
+        .collect::<Vec<_>>();
+    let icons = fetch_icon_urls(&agent, &ids, "/v1/places/gameicons", "placeIds");
+
+    let mut images = Vec::new();
+    for (target_id, image_url) in icons {
+        if let Some(bytes) = get_image(&agent, &image_url) {
+            images.push(CatalogImage { target_id, bytes });
+        }
+    }
+    images
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discovery_keeps_real_game_sorts_and_discards_non_game_rows() {
+        let payload = serde_json::json!({
+            "sorts": [
+                {"contentType":"Filters","sortId":"filters","sortDisplayName":"Filters","games":[]},
+                {
+                    "contentType":"Games",
+                    "sortId":"top-trending",
+                    "sortDisplayName":"Top Trending",
+                    "games":[{
+                        "universeId":123,
+                        "rootPlaceId":456,
+                        "name":"Example Experience",
+                        "playerCount":789,
+                        "totalUpVotes":90,
+                        "totalDownVotes":10,
+                        "isSponsored":false
+                    }]
+                }
+            ]
+        });
+
+        let sorts = parse_discovery(&payload);
+        assert_eq!(sorts.len(), 1);
+        assert_eq!(sorts[0].display_name, "Top Trending");
+        assert_eq!(sorts[0].games[0].universe_id, 123);
+        assert_eq!(sorts[0].games[0].root_place_id, 456);
+        assert_eq!(sorts[0].games[0].player_count, 789);
+    }
+
+    #[test]
+    fn search_flattens_only_game_groups_and_preserves_pagination() {
+        let payload = serde_json::json!({
+            "nextPageToken":"next-token",
+            "searchResults":[
+                {"contentGroupType":"AvatarItem","contents":[{"name":"Not a game"}]},
+                {
+                    "contentGroupType":"Game",
+                    "contents":[{
+                        "universeId":321,
+                        "rootPlaceId":654,
+                        "name":"Search Result",
+                        "description":"A public game",
+                        "playerCount":42,
+                        "creatorName":"Creator"
+                    }]
+                }
+            ]
+        });
+
+        let page = parse_search(&payload);
+        assert_eq!(page.games.len(), 1);
+        assert_eq!(page.games[0].name, "Search Result");
+        assert_eq!(page.games[0].root_place_id, 654);
+        assert_eq!(page.next_page_token.as_deref(), Some("next-token"));
+    }
+
+    #[test]
+    fn invalid_or_incomplete_search_results_are_ignored() {
+        let payload = serde_json::json!({
+            "searchResults":[{
+                "contentGroupType":"Game",
+                "contents":[
+                    {"universeId":1,"rootPlaceId":2,"name":"Valid"},
+                    {"universeId":2,"name":"Missing root place"},
+                    {"universeId":3,"rootPlaceId":4,"name":"   "}
+                ]
+            }]
+        });
+
+        let page = parse_search(&payload);
+        assert_eq!(page.games.len(), 1);
+        assert_eq!(page.games[0].name, "Valid");
+    }
+}
