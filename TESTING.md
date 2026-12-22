@@ -26,7 +26,7 @@ The integration test in crates/phenoix-launch/tests/atomic_rollback.rs exercises
 
 On Windows, test with no Roblox Player running, then with the official RobloxPlayerBeta.exe running. The button must report no running client in the first case. In the second case, opt in, verify the process priority becomes BELOW_NORMAL, restore it, and verify its previous class returns. Change the priority manually after Phenoix lowers it; the restore action must leave that manual value untouched. Closing Phenoix normally must also restore any still-managed process. Do not test against a non-Roblox executable renamed to resemble the client.
 
-The unit tests cover exact executable-name matching. The live process transition remains a manual Windows acceptance test; forced termination cannot run Rust Drop cleanup.
+The unit tests cover the exact RobloxPlayerBeta.exe filename and require its parent directory to be a version-* folder directly beneath the current user's %LOCALAPPDATA%\\Roblox\\Versions path. The live process transition remains a manual Windows acceptance test; forced termination cannot run Rust Drop cleanup.
 
 ## Test D — secret and diagnostic ZIP redaction
 

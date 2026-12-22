@@ -4,7 +4,7 @@
 //! Explicit, reversible priority changes for the official Roblox Player process.
 //! This module never reads or writes process memory and never suspends or terminates a process.
 
-use std::mem::size_of;
+use std::{mem::size_of, path::Path};
 use thiserror::Error;
 use windows_sys::Win32::{
     Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE},
@@ -127,7 +127,15 @@ impl ProcessPriorityGuard {
 
         let length = (length as usize).min(image_path.len());
         let full_path = String::from_utf16_lossy(&image_path[..length]);
-        Ok(is_official_player_path(&full_path))
+        let Some(local_app_data) = std::env::var_os("LOCALAPPDATA")
+            .map(std::path::PathBuf::from)
+        else {
+            return Ok(false);
+        };
+        Ok(is_official_player_path(
+            Path::new(&full_path),
+            &local_app_data,
+        ))
     }
 
     fn restore(mut self) -> Result<bool, PriorityError> {
@@ -277,12 +285,34 @@ fn find_roblox_player_processes() -> Result<Vec<u32>, PriorityError> {
     }
 }
 
-fn is_official_player_path(path: &str) -> bool {
-    let executable = path
-        .rsplit(|character| character == '\\' || character == '/')
-        .next()
-        .unwrap_or(path);
-    executable.eq_ignore_ascii_case(ROBLOX_PLAYER_EXE)
+fn is_official_player_path(path: &Path, local_app_data: &Path) -> bool {
+    let Some(executable) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    if !executable.eq_ignore_ascii_case(ROBLOX_PLAYER_EXE) {
+        return false;
+    }
+
+    // The official Windows client installs into a version directory directly beneath
+    // %LOCALAPPDATA%\Roblox\Versions. Reject same-named executables elsewhere.
+    let versions_root = local_app_data.join("Roblox").join("Versions");
+    let Ok(versions_root) = std::fs::canonicalize(versions_root) else {
+        return false;
+    };
+    let Some(parent) = path.parent() else {
+        return false;
+    };
+    let Ok(version_directory) = std::fs::canonicalize(parent) else {
+        return false;
+    };
+    if version_directory.parent() != Some(versions_root.as_path()) {
+        return false;
+    }
+
+    version_directory
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.to_ascii_lowercase().starts_with("version-"))
 }
 
 fn last_error(operation: &'static str) -> PriorityError {
@@ -296,22 +326,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_exact_official_player_image_is_accepted() {
-        assert!(is_official_player_path(
-            r"C:\Program Files\Roblox\Versions\version-123\RobloxPlayerBeta.exe"
+    fn only_player_in_the_current_users_official_versions_directory_is_accepted() {
+        use std::fs;
+
+        let root = std::env::temp_dir().join(format!(
+            "phenoix-priority-path-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
         ));
-        assert!(is_official_player_path("RobloxPlayerBeta.exe"));
-        assert!(is_official_player_path(
-            r"C:\Program Files\Roblox\Versions\RobloxPlayerBeta.EXE"
-        ));
+        let version = root.join("Roblox").join("Versions").join("version-test");
+        let elsewhere = root.join("Downloads");
+        fs::create_dir_all(&version).expect("create Roblox version directory");
+        fs::create_dir_all(&elsewhere).expect("create unrelated directory");
+
+        let official = version.join(ROBLOX_PLAYER_EXE);
+        let renamed_copy = elsewhere.join(ROBLOX_PLAYER_EXE);
+        let wrong_executable = version.join("RobloxPlayerLauncher.exe");
+        fs::write(&official, b"test").expect("create synthetic player path");
+        fs::write(&renamed_copy, b"test").expect("create renamed copy path");
+        fs::write(&wrong_executable, b"test").expect("create wrong executable path");
+
+        assert!(is_official_player_path(&official, &root));
+        assert!(!is_official_player_path(&renamed_copy, &root));
+        assert!(!is_official_player_path(&wrong_executable, &root));
         assert!(!is_official_player_path(
-            r"C:\Program Files\Roblox\RobloxPlayerLauncher.exe"
+            &root.join("Roblox").join("Versions").join(ROBLOX_PLAYER_EXE),
+            &root
         ));
-        assert!(!is_official_player_path(
-            r"C:\Temp\RobloxPlayerBeta.exe.evil"
-        ));
-        assert!(!is_official_player_path(
-            r"C:\Temp\FakeRobloxPlayerBeta.exe"
-        ));
+
+        let _ = fs::remove_dir_all(root);
     }
+
 }

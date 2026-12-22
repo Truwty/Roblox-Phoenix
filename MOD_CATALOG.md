@@ -9,7 +9,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Feature | Current runtime |
 |---|---|
 | Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
-| Phenoix Asset Packs | Basic unsigned data-only theme archive importer. |
+| Phenoix Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
 | Audio Bus | Windows per-app volume settings shortcut only. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
@@ -19,7 +19,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
 | RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
-| Modpack Profiles | Basic unsigned JSON-only data archive importer. |
+| Modpack Profiles | Unsigned JSON-only data archive importer using the same durable install journal and startup recovery. |
 
 The configuration editor supports Base → Account → Game JSON-object merging. Before saving a layer it validates the resulting merged configuration against the feature's embedded JSON Schema and safety invariants. Account/Game overrides may be partial; the resolved result must satisfy all required properties. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
 
@@ -196,7 +196,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_sha256=true, max_archive_mib=16, max_entries=128, executable payloads=false. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
 
-**Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution, conflict UI and transaction-journal activation are not implemented.
+**Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution and conflict UI are not implemented. Directory installation and interrupted-swap recovery use the durable transaction journal.
 
 **Failure/rollback:** invalid SHA-256, oversized entries, unsupported or executable file types, duplicate paths, ZIP symlinks and path traversal reject the entire archive. Replacing a pack retains the previous directory as a backup. Dependency resolution and conflict activation are not implemented.
 

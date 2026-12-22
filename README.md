@@ -57,7 +57,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Feature | What currently works | Status |
 |---|---|---|
 | Frame Pacer | Local JSON settings can be saved; no FPS cap or ETW telemetry is active. | Settings only |
-| Phenoix Asset Packs | Imports hash-checked, data-only theme archives to Phenoix storage. Packs are unsigned. | Basic importer |
+| Phenoix Asset Packs | Imports hash-checked, data-only archives with a durable install journal; interrupted swaps roll back on next start and previous versions are retained as backups. Packs are unsigned. | Transactional importer |
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
 | Audio Bus | Opens Windows per-app volume settings. Phenoix does not control mixer values itself. | Windows shortcut |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
@@ -83,7 +83,7 @@ The current app has usable local-first tools:
 - **FFlag snapshot comparison:** compare two user-selected JSON objects and see added, removed and changed scalar keys. It never writes Roblox client settings.
 - **Screenshot Vault:** index up to 500 image files in one selected folder and reveal them in Explorer. No recursive scan or continuous watcher.
 - **Screenshot Effects:** grayscale, sepia, warm, cool and high-contrast processing. A new PNG is created in Phenoix data; the source image is untouched.
-- **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. They are unsigned and never executed.
+- **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. Installs use a durable journal, recover interrupted swaps on next start, and retain the previous version as a backup. Packs are unsigned and never executed.
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
 - **Audio Bus shortcut:** open Windows per-app volume settings. Windows still controls the actual mixer values.
@@ -189,7 +189,7 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [x] Add the DPAPI adapter foundation and security model
 - [x] Publish the 12-module implementation catalogue
 - [ ] Complete Windows broker, tray icon, single-instance mutex and SID-scoped IPC
-- [ ] Complete the durable transaction journal and startup recovery
+- [x] Complete the durable transaction journal and startup recovery
 - [ ] Implement remaining external runtimes (ETW telemetry, Input Guard and Discord presence)
 - [ ] Complete Core Audio session control and process management
 - [ ] Complete the signed single-EXE updater and rollback swapper
