@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/asset_pack_manager.schema.json",
+  "title": "Phenoix Asset Pack Manager configuration",
+  "description": "Applies only Phenoix UI, personal desktop and exported screenshot assets. Roblox application/game directories are forbidden.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "active_pack": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "default": "default"
+    },
+    "target_scope": {
+      "type": "string",
+      "enum": [
+        "phenoix_ui",
+        "personal_desktop",
+        "exported_screenshots"
+      ],
+      "default": "phenoix_ui"
+    },
+    "verify_sha256": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    },
+    "retain_backup": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    },
+    "disk_cache_limit_mib": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16,
+      "default": 16
+    },
+    "restore_previous": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "enabled",
+    "active_pack",
+    "target_scope",
+    "verify_sha256",
+    "retain_backup",
+    "disk_cache_limit_mib",
+    "restore_previous"
+  ]
+}
