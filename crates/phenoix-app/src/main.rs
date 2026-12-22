@@ -2806,7 +2806,11 @@ impl PhoinexApp {
                         metric_card(stats, "BUILT-IN TOOLS", "12", "Phoinex modules");
                     });
 
-                    let discovery_games = self.catalog_games.clone();
+                    let discovery_games = self
+                        .catalog_sorts
+                        .first()
+                        .map(|sort| sort.games.clone())
+                        .unwrap_or_default();
                     let discovery_images = self.catalog_images.clone();
                     main.add_space(20.0);
                     main.horizontal(|heading| {
