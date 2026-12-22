@@ -15,6 +15,7 @@ image.workspace = true
 uuid.workspace = true
 serde_json.workspace = true
 phenoix-core = { path = "../phenoix-core" }
+phenoix-launch = { path = "../phenoix-launch" }
 
 [lints]
 workspace = true

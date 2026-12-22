@@ -5,6 +5,7 @@ use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
 use phenoix_accounts::{AccountStore, ConfigProfileStore, ConfigScope, LaunchProfileStore};
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
+use phenoix_launch::recover_incomplete_transactions;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -106,6 +107,24 @@ struct PhenoixApp {
 impl PhenoixApp {
     fn new() -> Self {
         let data_dir = data_directory();
+        let (startup_status, startup_status_is_error) =
+            match recover_incomplete_transactions(&data_dir) {
+                Ok(report) if report.rolled_back > 0 || report.finalized > 0 => (
+                    format!(
+                        "Startup recovery: {} interrupted install(s) rolled back; {} completed install(s) finalised.",
+                        report.rolled_back, report.finalized
+                    ),
+                    false,
+                ),
+                Ok(_) => (
+                    "Ready. Roblox sign-in remains in the official client.".to_owned(),
+                    false,
+                ),
+                Err(error) => (
+                    format!("Pack recovery needs attention: {error}"),
+                    true,
+                ),
+            };
         let account_path = data_dir.join("accounts.json");
         let (accounts, storage_error) = match AccountStore::open(account_path) {
             Ok(store) => (Some(store), None),
@@ -138,8 +157,8 @@ impl PhenoixApp {
             user_id: String::new(),
             place_id: String::new(),
             screenshot_dir,
-            status: "Ready. Roblox sign-in remains in the official client.".to_owned(),
-            status_is_error: false,
+            status: startup_status,
+            status_is_error: startup_status_is_error,
             last_export: None,
             network_results: None,
             network_receiver: None,

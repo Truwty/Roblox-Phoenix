@@ -19,6 +19,7 @@ phenoix-accounts = { path = "../phenoix-accounts" }
 phenoix-mods = { path = "../phenoix-mods" }
 phenoix-diag = { path = "../phenoix-diag" }
 phenoix-win32 = { path = "../phenoix-win32" }
+phenoix-launch = { path = "../phenoix-launch" }
 
 [lints]
 workspace = true

@@ -13,8 +13,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 use thiserror::Error;
-use uuid::Uuid;
 use zip::ZipArchive;
+use phenoix_launch::{install_directory_transactionally, TransactionError, TransactionFile};
 
 pub const MAX_ARCHIVE_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_PACK_FILES: usize = 128;
@@ -86,6 +86,8 @@ pub enum PackError {
     FileTooLarge,
     #[error("pack has too many files")]
     TooManyFiles,
+    #[error("pack install transaction failed")]
+    Transaction(#[from] TransactionError),
     #[error("pack manifest is invalid")]
     InvalidManifest,
     #[error("pack contains a path traversal or unsupported path")]
@@ -123,80 +125,29 @@ pub fn install_archive(
     }
 
     let (manifest, files) = read_and_validate_archive(archive_path, expected_kind)?;
-    fs::create_dir_all(data_root)?;
-    let canonical_data_root = fs::canonicalize(data_root)?;
-    let requested_pack_root = data_root.join(expected_kind.directory());
-
-    // Inspect the final path component before creating anything so a dangling symlink
-    // cannot cause directory creation outside the application data root.
-    match fs::symlink_metadata(&requested_pack_root) {
-        Ok(metadata) => {
-            if metadata.file_type().is_symlink() || !metadata.is_dir() {
-                return Err(PackError::UnsafePath);
-            }
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            fs::create_dir(&requested_pack_root)?;
-        }
-        Err(error) => return Err(PackError::Io(error)),
+    let mut transaction_files = Vec::with_capacity(files.len() + 1);
+    for file in files {
+        transaction_files.push(TransactionFile::new(
+            file.relative_path.to_string_lossy().into_owned(),
+            file.contents,
+        ));
     }
+    transaction_files.push(TransactionFile::new(
+        "manifest.json",
+        serde_json::to_vec_pretty(&manifest)?,
+    ));
 
-    // Re-check after creation and use the canonical path for all subsequent writes.
-    let pack_metadata = fs::symlink_metadata(&requested_pack_root)?;
-    if pack_metadata.file_type().is_symlink() || !pack_metadata.is_dir() {
-        return Err(PackError::UnsafePath);
-    }
-    let pack_root = fs::canonicalize(&requested_pack_root)?;
-    if !pack_root.starts_with(&canonical_data_root) || pack_root == canonical_data_root {
-        return Err(PackError::UnsafePath);
-    }
-
-    let staging = pack_root.join(format!(".stage-{}", Uuid::now_v7()));
-    fs::create_dir(&staging)?;
-    let stage_result = (|| -> Result<(), PackError> {
-        for file in files {
-            let destination = staging.join(&file.relative_path);
-            if let Some(parent) = destination.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(destination, file.contents)?;
-        }
-        fs::write(
-            staging.join("manifest.json"),
-            serde_json::to_vec_pretty(&manifest)?,
-        )?;
-        Ok(())
-    })();
-
-    if let Err(error) = stage_result {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error);
-    }
-
-    let destination = pack_root.join(&manifest.id);
-    let backup = if destination.exists() {
-        let backup = pack_root.join(format!(".backup-{}-{}", manifest.id, Uuid::now_v7()));
-        if let Err(error) = fs::rename(&destination, &backup) {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(PackError::Io(error));
-        }
-        Some(backup)
-    } else {
-        None
-    };
-
-    if let Err(error) = fs::rename(&staging, &destination) {
-        if let Some(backup_path) = &backup {
-            let _ = fs::rename(backup_path, &destination);
-        }
-        let _ = fs::remove_dir_all(&staging);
-        return Err(PackError::Io(error));
-    }
+    let installed = install_directory_transactionally(
+        data_root,
+        expected_kind.directory(),
+        &manifest.id,
+        &transaction_files,
+    )?;
 
     Ok(InstalledPack {
         manifest,
-        path: destination,
-        backup_path: backup,
+        path: installed.destination,
+        backup_path: installed.backup_path,
     })
 }
 

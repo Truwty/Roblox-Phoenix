@@ -1,5 +1,11 @@
 #![forbid(unsafe_code)]
 
+pub mod journal;
+pub use journal::{
+    DirectoryInstall, RecoveryReport, TransactionError, TransactionFile,
+    install_directory_transactionally, recover_incomplete_transactions,
+};
+
 //! Rollback primitives for Phenoix-owned staging. This API must never target Roblox directories.
 
 use std::mem::DropGuard;
