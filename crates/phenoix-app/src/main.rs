@@ -84,6 +84,10 @@ struct PhenoixApp {
     effect_preset: phenoix_mods::screenshot_effects::ScreenshotEffect,
     effect_output: Option<PathBuf>,
     effect_error: Option<String>,
+    pack_archive_path: String,
+    pack_kind: phenoix_mods::packs::PackKind,
+    pack_import: Option<phenoix_mods::packs::InstalledPack>,
+    pack_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -134,6 +138,10 @@ impl PhenoixApp {
             effect_preset: phenoix_mods::screenshot_effects::ScreenshotEffect::Grayscale,
             effect_output: None,
             effect_error: None,
+            pack_archive_path: String::new(),
+            pack_kind: phenoix_mods::packs::PackKind::Theme,
+            pack_import: None,
+            pack_error: None,
         }
     }
 
@@ -429,6 +437,27 @@ impl PhenoixApp {
             Ok(()) => self.set_status("Screenshot folder preference saved.", false),
             Err(error) => {
                 self.set_status(format!("Could not save screenshot folder: {error}"), true)
+            }
+        }
+    }
+
+    fn install_data_pack(&mut self) {
+        let archive = PathBuf::from(self.pack_archive_path.trim());
+        if archive.as_os_str().is_empty() {
+            self.pack_error = Some("Enter the full path to a .phenoixpack archive.".to_owned());
+            return;
+        }
+        match phenoix_mods::packs::install_archive(&archive, &self.data_dir, self.pack_kind) {
+            Ok(installed) => {
+                let name = installed.manifest.name.clone();
+                self.pack_error = None;
+                self.pack_import = Some(installed);
+                self.set_status(format!("Installed data-only pack: {name}."), false);
+            }
+            Err(error) => {
+                self.pack_import = None;
+                self.pack_error = Some(error.to_string());
+                self.set_status("Pack import was rejected. No files were installed.", true);
             }
         }
     }
@@ -888,6 +917,53 @@ impl PhenoixApp {
         ];
         for (index, (name, description, state)) in features.into_iter().enumerate() {
             egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("PHENOIX DATA PACKS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
+                egui::ComboBox::from_label("Pack type")
+                    .selected_text(self.pack_kind.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self.pack_kind,
+                            phenoix_mods::packs::PackKind::Theme,
+                            "Phenoix theme assets",
+                        );
+                        ui.selectable_value(
+                            &mut self.pack_kind,
+                            phenoix_mods::packs::PackKind::Profile,
+                            "Modpack profile data",
+                        );
+                    });
+                if primary_button(ui, "Verify and install data pack") {
+                    self.install_data_pack();
+                }
+                if let Some(error) = &self.pack_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(installed) = &self.pack_import {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(format!(
+                        "Installed · {} v{} · {} file(s)",
+                        installed.manifest.name,
+                        installed.manifest.version,
+                        installed.manifest.files.len()
+                    )).strong().color(Color32::from_rgb(133, 176, 137)));
+                    ui.label(RichText::new(installed.path.display().to_string()).small().monospace());
+                    if let Some(backup) = &installed.backup_path {
+                        ui.label(RichText::new(format!("Previous version backed up at {}", backup.display())).small().color(Color32::from_rgb(163, 159, 149)));
+                    }
+                }
+            });
+        egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
             .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
             .corner_radius(egui::CornerRadius::same(8))
