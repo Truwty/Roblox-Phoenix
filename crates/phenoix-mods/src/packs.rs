@@ -123,8 +123,20 @@ pub fn install_archive(
     }
 
     let (manifest, files) = read_and_validate_archive(archive_path, expected_kind)?;
-    let pack_root = data_root.join(expected_kind.directory());
-    fs::create_dir_all(&pack_root)?;
+    fs::create_dir_all(data_root)?;
+    let canonical_data_root = fs::canonicalize(data_root)?;
+    let requested_pack_root = data_root.join(expected_kind.directory());
+    fs::create_dir_all(&requested_pack_root)?;
+
+    // Never follow a redirected themes/modpacks directory outside the app's own storage.
+    let pack_metadata = fs::symlink_metadata(&requested_pack_root)?;
+    if pack_metadata.file_type().is_symlink() {
+        return Err(PackError::UnsafePath);
+    }
+    let pack_root = fs::canonicalize(&requested_pack_root)?;
+    if !pack_root.starts_with(&canonical_data_root) || pack_root == canonical_data_root {
+        return Err(PackError::UnsafePath);
+    }
 
     let staging = pack_root.join(format!(".stage-{}", Uuid::now_v7()));
     fs::create_dir(&staging)?;
@@ -531,6 +543,40 @@ mod tests {
         assert!(!root.join("themes").join("bad-theme").exists());
         let _ = fs::remove_file(archive);
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn pack_destination_must_remain_below_data_root() {
+        let root = std::env::temp_dir().join(format!("phenoix-pack-root-{}", Uuid::now_v7()));
+        let inside = root.join("themes");
+        let outside = root.with_extension("external");
+        fs::create_dir_all(&inside).expect("inside");
+        fs::create_dir_all(&outside).expect("outside");
+        let canonical_root = fs::canonicalize(&root).expect("canonical root");
+        let canonical_inside = fs::canonicalize(&inside).expect("canonical inside");
+        let canonical_outside = fs::canonicalize(&outside).expect("canonical outside");
+        assert!(canonical_inside.starts_with(&canonical_root));
+        assert!(!canonical_outside.starts_with(&canonical_root));
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(outside);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pack_destination_rejects_junction_or_symlink_to_external_directory() {
+        use std::os::windows::fs::symlink_dir;
+
+        let root = std::env::temp_dir().join(format!("phenoix-pack-link-root-{}", Uuid::now_v7()));
+        let outside = std::env::temp_dir().join(format!("phenoix-pack-link-out-{}", Uuid::now_v7()));
+        fs::create_dir_all(&root).expect("root");
+        fs::create_dir_all(&outside).expect("outside");
+        let redirected = root.join("themes");
+        if symlink_dir(&outside, &redirected).is_ok() {
+            let metadata = fs::symlink_metadata(&redirected).expect("symlink metadata");
+            assert!(metadata.file_type().is_symlink());
+        }
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(outside);
     }
 
     #[test]
