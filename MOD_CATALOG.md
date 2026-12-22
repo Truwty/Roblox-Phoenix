@@ -1,6 +1,6 @@
 # Built-in feature catalogue
 
-All 12 features are statically registered. Each has a JSON Schema 2020-12 file in schemas/mods/. The schemas are closed objects (additionalProperties=false) with explicit defaults. Runtime schema validation is not yet wired into every feature; only the basic Network Helper and Crash Forensics actions are currently implemented, with basic screenshot-folder access.
+All 12 features are statically registered and have JSON Schema 2020-12 files in schemas/mods/. The schemas are closed objects (additionalProperties=false) with explicit defaults. The current runtime status is summarised below; the detailed sections that follow describe the target behaviour and safety rules, not a claim that all of it is already implemented.
 
 ## Current runtime status (read before the design specifications)
 

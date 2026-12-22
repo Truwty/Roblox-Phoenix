@@ -68,10 +68,8 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
 | RAM Parker | No Roblox process priority or memory controls are active. | Planned |
 | Modpack Profiles | Imports JSON-only data packs with size, path and SHA-256 checks; unsigned and never executed. | Basic importer |
-|
-| The table describes the current runtime, not the long-term design. See [MOD_CATALOG.md](MOD_CATALOG.md) for capability boundaries and remaining work. |
 
-See [MOD_CATALOG.md](MOD_CATALOG.md) for each module's tier, configuration schema, execution boundaries, failure handling and expected resource impact. The other nine modules remain specifications and are not exposed as working toggles.
+The table describes the current runtime, not the long-term design. See [MOD_CATALOG.md](MOD_CATALOG.md) for capability boundaries and remaining work.
 
 
 ## ✅ What works in the current executable
@@ -98,8 +96,8 @@ The boundary is strict:
 - **No Hyperion / Byfron tampering.** No DLL injection, manual mapping, API hooking, process memory writes, debugger spoofing or kernel drivers.
 - **No Roblox client file replacement.** Texture packs and themes target Phenoix, the user's desktop or exported screenshot copies — never Roblox installation or game assets.
 - **No hidden authentication handling.** Phenoix does not read, import or store `.ROBLOSECURITY`, browser cookies, Roblox passwords or session tokens. Roblox sign-in remains in the official client/browser flow.
-- **No private server discovery.** User-supplied bookmark links may be stored using current-user DPAPI; Phenoix does not enumerate servers or extract live JobIds.
-- **No executable modpacks.** Imported `.phenoixpack` files are data-only, signature-checked and path-validated.
+- **No private server discovery or code handling.** Phenoix does not enumerate servers, extract live JobIds or collect private-server access codes.
+- **No executable modpacks.** Imported `.phenoixpack` files are unsigned data-only archives with size, type, path and SHA-256 checks. Hash checks do not authenticate a publisher.
 - **Diagnostics are opt-in.** Exports redact secrets and local identifiers before packaging.
 
 Read the complete [security model](SECURITY.md) before contributing to launch, process or archive-handling code.
