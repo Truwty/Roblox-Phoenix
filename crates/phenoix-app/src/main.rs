@@ -229,6 +229,9 @@ struct PhenoixApp {
     pack_kind: phenoix_mods::packs::PackKind,
     pack_import: Option<phenoix_mods::packs::InstalledPack>,
     pack_error: Option<String>,
+    pack_backups: Vec<phenoix_mods::packs::PackBackup>,
+    selected_pack_backup: Option<usize>,
+    pack_backup_error: Option<String>,
     config_store: Option<ConfigProfileStore>,
     config_storage_error: Option<String>,
     config_feature_id: String,
@@ -296,6 +299,10 @@ impl PhenoixApp {
                 Ok(store) => (Some(store), None),
                 Err(error) => (None, Some(error.to_string())),
             };
+        let (pack_backups, pack_backup_error) = match phenoix_mods::packs::list_backups(&data_dir) {
+            Ok(backups) => (backups, None),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
         let default_screenshot_dir = dirs_pictures().join("Roblox Phenoix");
         #[cfg(windows)]
         let presence_app_id = fs::read_to_string(data_dir.join("discord-application-id.txt"))
@@ -341,6 +348,9 @@ impl PhenoixApp {
             pack_kind: phenoix_mods::packs::PackKind::Theme,
             pack_import: None,
             pack_error: None,
+            pack_backups,
+            selected_pack_backup: None,
+            pack_backup_error,
             config_store,
             config_storage_error,
             config_feature_id: "frame_pacer".to_owned(),
@@ -823,6 +833,7 @@ impl PhenoixApp {
                 let name = installed.manifest.name.clone();
                 self.pack_error = None;
                 self.pack_import = Some(installed);
+                self.refresh_pack_backups();
                 self.set_status(format!("Installed data-only pack: {name}."), false);
             }
             Err(error) => {
@@ -866,6 +877,53 @@ impl PhenoixApp {
             Err(error) => {
                 self.pack_error = Some(error.to_string());
                 self.set_status("Previous pack restore was rejected; the installed version was not changed.", true);
+            }
+        }
+    }
+
+    fn refresh_pack_backups(&mut self) {
+        match phenoix_mods::packs::list_backups(&self.data_dir) {
+            Ok(backups) => {
+                self.pack_backups = backups;
+                self.pack_backup_error = None;
+            }
+            Err(error) => self.pack_backup_error = Some(error.to_string()),
+        }
+        self.selected_pack_backup = None;
+    }
+
+    fn restore_selected_pack_backup(&mut self) {
+        let Some(backup) = self
+            .selected_pack_backup
+            .and_then(|index| self.pack_backups.get(index))
+            .cloned()
+        else {
+            self.pack_error = Some("Select a saved backup to restore.".to_owned());
+            return;
+        };
+
+        match phenoix_mods::packs::restore_backup(
+            &backup.path,
+            &self.data_dir,
+            backup.manifest.kind,
+        ) {
+            Ok(installed) => {
+                let name = installed.manifest.name.clone();
+                let version = installed.manifest.version.clone();
+                self.pack_import = Some(installed);
+                self.pack_error = None;
+                self.refresh_pack_backups();
+                self.set_status(
+                    format!("Restored {name} v{version}. The replaced version is now available in the backup list."),
+                    false,
+                );
+            }
+            Err(error) => {
+                self.pack_error = Some(error.to_string());
+                self.set_status(
+                    "Backup restore was rejected; the current installed pack was left unchanged.",
+                    true,
+                );
             }
         }
     }
@@ -1545,6 +1603,57 @@ impl PhenoixApp {
                 if let Some(error) = &self.pack_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
                 }
+                ui.add_space(12.0);
+                ui.label(
+                    RichText::new("SAVED PREVIOUS VERSIONS")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
+                if let Some(error) = &self.pack_backup_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                } else if self.pack_backups.is_empty() {
+                    ui.label(
+                        RichText::new("No previous pack versions are currently saved.")
+                            .small()
+                            .color(Color32::from_rgb(163, 159, 149)),
+                    );
+                } else {
+                    let selected_text = self
+                        .selected_pack_backup
+                        .and_then(|index| self.pack_backups.get(index))
+                        .map(|backup| {
+                            format!(
+                                "{} v{} · {}",
+                                backup.manifest.name,
+                                backup.manifest.version,
+                                backup.manifest.kind.label()
+                            )
+                        })
+                        .unwrap_or_else(|| "Select a previous version".to_owned());
+                    egui::ComboBox::from_id_salt("saved-pack-backups")
+                        .selected_text(selected_text)
+                        .show_ui(ui, |ui| {
+                            for (index, backup) in self.pack_backups.iter().enumerate() {
+                                ui.selectable_value(
+                                    &mut self.selected_pack_backup,
+                                    Some(index),
+                                    format!(
+                                        "{} v{} · {}",
+                                        backup.manifest.name,
+                                        backup.manifest.version,
+                                        backup.manifest.kind.label()
+                                    ),
+                                );
+                            }
+                        });
+                    if self.selected_pack_backup.is_some()
+                        && primary_button(ui, "Restore selected saved version")
+                    {
+                        self.restore_selected_pack_backup();
+                    }
+                }
+
                 let has_previous_backup = self
                     .pack_import
                     .as_ref()

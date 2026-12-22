@@ -73,6 +73,12 @@ pub struct InstalledPack {
     pub backup_path: Option<PathBuf>,
 }
 
+#[derive(Debug, Clone)]
+pub struct PackBackup {
+    pub manifest: PackManifest,
+    pub path: PathBuf,
+}
+
 #[derive(Debug, Error)]
 pub enum PackError {
     #[error("pack archive could not be read or written")]
@@ -152,6 +158,90 @@ pub fn install_archive(
         path: installed.destination,
         backup_path: installed.backup_path,
     })
+}
+
+/// Lists retained previous versions from both Phenoix-owned pack areas.
+/// Content hashes are re-checked by restore_backup immediately before a swap.
+pub fn list_backups(data_root: &Path) -> Result<Vec<PackBackup>, PackError> {
+    let root = match fs::canonicalize(data_root) {
+        Ok(root) => root,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    let mut backups = Vec::new();
+
+    for kind in [PackKind::Theme, PackKind::Profile] {
+        let area_path = root.join(kind.directory());
+        let area_metadata = match fs::symlink_metadata(&area_path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        if area_metadata.file_type().is_symlink() || !area_metadata.is_dir() {
+            return Err(PackError::UnsafePath);
+        }
+
+        let area = fs::canonicalize(&area_path)?;
+        if area.parent() != Some(root.as_path()) {
+            return Err(PackError::UnsafePath);
+        }
+
+        for entry in fs::read_dir(&area)? {
+            let entry = entry?;
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .ok_or(PackError::UnsafePath)?;
+            if !name.starts_with(".backup-") {
+                continue;
+            }
+
+            let metadata = fs::symlink_metadata(&path)?;
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(PackError::UnsafePath);
+            }
+            let canonical = fs::canonicalize(&path)?;
+            if canonical.parent() != Some(area.as_path()) {
+                return Err(PackError::UnsafePath);
+            }
+
+            let manifest_path = canonical.join("manifest.json");
+            let manifest_metadata = fs::symlink_metadata(&manifest_path)?;
+            if manifest_metadata.file_type().is_symlink() || !manifest_metadata.is_file() {
+                return Err(PackError::InvalidManifest);
+            }
+            if manifest_metadata.len() > MAX_MANIFEST_BYTES {
+                return Err(PackError::ManifestTooLarge);
+            }
+            let mut manifest_bytes = Vec::with_capacity(manifest_metadata.len() as usize);
+            File::open(&manifest_path)?
+                .take(MAX_MANIFEST_BYTES + 1)
+                .read_to_end(&mut manifest_bytes)?;
+            if manifest_bytes.len() as u64 > MAX_MANIFEST_BYTES {
+                return Err(PackError::ManifestTooLarge);
+            }
+
+            let manifest: PackManifest = serde_json::from_slice(&manifest_bytes)?;
+            validate_manifest(&manifest, kind)?;
+            if !name.starts_with(&format!(".backup-{}-", manifest.id)) {
+                return Err(PackError::UnsafePath);
+            }
+            backups.push(PackBackup {
+                manifest,
+                path: canonical,
+            });
+        }
+    }
+
+    // UUIDv7 is time-sortable, so newer backups appear first in the picker.
+    backups.sort_by(|left, right| {
+        right
+            .path
+            .file_name()
+            .cmp(&left.path.file_name())
+    });
+    Ok(backups)
 }
 
 /// Restores a previous installed pack directory after re-validating every path and hash.
@@ -601,6 +691,10 @@ mod tests {
             fs::read(backup.join("theme.json")).expect("read backup"),
             first_contents
         );
+        let listed = list_backups(&root).expect("list previous versions");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].manifest.version, "1.0.0");
+        assert_eq!(listed[0].path, backup);
         assert_eq!(
             fs::read(second.path.join("theme.json")).expect("read second"),
             second_contents

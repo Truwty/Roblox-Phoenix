@@ -83,7 +83,7 @@ The current app has usable local-first tools:
 - **FFlag snapshot comparison:** compare two user-selected JSON objects and see added, removed and changed scalar keys. It never writes Roblox client settings.
 - **Screenshot Vault:** recursively index up to 500 image files in the selected folder (depth 5), excluding symlinks and paths outside the root, then reveal them in Explorer. No continuous watcher or thumbnails.
 - **Screenshot Effects:** grayscale, sepia, warm, cool and high-contrast processing. A new PNG is created in Phenoix data; the source image is untouched.
-- **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. Installs use a durable journal, recover interrupted swaps on next start, and retain the previous version as a backup. Restore a previous pack from the Modules page; the version it replaces becomes the next backup. Packs are unsigned and never executed.
+- **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. Installs use a durable journal, recover interrupted swaps on next start, and retain the previous version as a backup. Browse retained backups after restarting Phenoix and restore a previous pack from the Modules page; the version it replaces becomes the next backup. Packs are unsigned and never executed.
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
 - **Audio Bus:** read and adjust the official Roblox Player's active Windows audio session. Other applications and the system master volume are left untouched; Windows still owns the session.

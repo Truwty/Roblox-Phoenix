@@ -62,7 +62,7 @@ Do not mark Test A or the end-to-end Test C as passed until the actual broker, w
 
 ## Test H — Pack previous-version restore
 
-Install version A of a test theme/profile, then install version B with the same pack ID. Use **Restore previous pack version** and confirm A is active again. Restore once more and confirm B returns. Corrupt a file in the backup before restoring; the operation must reject it and leave the currently installed version byte-identical. Try a backup path outside the pack area and a symlink/junction; both must be rejected.
+Install version A of a test theme/profile, then install version B with the same pack ID. Use **Restore previous pack version** or select A under **Saved Previous Versions** and confirm A is active again. Restart Phenoix before restoring once and confirm the backup is still listed. Restore once more and confirm B returns. Corrupt a file in the backup before restoring; the operation must reject it and leave the currently installed version byte-identical. Try a backup path outside the pack area and a symlink/junction; both must be rejected.
 
 ## Test I — Screenshot Vault recursive safety
 
