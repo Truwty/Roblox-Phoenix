@@ -375,12 +375,14 @@ impl PhenoixApp {
             .unwrap_or_default()
             .as_secs();
         let profile_count = self.profiles().len();
-        let active = self
-            .active_profile()
-            .map(|p| format!("{} ({})", p.display_name, p.user_id))
-            .unwrap_or_else(|| "None".to_owned());
+        // Diagnostic bundles deliberately omit account names and numeric user IDs.
+        let active = if self.active_profile().is_some() {
+            "Yes"
+        } else {
+            "No"
+        };
         let report = format!(
-            "Roblox Phenoix diagnostics\nVersion: {}\nOS: {}\nArchitecture: {}\nTimestamp (UTC): {}\nLocal profile count: {}\nSelected local profile: {}\nData directory: [REDACTED]\nRoblox credentials: Not collected\nProcess memory: Not collected\n",
+            "Roblox Phenoix diagnostics\nVersion: {}\nOS: {}\nArchitecture: {}\nTimestamp (UTC): {}\nLocal profile count: {}\nLocal profile selected: {}\nAccount identifiers: Not collected\nData directory: [REDACTED]\nRoblox credentials: Not collected\nProcess memory: Not collected\n",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
@@ -741,10 +743,14 @@ impl PhenoixApp {
         };
 
         let mut found = Vec::new();
+        let mut scanned_entries = 0usize;
+        let mut truncated = false;
         for entry in entries.flatten() {
-            if found.len() >= 500 {
+            if scanned_entries >= 5_000 || found.len() >= 500 {
+                truncated = true;
                 break;
             }
+            scanned_entries += 1;
             let path = entry.path();
             if !path.is_file() {
                 continue;
@@ -781,7 +787,11 @@ impl PhenoixApp {
         self.screenshot_entries = found;
         self.screenshot_scan_error = None;
         self.set_status(
-            format!("Found {count} image files in the selected folder."),
+            if truncated {
+                format!("Found {count} images; scan stopped at the safety limit.")
+            } else {
+                format!("Found {count} image files in the selected folder.")
+            },
             false,
         );
     }
