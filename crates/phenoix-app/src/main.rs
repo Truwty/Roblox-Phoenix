@@ -566,54 +566,32 @@ impl PhenoixApp {
             return;
         }
 
-        let account_id = self
-            .accounts
-            .as_ref()
-            .and_then(AccountStore::active_profile_id);
-        let place_id = self
-            .launch_profiles
-            .as_ref()
+        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let place_id = self.launch_profiles.as_ref()
             .and_then(LaunchProfileStore::active_profile)
             .map(|profile| profile.place_id);
+        let defaults = match phenoix_mods::schemas::default_config(&feature_id) {
+            Ok(value) => value,
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                return;
+            }
+        };
         let Some(store) = self.config_store.as_mut() else {
             self.config_error = Some(
-                self.config_storage_error
-                    .clone()
+                self.config_storage_error.clone()
                     .unwrap_or_else(|| "Configuration storage is unavailable.".to_owned()),
             );
             return;
         };
 
-        // Account and Game layers are partial overlays. Seed the Base layer with the
-        // embedded defaults before validating those overlays against the complete schema.
-        if self.config_scope != ConfigScope::Base {
-            let base = match store.get_layer(ConfigScope::Base, None, None, &feature_id) {
-                Ok(value) => value,
-                Err(error) => {
-                    self.config_error = Some(error.to_string());
-                    return;
-                }
-            };
-            if base.as_object().is_some_and(serde_json::Map::is_empty) {
-                let defaults = match phenoix_mods::schemas::default_config(&feature_id) {
-                    Ok(value) => value,
-                    Err(error) => {
-                        self.config_error = Some(error.to_string());
-                        return;
-                    }
-                };
-                if let Err(error) = store.save(ConfigScope::Base, None, None, &feature_id, defaults) {
-                    self.config_error = Some(error.to_string());
-                    return;
-                }
-            }
-        }
-
-        let candidate = match store.resolve_with_override(
+        // Validate the full merged candidate before writing Base defaults or the override.
+        let candidate = match store.resolve_with_defaults_override(
             self.config_scope,
             account_id,
             place_id,
             &feature_id,
+            defaults.clone(),
             config.clone(),
         ) {
             Ok(value) => value,
@@ -629,7 +607,14 @@ impl PhenoixApp {
             return;
         }
 
-        match store.save(self.config_scope, account_id, place_id, &feature_id, config) {
+        match store.save_layer_with_defaults(
+            self.config_scope,
+            account_id,
+            place_id,
+            &feature_id,
+            defaults,
+            config,
+        ) {
             Ok(()) => {
                 self.config_error = None;
                 self.config_preview = None;

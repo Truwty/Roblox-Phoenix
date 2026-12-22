@@ -416,7 +416,7 @@ pub enum ConfigScope {
     Game,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ConfigDocument {
     version: u32,
@@ -618,6 +618,117 @@ impl ConfigProfileStore {
         Ok(resolved)
     }
 
+    /// Resolves the full Base → Account → Game object with a proposed layer applied,
+    /// using the supplied schema defaults when no Base layer has been saved yet.
+    /// This method never writes to disk.
+    pub fn resolve_with_defaults_override(
+        &self,
+        scope: ConfigScope,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        feature_id: &str,
+        base_defaults: serde_json::Value,
+        override_config: serde_json::Value,
+    ) -> Result<serde_json::Value, ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        if !base_defaults.is_object() || !override_config.is_object() {
+            return Err(ConfigProfileError::InvalidConfig);
+        }
+        if serde_json::to_vec(&base_defaults)?.len() > 64 * 1024
+            || serde_json::to_vec(&override_config)?.len() > 64 * 1024
+        {
+            return Err(ConfigProfileError::ConfigTooLarge);
+        }
+
+        let mut resolved = self.document.base.get(feature_id)
+            .cloned()
+            .unwrap_or(base_defaults);
+        if scope == ConfigScope::Base {
+            resolved = override_config.clone();
+        }
+
+        if scope == ConfigScope::Account && account_id.is_none() {
+            return Err(ConfigProfileError::MissingAccount);
+        }
+        let account_config = if scope == ConfigScope::Account {
+            Some(&override_config)
+        } else {
+            account_id.and_then(|id| {
+                self.document.accounts.get(&id).and_then(|items| items.get(feature_id))
+            })
+        };
+        if let Some(config) = account_config {
+            merge_json(&mut resolved, config.clone());
+        }
+
+        if scope == ConfigScope::Game && place_id.is_none_or(|id| id == 0) {
+            return Err(ConfigProfileError::MissingGame);
+        }
+        let game_config = if scope == ConfigScope::Game {
+            Some(&override_config)
+        } else {
+            place_id.filter(|id| *id > 0).and_then(|id| {
+                self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id))
+            })
+        };
+        if let Some(config) = game_config {
+            merge_json(&mut resolved, config.clone());
+        }
+        Ok(resolved)
+    }
+
+    /// Saves schema defaults and the selected partial layer in one document transaction.
+    /// A failed persistence operation restores the in-memory document as well.
+    pub fn save_layer_with_defaults(
+        &mut self,
+        scope: ConfigScope,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        feature_id: &str,
+        base_defaults: serde_json::Value,
+        config: serde_json::Value,
+    ) -> Result<(), ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        if !base_defaults.is_object() || !config.is_object() {
+            return Err(ConfigProfileError::InvalidConfig);
+        }
+        if serde_json::to_vec(&base_defaults)?.len() > 64 * 1024
+            || serde_json::to_vec(&config)?.len() > 64 * 1024
+        {
+            return Err(ConfigProfileError::ConfigTooLarge);
+        }
+        if scope == ConfigScope::Account && account_id.is_none() {
+            return Err(ConfigProfileError::MissingAccount);
+        }
+        if scope == ConfigScope::Game && place_id.is_none_or(|id| id == 0) {
+            return Err(ConfigProfileError::MissingGame);
+        }
+
+        let previous = self.document.clone();
+        if scope != ConfigScope::Base {
+            self.document.base.entry(feature_id.to_owned()).or_insert(base_defaults);
+        }
+        match scope {
+            ConfigScope::Base => {
+                self.document.base.insert(feature_id.to_owned(), config);
+            }
+            ConfigScope::Account => {
+                self.document.accounts.entry(account_id.expect("validated above"))
+                    .or_default().insert(feature_id.to_owned(), config);
+            }
+            ConfigScope::Game => {
+                self.document.games.entry(place_id.expect("validated above").to_string())
+                    .or_default().insert(feature_id.to_owned(), config);
+            }
+        }
+
+        if let Err(error) = self.persist() {
+            self.document = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     pub fn resolve(
         &self,
         feature_id: &str,
@@ -806,6 +917,54 @@ mod tests {
             ),
             Err(ConfigProfileError::InvalidConfig)
         ));
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn candidate_account_override_uses_defaults_without_mutating_store() {
+        let path = temp_file();
+        let store = ConfigProfileStore::open(&path).expect("open");
+        let account = Uuid::now_v7();
+        let defaults = serde_json::json!({"enabled":false,"target":120});
+        let candidate = store.resolve_with_defaults_override(
+            ConfigScope::Account,
+            Some(account),
+            None,
+            "frame_pacer",
+            defaults,
+            serde_json::json!({"target":144}),
+        ).expect("candidate");
+        assert_eq!(candidate, serde_json::json!({"enabled":false,"target":144}));
+        assert_eq!(
+            store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
+            serde_json::json!({})
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn save_layer_with_defaults_writes_both_layers_and_reopens() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        let account = Uuid::now_v7();
+        store.save_layer_with_defaults(
+            ConfigScope::Account,
+            Some(account),
+            None,
+            "frame_pacer",
+            serde_json::json!({"enabled":false,"target":120}),
+            serde_json::json!({"target":144}),
+        ).expect("atomic save");
+        assert_eq!(
+            store.resolve("frame_pacer", Some(account), None),
+            serde_json::json!({"enabled":false,"target":144})
+        );
+        drop(store);
+        let reopened = ConfigProfileStore::open(&path).expect("reopen");
+        assert_eq!(
+            reopened.resolve("frame_pacer", Some(account), None),
+            serde_json::json!({"enabled":false,"target":144})
+        );
         let _ = fs::remove_file(path);
     }
 
