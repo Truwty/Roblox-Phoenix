@@ -3636,19 +3636,13 @@ impl PhoinexApp {
                             if primary_button(actions, "Launch experience") {
                                 self.launch_saved_profile(game.id);
                             }
-                            if actions.button("Open Roblox game page").clicked() {
-                                self.set_status(
-                                    "Use the Roblox game page link below to open the official website.",
-                                    false,
-                                );
-                            }
                             if actions.button("Delete shortcut").clicked() {
                                 self.remove_launch_profile(game.id);
                                 self.selected_game_id = None;
                             }
                         });
                         hero.hyperlink_to(
-                            format!("https://www.roblox.com/games/{}", game.place_id),
+                            "Open the official Roblox game page",
                             format!("https://www.roblox.com/games/{}", game.place_id),
                         );
                     });
