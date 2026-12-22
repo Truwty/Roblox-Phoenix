@@ -160,6 +160,12 @@ fn scan_screenshot_directory(
             if metadata.file_type().is_symlink() || !metadata.is_file() {
                 continue;
             }
+            let Ok(canonical_file) = fs::canonicalize(&path) else {
+                continue;
+            };
+            if !canonical_file.starts_with(&root) {
+                continue;
+            }
             let modified_unix = metadata
                 .modified()
                 .ok()
@@ -169,7 +175,7 @@ fn scan_screenshot_directory(
 
             found.push(ScreenshotEntry {
                 name: entry.file_name().to_string_lossy().into_owned(),
-                path,
+                path: canonical_file,
                 size_bytes: metadata.len(),
                 modified_unix,
             });
@@ -2581,7 +2587,8 @@ mod screenshot_vault_tests {
         assert_eq!(entries.len(), 2);
         assert!(entries.iter().any(|entry| entry.name == "root.png"));
         assert!(entries.iter().any(|entry| entry.name == "nested.webp"));
-        assert!(entries.iter().all(|entry| entry.path.starts_with(&temp.0)));
+        let canonical_root = fs::canonicalize(&temp.0).unwrap();
+        assert!(entries.iter().all(|entry| entry.path.starts_with(&canonical_root)));
     }
 
     #[test]
