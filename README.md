@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.0 — native Windows companion" />
+  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.0.2 — native Windows companion" />
 </p>
 
 <p align="center">
@@ -218,7 +218,7 @@ schemas/mods/          Built-in JSON Schema configuration
 
 ## 📌 Known limitations
 
-Phoinex 1.0 is a native companion, not an attempt to reimplement Roblox. These are intentionally not included:
+Phoinex is a native companion, not an attempt to reimplement Roblox. These are intentionally not included:
 
 - FPS / frametime capture or an FPS cap.
 - In-game server ping or server-region detection.
