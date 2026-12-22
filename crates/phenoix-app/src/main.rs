@@ -804,20 +804,6 @@ impl PhoinexApp {
         }
     }
 
-    fn start_catalog_sort_images(
-        &self,
-        games: Vec<roblox_catalog::CatalogGame>,
-        context: egui::Context,
-    ) {
-        let sender = self.catalog_sender.clone();
-        let _ = std::thread::Builder::new()
-            .name("phoinex-roblox-game-icons".to_owned())
-            .spawn(move || {
-                let images = roblox_catalog::download_game_icons(&games, 36);
-                let _ = sender.send(CatalogWorkerMessage::GameImages(images));
-                context.request_repaint();
-            });
-    }
 
     fn start_saved_place_images(&mut self, place_ids: Vec<u64>, context: egui::Context) {
         let missing = place_ids
@@ -2556,6 +2542,8 @@ impl PhoinexApp {
         let profile_count = local_profiles.len().to_string();
         let game_count = saved_games.len().to_string();
         let hero_logo = self.brand_texture.clone();
+        let discovery_context = ui.ctx().clone();
+        self.start_catalog_discovery(discovery_context, false);
         self.start_saved_place_images(
             saved_games.iter().map(|game| game.place_id).collect(),
             ui.ctx().clone(),
@@ -2671,6 +2659,96 @@ impl PhoinexApp {
                         );
                         metric_card(stats, "BUILT-IN TOOLS", "12", "Phoinex modules");
                     });
+
+                    let discovery_games = self.catalog_games.clone();
+                    let discovery_images = self.catalog_images.clone();
+                    main.add_space(20.0);
+                    main.horizontal(|heading| {
+                        heading.label(
+                            RichText::new("TRENDING ON ROBLOX")
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(246, 179, 69)),
+                        );
+                        heading.with_layout(
+                            egui::Layout::right_to_left(Align::Center),
+                            |heading| {
+                                if heading.link("Open full catalogue").clicked() {
+                                    self.section = Section::Profiles;
+                                }
+                            },
+                        );
+                    });
+                    if discovery_games.is_empty() {
+                        main.horizontal(|loading| {
+                            if self.catalog_loading {
+                                loading.add(egui::Spinner::new());
+                                loading.label(
+                                    RichText::new("Loading live Roblox Discover games…")
+                                        .small()
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                            } else if let Some(error) = &self.catalog_error {
+                                loading.colored_label(Color32::LIGHT_RED, error);
+                            } else {
+                                loading.label(
+                                    RichText::new("No live games were returned yet.")
+                                        .small()
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                            }
+                        });
+                    } else {
+                        main.horizontal_wrapped(|cards| {
+                            for game in discovery_games.iter().take(4) {
+                                egui::Frame::new()
+                                    .fill(Color32::from_rgb(23, 19, 17))
+                                    .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                                    .corner_radius(egui::CornerRadius::same(10))
+                                    .inner_margin(9.0)
+                                    .show(cards, |card| {
+                                        card.set_min_width(190.0);
+                                        card.set_max_width(218.0);
+                                        card.set_min_height(128.0);
+                                        if let Some(texture) = discovery_images.get(&game.universe_id) {
+                                            card.add(egui::Image::new((
+                                                texture.id(),
+                                                egui::vec2(190.0, 76.0),
+                                            )));
+                                        } else {
+                                            let (rect, _) = card.allocate_exact_size(
+                                                egui::vec2(190.0, 76.0),
+                                                egui::Sense::hover(),
+                                            );
+                                            card.painter().rect_filled(
+                                                rect,
+                                                egui::CornerRadius::same(6),
+                                                Color32::from_rgb(48, 30, 20),
+                                            );
+                                        }
+                                        card.label(
+                                            RichText::new(&game.name)
+                                                .strong()
+                                                .color(Color32::from_rgb(248, 241, 229)),
+                                        );
+                                        card.label(
+                                            RichText::new(format!("{} playing", game.player_count))
+                                                .small()
+                                                .color(Color32::from_rgb(246, 179, 69)),
+                                        );
+                                        card.horizontal(|actions| {
+                                            if primary_button(actions, "Play") {
+                                                self.place_id = game.root_place_id.to_string();
+                                                self.launch_place();
+                                            }
+                                            if actions.small_button("Save").clicked() {
+                                                self.save_catalog_game(game);
+                                            }
+                                        });
+                                    });
+                            }
+                        });
+                    }
 
                     main.add_space(20.0);
                     main.horizontal(|heading| {
