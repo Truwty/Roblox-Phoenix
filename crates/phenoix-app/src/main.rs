@@ -40,7 +40,8 @@ impl Section {
             Self::Home => "Overview",
             Self::Accounts => "Account profiles",
             Self::Modules => "Feature library",
-            Self::Profiles => "Configuration profiles",
+            Self::Profiles => "Saved experiences",
+            Self::Screenshots => "Screenshot Vault",
             Self::Diagnostics => "Diagnostics",
             Self::Settings => "Settings",
         }
