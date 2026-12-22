@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/screenshot_vault.schema.json",
+  "title": "Screenshot Vault configuration",
+  "description": "Watches only a user-selected directory and processes completed files in a separate output folder.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "watch_directory": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1024,
+      "default": null
+    },
+    "compression": {
+      "type": "string",
+      "enum": [
+        "none",
+        "lossless_webp"
+      ],
+      "default": "lossless_webp"
+    },
+    "max_age_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650,
+      "default": 90
+    },
+    "max_storage_gib": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 5
+    },
+    "run_queue_when_game_idle": {
+      "type": "boolean",
+      "default": true
+    },
+    "delete_originals": {
+      "type": "boolean",
+      "const": false,
+      "default": false
+    }
+  },
+  "required": [
+    "enabled",
+    "watch_directory",
+    "compression",
+    "max_age_days",
+    "max_storage_gib",
+    "run_queue_when_game_idle",
+    "delete_originals"
+  ]
+}
