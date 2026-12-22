@@ -1,3 +1,5 @@
+pub mod export;
+
 #![forbid(unsafe_code)]
 
 //! Redaction utilities. Diagnostics never collect cookies, tokens, or hardware identifiers.
