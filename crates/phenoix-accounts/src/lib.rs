@@ -407,7 +407,6 @@ impl LaunchProfileStore {
     }
 }
 
-
 /// Configuration scope for a Phenoix feature profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -516,7 +515,9 @@ impl ConfigProfileStore {
                     .insert(feature_id.to_owned(), config);
             }
             ConfigScope::Game => {
-                let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
+                let id = place_id
+                    .filter(|id| *id > 0)
+                    .ok_or(ConfigProfileError::MissingGame)?;
                 self.document
                     .games
                     .entry(id.to_string())
@@ -640,7 +641,6 @@ mod tests {
         std::env::temp_dir().join(format!("phenoix-accounts-{}.json", Uuid::now_v7()))
     }
 
-
     #[test]
     fn configuration_layers_merge_base_account_then_game() {
         let path = temp_file();
@@ -694,15 +694,33 @@ mod tests {
         let path = temp_file();
         let mut store = ConfigProfileStore::open(&path).expect("open");
         assert!(matches!(
-            store.save(ConfigScope::Base, None, None, "../bad", serde_json::json!({})),
+            store.save(
+                ConfigScope::Base,
+                None,
+                None,
+                "../bad",
+                serde_json::json!({})
+            ),
             Err(ConfigProfileError::InvalidFeatureId)
         ));
         assert!(matches!(
-            store.save(ConfigScope::Base, None, None, "frame_pacer", serde_json::json!([])),
+            store.save(
+                ConfigScope::Base,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!([])
+            ),
             Err(ConfigProfileError::InvalidConfig)
         ));
         assert!(matches!(
-            store.save(ConfigScope::Account, None, None, "frame_pacer", serde_json::json!({})),
+            store.save(
+                ConfigScope::Account,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!({})
+            ),
             Err(ConfigProfileError::MissingAccount)
         ));
         let _ = fs::remove_file(path);

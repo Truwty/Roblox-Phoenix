@@ -494,7 +494,10 @@ impl PhenoixApp {
                 return;
             }
         };
-        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let account_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
         let place_id = self
             .launch_profiles
             .as_ref()
@@ -509,13 +512,7 @@ impl PhenoixApp {
             return;
         };
 
-        match store.save(
-            self.config_scope,
-            account_id,
-            place_id,
-            &feature_id,
-            config,
-        ) {
+        match store.save(self.config_scope, account_id, place_id, &feature_id, config) {
             Ok(()) => {
                 self.config_error = None;
                 self.config_preview = None;
@@ -530,7 +527,10 @@ impl PhenoixApp {
 
     fn preview_feature_config(&mut self) {
         let feature_id = self.config_feature_id.trim();
-        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let account_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
         let place_id = self
             .launch_profiles
             .as_ref()
@@ -1200,7 +1200,12 @@ impl PhenoixApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("CONFIGURATION TARGET").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("CONFIGURATION TARGET")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
@@ -1220,25 +1225,52 @@ impl PhenoixApp {
                                 ConfigScope::Game => "Game",
                             })
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.config_scope, ConfigScope::Base, "Base");
-                                ui.selectable_value(&mut self.config_scope, ConfigScope::Account, "Account");
-                                ui.selectable_value(&mut self.config_scope, ConfigScope::Game, "Game");
+                                ui.selectable_value(
+                                    &mut self.config_scope,
+                                    ConfigScope::Base,
+                                    "Base",
+                                );
+                                ui.selectable_value(
+                                    &mut self.config_scope,
+                                    ConfigScope::Account,
+                                    "Account",
+                                );
+                                ui.selectable_value(
+                                    &mut self.config_scope,
+                                    ConfigScope::Game,
+                                    "Game",
+                                );
                             });
                     });
                 });
                 ui.add_space(6.0);
-                let account = self.active_profile()
+                let account = self
+                    .active_profile()
                     .map(|profile| format!("{} (@{})", profile.display_name, profile.username))
                     .unwrap_or_else(|| "No selected account".to_owned());
-                let game = self.launch_profiles
+                let game = self
+                    .launch_profiles
                     .as_ref()
                     .and_then(LaunchProfileStore::active_profile)
                     .map(|profile| format!("{} · place {}", profile.name, profile.place_id))
                     .unwrap_or_else(|| "No selected experience".to_owned());
-                ui.label(RichText::new(format!("Account layer: {account}")).small().color(Color32::from_rgb(163, 159, 149)));
-                ui.label(RichText::new(format!("Game layer: {game}")).small().color(Color32::from_rgb(163, 159, 149)));
+                ui.label(
+                    RichText::new(format!("Account layer: {account}"))
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                ui.label(
+                    RichText::new(format!("Game layer: {game}"))
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
                 ui.add_space(12.0);
-                ui.label(RichText::new("JSON OBJECT").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("JSON OBJECT")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
                 ui.add(
                     TextEdit::multiline(&mut self.config_json)
                         .code_editor()
@@ -1260,7 +1292,12 @@ impl PhenoixApp {
                 }
                 if let Some(preview) = &self.config_preview {
                     ui.add_space(12.0);
-                    ui.label(RichText::new("RESOLVED: BASE → ACCOUNT → GAME").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                    ui.label(
+                        RichText::new("RESOLVED: BASE → ACCOUNT → GAME")
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(196, 124, 61)),
+                    );
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
                         .show(ui, |ui| {
@@ -1271,7 +1308,10 @@ impl PhenoixApp {
 
         if let Some(error) = &self.config_storage_error {
             ui.add_space(10.0);
-            ui.colored_label(Color32::LIGHT_RED, format!("Configuration storage error: {error}"));
+            ui.colored_label(
+                Color32::LIGHT_RED,
+                format!("Configuration storage error: {error}"),
+            );
         }
     }
 
