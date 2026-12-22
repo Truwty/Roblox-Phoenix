@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+
+- Fixed first-launch behaviour: starting RobloxPhoinex.exe now opens the dashboard immediately instead of leaving the user with only a system-tray icon.
+- Kept the background single-instance broker and tray menu for subsequent focus/open and Exit actions.
+- Added a visible Windows startup error dialog if the broker cannot create the dashboard worker.
+
 ## 1.1.1
 
 - Added live public Roblox Discover categories and category-content requests.
