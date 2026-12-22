@@ -40,4 +40,4 @@ The first Windows CI bootstrap generates and commits the dependency lockfile bef
 
 ## Open source
 
-The planned source licence is dual MIT/Apache-2.0. Dependencies retain their own licences; release packaging must include the third-party notices. Roblox is a trademark of Roblox Corporation. This project is independent and is not endorsed by Roblox.
+The source is licensed under the MIT License. Dependencies retain their own licences; release packaging must include the third-party notices. Roblox is a trademark of Roblox Corporation. This project is independent and is not endorsed by Roblox.
