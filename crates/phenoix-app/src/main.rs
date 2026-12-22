@@ -295,6 +295,7 @@ struct PhoinexApp {
     search_query: String,
     nav_expanded: bool,
     quick_actions_open: bool,
+    selected_game_id: Option<uuid::Uuid>,
     brand_texture: Option<egui::TextureHandle>,
     data_dir: PathBuf,
     accounts: Option<AccountStore>,
@@ -445,6 +446,7 @@ impl PhoinexApp {
             search_query: String::new(),
             nav_expanded: false,
             quick_actions_open: false,
+            selected_game_id: None,
             brand_texture: None,
             data_dir,
             accounts,
@@ -1570,7 +1572,7 @@ impl PhoinexApp {
     #[cfg(windows)]
     fn render_process_monitor(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Roblox Player monitor").size(24.0).strong());
-        ui.label(RichText::new("Read-only metrics for the verified official Windows Player process. Phoinex never reads process memory or changes game code.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Read-only metrics for the verified official Windows Player process. Phoinex never reads process memory or changes game code.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
             if primary_button(ui, "Focus Roblox") {
@@ -1609,7 +1611,7 @@ impl PhoinexApp {
         for row in self.monitor_rows.clone() {
             egui::Frame::new()
                 .fill(Color32::from_rgb(24, 20, 18))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                 .corner_radius(egui::CornerRadius::same(8))
                 .inner_margin(16.0)
                 .show(ui, |ui| {
@@ -1618,13 +1620,13 @@ impl PhoinexApp {
                             RichText::new("ROBLOX PLAYER")
                                 .small()
                                 .strong()
-                                .color(Color32::from_rgb(255, 122, 26)),
+                                .color(Color32::from_rgb(246, 179, 69)),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let (label, color) = if row.metrics.is_foreground {
                                 ("FOREGROUND", Color32::from_rgb(133, 176, 137))
                             } else {
-                                ("RUNNING", Color32::from_rgb(165, 154, 143))
+                                ("RUNNING", Color32::from_rgb(169, 151, 132))
                             };
                             ui.label(RichText::new(label).small().strong().color(color));
                         });
@@ -1633,7 +1635,7 @@ impl PhoinexApp {
                         RichText::new(format!("PID {}", row.metrics.process_id))
                             .small()
                             .monospace()
-                            .color(Color32::from_rgb(165, 154, 143)),
+                            .color(Color32::from_rgb(169, 151, 132)),
                     );
                     ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
@@ -1662,7 +1664,7 @@ impl PhoinexApp {
                     ui.label(
                         RichText::new(format!("CPU history  {}", sparkline(&row.cpu_history)))
                             .monospace()
-                            .color(Color32::from_rgb(255, 122, 26)),
+                            .color(Color32::from_rgb(246, 179, 69)),
                     );
                     ui.label(
                         RichText::new(format!(
@@ -1670,7 +1672,7 @@ impl PhoinexApp {
                             format_bytes(row.metrics.private_bytes)
                         ))
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                     );
                 });
             ui.add_space(8.0);
@@ -1679,11 +1681,11 @@ impl PhoinexApp {
         ui.add_space(8.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("METRICS THAT ARE NOT AVAILABLE").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("METRICS THAT ARE NOT AVAILABLE").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label("FPS / frame time  —  not available; no reliable, non-invasive Roblox frame telemetry provider is enabled.");
                 ui.label("Game server ping  —  not available; the Network Helper checks fixed public HTTPS endpoints and is not an in-game ping.");
                 ui.label("AFK state  —  not inferred. Phoinex does not watch player input or activity.");
@@ -1731,7 +1733,7 @@ impl PhoinexApp {
                             hud.label(
                                 RichText::new("✦ PHOINEX")
                                     .strong()
-                                    .color(Color32::from_rgb(255, 122, 26)),
+                                    .color(Color32::from_rgb(246, 179, 69)),
                             );
                             hud.with_layout(egui::Layout::right_to_left(Align::Center), |hud| {
                                 hud.label(
@@ -1773,7 +1775,7 @@ impl PhoinexApp {
                                     format_duration(row.metrics.uptime_seconds)
                                 ))
                                 .monospace()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                             );
                             hud.label(
                                 RichText::new(if row.metrics.is_foreground {
@@ -1782,12 +1784,12 @@ impl PhoinexApp {
                                     "WINDOW · BACKGROUND"
                                 })
                                 .small()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                             );
                             hud.label(
                                 RichText::new(sparkline(&row.cpu_history))
                                     .monospace()
-                                    .color(Color32::from_rgb(255, 122, 26)),
+                                    .color(Color32::from_rgb(246, 179, 69)),
                             );
                         } else {
                             hud.label("Roblox Player not detected.");
@@ -1797,7 +1799,7 @@ impl PhoinexApp {
                             RichText::new("FPS —     GAME PING —     AFK —")
                                 .small()
                                 .monospace()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                         );
                         if hud.button("Close HUD").clicked() {
                             close_requested = true;
@@ -1813,11 +1815,11 @@ impl PhoinexApp {
 
     fn render_communities(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Community spaces").size(24.0).strong());
-        ui.label(RichText::new("Official Phoinex support destinations. These links open externally; the launcher does not read messages, track members or automate social activity.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Official Phoinex support destinations. These links open externally; the launcher does not read messages, track members or automate social activity.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -1825,7 +1827,7 @@ impl PhoinexApp {
                     RichText::new("DISCORD SUPPORT")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(5.0);
                 ui.label(
@@ -1840,7 +1842,7 @@ impl PhoinexApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -1848,7 +1850,7 @@ impl PhoinexApp {
                     RichText::new("YAPIN SUPPORT")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(5.0);
                 ui.label(
@@ -1863,7 +1865,7 @@ impl PhoinexApp {
         ui.add_space(14.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -1871,7 +1873,7 @@ impl PhoinexApp {
                     RichText::new("ROBLOX COMMUNITIES")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.label("Browse and manage Roblox communities on Roblox itself.");
                 ui.hyperlink_to(
@@ -1883,7 +1885,7 @@ impl PhoinexApp {
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -1891,13 +1893,13 @@ impl PhoinexApp {
                     RichText::new("YOUR COMMUNITY BOOKMARKS")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.label(
                     RichText::new(
                         "Save public Discord, Yapin or Roblox Communities links for quick access.",
                     )
-                    .color(Color32::from_rgb(165, 154, 143)),
+                    .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
@@ -1931,7 +1933,7 @@ impl PhoinexApp {
                     ui.label(
                         RichText::new("No custom community bookmarks saved.")
                             .small()
-                            .color(Color32::from_rgb(165, 154, 143)),
+                            .color(Color32::from_rgb(169, 151, 132)),
                     );
                 }
                 let mut remove_id = None;
@@ -1941,7 +1943,7 @@ impl PhoinexApp {
                         ui.label(
                             RichText::new(&item.url)
                                 .small()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                         );
                         if ui.small_button("Remove").clicked() {
                             remove_id = Some(item.id);
@@ -1959,11 +1961,11 @@ impl PhoinexApp {
 
     fn render_marketplace(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Marketplace").size(24.0).strong());
-        ui.label(RichText::new("Use Roblox's official marketplace in your browser. Phoinex does not mirror catalogue discovery, scrape listings or handle trades.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Use Roblox's official marketplace in your browser. Phoinex does not mirror catalogue discovery, scrape listings or handle trades.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -1971,7 +1973,7 @@ impl PhoinexApp {
                     RichText::new("ROBLOX AVATAR SHOP")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(6.0);
                 ui.label("Browse avatar items and accessories on the official Roblox website.");
@@ -1980,7 +1982,7 @@ impl PhoinexApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -1988,7 +1990,7 @@ impl PhoinexApp {
                     RichText::new("CREATOR STORE")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(6.0);
                 ui.label("Creator assets and tools stay on Roblox's official destination.");
@@ -2001,11 +2003,11 @@ impl PhoinexApp {
 
     fn render_chat(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Chat").size(24.0).strong());
-        ui.label(RichText::new("Continue conversations through Roblox's official website or application. Phoinex does not read, send or automate messages.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Continue conversations through Roblox's official website or application. Phoinex does not read, send or automate messages.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
@@ -2013,7 +2015,7 @@ impl PhoinexApp {
                     RichText::new("ROBLOX MESSAGES")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(6.0);
                 ui.label("Open the official Roblox messaging destination in your default browser.");
@@ -2023,7 +2025,7 @@ impl PhoinexApp {
 
     fn render_local_search(&mut self, ui: &mut egui::Ui, query: &str) {
         ui.label(RichText::new("Local search").size(22.0).strong());
-        ui.label(RichText::new("Results are limited to your saved Phoinex data and built-in pages. Roblox catalogue, chat and global player searches are not queried.").small().color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Results are limited to your saved Phoinex data and built-in pages. Roblox catalogue, chat and global player searches are not queried.").small().color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(12.0);
 
         let accounts = self.profiles();
@@ -2044,7 +2046,7 @@ impl PhoinexApp {
                 found = true;
                 egui::Frame::new()
                     .fill(Color32::from_rgb(24, 20, 18))
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(12.0)
                     .show(ui, |ui| {
@@ -2057,7 +2059,7 @@ impl PhoinexApp {
                                         profile.username, profile.user_id
                                     ))
                                     .small()
-                                    .color(Color32::from_rgb(165, 154, 143)),
+                                    .color(Color32::from_rgb(169, 151, 132)),
                                 );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -2077,7 +2079,7 @@ impl PhoinexApp {
                 found = true;
                 egui::Frame::new()
                     .fill(Color32::from_rgb(24, 20, 18))
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(12.0)
                     .show(ui, |ui| {
@@ -2087,7 +2089,7 @@ impl PhoinexApp {
                                 ui.label(
                                     RichText::new(format!("Public place ID · {}", game.place_id))
                                         .small()
-                                        .color(Color32::from_rgb(165, 154, 143)),
+                                        .color(Color32::from_rgb(169, 151, 132)),
                                 );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -2139,125 +2141,436 @@ impl PhoinexApp {
 
     fn render_home(&mut self, ui: &mut egui::Ui) {
         let active = self.active_profile();
-        ui.label(
-            RichText::new("Your Roblox setup, in one place.")
-                .size(24.0)
-                .strong()
-                .color(Color32::from_rgb(245, 239, 230)),
-        );
-        ui.add_space(4.0);
-        ui.label(RichText::new("A native companion launcher. Your account labels stay local; Roblox authentication stays official.").color(Color32::from_rgb(165, 154, 143)));
-        ui.add_space(22.0);
-
-        ui.horizontal(|ui| {
-            metric_card(
-                ui,
-                "LOCAL PROFILES",
-                &self.profiles().len().to_string(),
-                "Metadata only",
-            );
-            metric_card(ui, "FEATURE MODULES", "12", "Registry and schemas");
-            metric_card(ui, "CLIENT ACCESS", "OFFICIAL", "Roblox URI handler");
-        });
-
-        ui.add_space(18.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(18.0)
-            .show(ui, |ui| {
-                ui.label(RichText::new("READY TO PLAY").small().strong().color(Color32::from_rgb(255, 122, 26)));
-                ui.add_space(8.0);
-                if let Some(profile) = active {
-                    ui.label(RichText::new(format!("Selected profile · {} (@{})", profile.display_name, profile.username)).size(18.0).strong());
-                    ui.label(RichText::new("This is a local label; it does not authenticate or switch your Roblox account.").small().color(Color32::from_rgb(165, 154, 143)));
-                } else {
-                    ui.label(RichText::new("No local profile selected").size(18.0).strong());
-                    ui.label(RichText::new("Add a profile if you want Phoinex to remember a display name and public user ID.").small().color(Color32::from_rgb(165, 154, 143)));
-                }
-                ui.add_space(14.0);
-                ui.horizontal(|ui| {
-                    if primary_button(ui, "Launch Roblox") {
-                        self.launch_client();
-                    }
-                    if ui.button("Open Roblox website").clicked() {
-                        self.open_roblox_home();
-                    }
-                });
-                ui.add_space(12.0);
-                ui.label(RichText::new("Join a public experience by place ID").small().color(Color32::from_rgb(165, 154, 143)));
-                ui.horizontal(|ui| {
-                    ui.add_sized([220.0, 34.0], TextEdit::singleline(&mut self.place_id).hint_text("Place ID"));
-                    if primary_button(ui, "Play") {
-                        self.launch_place();
-                    }
-                });
-            });
-
-        let saved_experiences = self
+        let saved_games = self
             .launch_profiles
             .as_ref()
             .map(LaunchProfileStore::list)
             .unwrap_or_default();
-        if !saved_experiences.is_empty() {
-            ui.add_space(16.0);
-            egui::Frame::new()
-                .fill(Color32::from_rgb(24, 20, 18))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-                .corner_radius(egui::CornerRadius::same(8))
-                .inner_margin(16.0)
-                .show(ui, |ui| {
-                    ui.label(
-                        RichText::new("CONTINUE PLAYING")
+        let local_profiles = self.profiles();
+        let profile_count = local_profiles.len().to_string();
+        let game_count = saved_games.len().to_string();
+        let hero_logo = self.brand_texture.clone();
+
+        let content_height = ui.available_height();
+        let available_width = ui.available_width();
+        let right_width = (available_width * 0.30).clamp(270.0, 320.0);
+        let left_width = (available_width - right_width - 16.0).max(480.0);
+
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(left_width, content_height),
+                egui::Layout::top_down(Align::Min),
+                |main| {
+                    main.set_min_width(left_width);
+                    main.label(
+                        RichText::new("WELCOME BACK")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(255, 122, 26)),
+                            .color(Color32::from_rgb(246, 179, 69)),
                     );
-                    ui.add_space(8.0);
-                    for game in saved_experiences.iter().take(3) {
-                        ui.horizontal(|ui| {
-                            ui.vertical(|ui| {
-                                ui.label(RichText::new(&game.name).strong());
-                                ui.label(
-                                    RichText::new(format!("Public place ID · {}", game.place_id))
-                                        .small()
-                                        .color(Color32::from_rgb(165, 154, 143)),
+                    let welcome_name = active
+                        .as_ref()
+                        .map(|profile| profile.display_name.as_str())
+                        .unwrap_or("Player");
+                    main.label(
+                        RichText::new(format!("{welcome_name}. Ready when you are."))
+                            .size(25.0)
+                            .strong()
+                            .color(Color32::from_rgb(248, 241, 229)),
+                    );
+                    main.label(
+                        RichText::new("Your Roblox setup, library and desktop tools — together.")
+                            .color(Color32::from_rgb(169, 151, 132)),
+                    );
+                    main.add_space(14.0);
+
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(34, 19, 13))
+                        .stroke(Stroke::new(1.2, Color32::from_rgb(146, 78, 34)))
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .inner_margin(egui::Margin::same(20))
+                        .show(main, |hero| {
+                            hero.horizontal(|hero| {
+                                hero.vertical(|copy| {
+                                    copy.label(
+                                        RichText::new("PHOINEX / LAUNCHPAD")
+                                            .small()
+                                            .strong()
+                                            .color(Color32::from_rgb(255, 184, 74)),
+                                    );
+                                    copy.add_space(7.0);
+                                    copy.label(
+                                        RichText::new("Make every session\nfeel like yours.")
+                                            .size(30.0)
+                                            .strong()
+                                            .color(Color32::from_rgb(255, 244, 226)),
+                                    );
+                                    copy.add_space(6.0);
+                                    copy.label(
+                                        RichText::new("A cleaner home for your Roblox games.")
+                                            .color(Color32::from_rgb(211, 183, 151)),
+                                    );
+                                    copy.add_space(14.0);
+                                    copy.horizontal(|actions| {
+                                        if primary_button(actions, "Launch Roblox") {
+                                            self.launch_client();
+                                        }
+                                        if actions.button("Browse games").clicked() {
+                                            self.section = Section::Profiles;
+                                            self.selected_game_id = None;
+                                        }
+                                    });
+                                });
+                                hero.with_layout(
+                                    egui::Layout::right_to_left(Align::Center),
+                                    |art| {
+                                        if let Some(texture) = &hero_logo {
+                                            art.add(
+                                                egui::Image::new((
+                                                    texture.id(),
+                                                    egui::vec2(112.0, 112.0),
+                                                ))
+                                                .tint(Color32::from_rgb(255, 195, 108)),
+                                            );
+                                        } else {
+                                            art.label(
+                                                RichText::new("✦")
+                                                    .size(84.0)
+                                                    .strong()
+                                                    .color(Color32::from_rgb(255, 184, 74)),
+                                            );
+                                        }
+                                    },
                                 );
                             });
-                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                                if primary_button(ui, "Launch") {
-                                    self.launch_saved_profile(game.id);
+                        });
+
+                    main.add_space(14.0);
+                    main.horizontal(|stats| {
+                        metric_card(
+                            stats,
+                            "LOCAL PROFILES",
+                            &profile_count,
+                            "Saved on this PC",
+                        );
+                        metric_card(
+                            stats,
+                            "YOUR GAMES",
+                            &game_count,
+                            "Saved public experiences",
+                        );
+                        metric_card(stats, "BUILT-IN TOOLS", "12", "Phoinex modules");
+                    });
+
+                    main.add_space(20.0);
+                    main.horizontal(|heading| {
+                        heading.label(
+                            RichText::new("YOUR GAMES")
+                                .size(18.0)
+                                .strong()
+                                .color(Color32::from_rgb(248, 241, 229)),
+                        );
+                        heading.with_layout(
+                            egui::Layout::right_to_left(Align::Center),
+                            |heading| {
+                                if heading.link("View library").clicked() {
+                                    self.section = Section::Profiles;
+                                    self.selected_game_id = None;
                                 }
-                                if ui.button("Select").clicked() {
-                                    self.activate_launch_profile(game.id);
+                            },
+                        );
+                    });
+                    main.label(
+                        RichText::new("Pick up where you left off.")
+                            .small()
+                            .color(Color32::from_rgb(169, 151, 132)),
+                    );
+                    main.add_space(9.0);
+
+                    if saved_games.is_empty() {
+                        empty_panel(
+                            main,
+                            "Your library is waiting",
+                            "Save a public Roblox place ID in Games and your shortcuts will appear here.",
+                        );
+                        main.add_space(8.0);
+                        if primary_button(main, "Add your first game") {
+                            self.section = Section::Profiles;
+                            self.selected_game_id = None;
+                        }
+                    } else {
+                        main.horizontal_wrapped(|cards| {
+                            for game in saved_games.iter().take(6) {
+                                egui::Frame::new()
+                                    .fill(Color32::from_rgb(23, 19, 17))
+                                    .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                                    .corner_radius(egui::CornerRadius::same(11))
+                                    .inner_margin(10.0)
+                                    .show(cards, |card| {
+                                        card.set_min_width(204.0);
+                                        card.set_min_height(148.0);
+                                        let cover_color = match game.place_id % 3 {
+                                            0 => Color32::from_rgb(77, 35, 19),
+                                            1 => Color32::from_rgb(87, 53, 19),
+                                            _ => Color32::from_rgb(61, 25, 24),
+                                        };
+                                        let cover_size =
+                                            egui::vec2(card.available_width(), 48.0);
+                                        let (cover_rect, _) =
+                                            card.allocate_exact_size(cover_size, egui::Sense::hover());
+                                        card.painter().rect_filled(
+                                            cover_rect,
+                                            egui::CornerRadius::same(7),
+                                            cover_color,
+                                        );
+                                        card.painter().circle_stroke(
+                                            cover_rect.right_top()
+                                                + egui::vec2(-28.0, 25.0),
+                                            18.0,
+                                            Stroke::new(
+                                                1.5,
+                                                Color32::from_rgb(255, 181, 72),
+                                            ),
+                                        );
+                                        card.painter().text(
+                                            cover_rect.left_center()
+                                                + egui::vec2(16.0, 0.0),
+                                            egui::Align2::LEFT_CENTER,
+                                            "PHOINEX LIBRARY",
+                                            egui::FontId::proportional(10.0),
+                                            Color32::from_rgb(255, 220, 168),
+                                        );
+                                        card.add_space(7.0);
+                                        card.label(
+                                            RichText::new(&game.name)
+                                                .strong()
+                                                .color(Color32::from_rgb(248, 241, 229)),
+                                        );
+                                        card.label(
+                                            RichText::new(format!("PLACE {}", game.place_id))
+                                                .small()
+                                                .monospace()
+                                                .color(Color32::from_rgb(169, 151, 132)),
+                                        );
+                                        card.label(
+                                            RichText::new(if game.last_launched_at_unix > 0 {
+                                                "Played before"
+                                            } else {
+                                                "Saved · not launched yet"
+                                            })
+                                            .small()
+                                            .color(Color32::from_rgb(205, 146, 69)),
+                                        );
+                                        card.add_space(4.0);
+                                        card.horizontal(|actions| {
+                                            if primary_button(actions, "Play") {
+                                                self.launch_saved_profile(game.id);
+                                            }
+                                            if actions.small_button("Details").clicked() {
+                                                self.selected_game_id = Some(game.id);
+                                                self.section = Section::Profiles;
+                                            }
+                                        });
+                                    });
+                                cards.add_space(7.0);
+                            }
+                        });
+                    }
+                },
+            );
+
+            ui.add_space(14.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(right_width, content_height),
+                egui::Layout::top_down(Align::Min),
+                |side| {
+                    side.set_min_width(right_width);
+
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(22, 18, 16))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(14.0)
+                        .show(side, |panel| {
+                            panel.label(
+                                RichText::new("YOUR PROFILE")
+                                    .small()
+                                    .strong()
+                                    .color(Color32::from_rgb(246, 179, 69)),
+                            );
+                            panel.add_space(8.0);
+                            if let Some(profile) = &active {
+                                panel.label(
+                                    RichText::new(&profile.display_name)
+                                        .size(19.0)
+                                        .strong()
+                                        .color(Color32::from_rgb(248, 241, 229)),
+                                );
+                                panel.label(
+                                    RichText::new(format!("@{}", profile.username))
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                                panel.label(
+                                    RichText::new(format!("Roblox ID · {}", profile.user_id))
+                                        .small()
+                                        .monospace()
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                            } else {
+                                panel.label(
+                                    RichText::new("Set up a local profile")
+                                        .strong()
+                                        .color(Color32::from_rgb(248, 241, 229)),
+                                );
+                                panel.label(
+                                    RichText::new("Store a display label on this PC. Sign-in stays in Roblox.")
+                                        .small()
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                            }
+                            panel.add_space(10.0);
+                            if panel.button("Manage profile").clicked() {
+                                self.section = Section::Accounts;
+                            }
+                        });
+
+                    side.add_space(12.0);
+
+                    #[cfg(windows)]
+                    let client_state: (&str, &str) = if self.monitor_rows.is_empty() {
+                        ("NOT DETECTED", "Open Roblox to see live process telemetry.")
+                    } else {
+                        ("RUNNING", "Official Roblox Player process detected.")
+                    };
+                    #[cfg(not(windows))]
+                    let client_state: (&str, &str) = (
+                        "WINDOWS BUILD",
+                        "Live process monitoring is available on Windows x64.",
+                    );
+
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(22, 18, 16))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(14.0)
+                        .show(side, |panel| {
+                            panel.label(
+                                RichText::new("ROBLOX CLIENT")
+                                    .small()
+                                    .strong()
+                                    .color(Color32::from_rgb(246, 179, 69)),
+                            );
+                            panel.add_space(8.0);
+                            panel.horizontal(|row| {
+                                let state_color = if client_state.0 == "RUNNING" {
+                                    Color32::from_rgb(246, 179, 69)
+                                } else {
+                                    Color32::from_rgb(203, 75, 49)
+                                };
+                                row.label(
+                                    RichText::new("●")
+                                        .size(13.0)
+                                        .color(state_color),
+                                );
+                                row.label(
+                                    RichText::new(client_state.0)
+                                        .strong()
+                                        .color(state_color),
+                                );
+                            });
+                            panel.label(
+                                RichText::new(client_state.1)
+                                    .small()
+                                    .color(Color32::from_rgb(169, 151, 132)),
+                            );
+                            panel.add_space(7.0);
+                            if panel.button("Open process monitor").clicked() {
+                                self.section = Section::Monitor;
+                            }
+                        });
+
+                    side.add_space(12.0);
+
+                    if let Some(featured) = saved_games.first() {
+                        egui::Frame::new()
+                            .fill(Color32::from_rgb(31, 20, 15))
+                            .stroke(Stroke::new(1.0, Color32::from_rgb(112, 58, 27)))
+                            .corner_radius(egui::CornerRadius::same(12))
+                            .inner_margin(14.0)
+                            .show(side, |panel| {
+                                panel.label(
+                                    RichText::new("FEATURED FROM YOUR LIBRARY")
+                                        .small()
+                                        .strong()
+                                        .color(Color32::from_rgb(255, 184, 74)),
+                                );
+                                panel.add_space(8.0);
+                                panel.label(
+                                    RichText::new(&featured.name)
+                                        .size(17.0)
+                                        .strong()
+                                        .color(Color32::from_rgb(248, 241, 229)),
+                                );
+                                panel.label(
+                                    RichText::new(format!("Public place · {}", featured.place_id))
+                                        .small()
+                                        .color(Color32::from_rgb(169, 151, 132)),
+                                );
+                                panel.add_space(8.0);
+                                if primary_button(panel, "Launch featured game") {
+                                    self.launch_saved_profile(featured.id);
+                                }
+                                if panel.small_button("View details").clicked() {
+                                    self.selected_game_id = Some(featured.id);
+                                    self.section = Section::Profiles;
                                 }
                             });
-                        });
-                        ui.separator();
+                    } else {
+                        info_tile(
+                            side,
+                            "YOUR LIBRARY",
+                            "Save public experiences to create your own launch collection.",
+                        );
                     }
-                    if ui.button("Manage saved experiences").clicked() {
-                        self.section = Section::Profiles;
-                    }
-                });
-        }
 
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            info_tile(ui, "PRIVATE BY DESIGN", "No passwords or cookies");
-            info_tile(ui, "NO CLIENT PATCHES", "No injection or memory writes");
-            info_tile(ui, "LOCAL FIRST", "Profiles saved on this PC");
+                    side.add_space(12.0);
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(22, 18, 16))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(14.0)
+                        .show(side, |panel| {
+                            panel.label(
+                                RichText::new("QUICK ACCESS")
+                                    .small()
+                                    .strong()
+                                    .color(Color32::from_rgb(246, 179, 69)),
+                            );
+                            for (section, label) in [
+                                (Section::Profiles, "Games library"),
+                                (Section::Accounts, "Player profiles"),
+                                (Section::Modules, "Feature library"),
+                                (Section::Screenshots, "Screenshot Vault"),
+                            ] {
+                                if panel.button(label).clicked() {
+                                    self.section = section;
+                                    self.selected_game_id = None;
+                                }
+                            }
+                        });
+                },
+            );
         });
     }
 
     fn render_accounts(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Account profiles").size(24.0).strong());
-        ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(16.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -2265,7 +2578,7 @@ impl PhoinexApp {
                     RichText::new("ADD A PROFILE")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -2302,7 +2615,7 @@ impl PhoinexApp {
             RichText::new("SAVED PROFILES")
                 .small()
                 .strong()
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
         ui.add_space(8.0);
 
@@ -2320,8 +2633,8 @@ impl PhoinexApp {
         }
         for profile in profiles {
             egui::Frame::new()
-                .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .fill(Color32::from_rgb(22, 18, 16))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -2334,7 +2647,7 @@ impl PhoinexApp {
                                     profile.username, profile.user_id
                                 ))
                                 .small()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                             );
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2346,7 +2659,7 @@ impl PhoinexApp {
                                     RichText::new("SELECTED")
                                         .small()
                                         .strong()
-                                        .color(Color32::from_rgb(255, 122, 26)),
+                                        .color(Color32::from_rgb(246, 179, 69)),
                                 );
                             } else if ui.button("Select").clicked() {
                                 self.activate_account(profile.id);
@@ -2362,7 +2675,7 @@ impl PhoinexApp {
         ui.label(RichText::new("Screenshot Vault").size(24.0).strong());
         ui.label(
             RichText::new("Browse image files in the folder you selected. Phoinex does not scan Roblox installation folders or read image contents during indexing.")
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
         ui.add_space(14.0);
         ui.label(
@@ -2392,8 +2705,8 @@ impl PhoinexApp {
         }
         for entry in self.screenshot_entries.clone() {
             egui::Frame::new()
-                .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .fill(Color32::from_rgb(22, 18, 16))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                 .corner_radius(egui::CornerRadius::same(6))
                 .inner_margin(10.0)
                 .show(ui, |ui| {
@@ -2416,7 +2729,7 @@ impl PhoinexApp {
                                 entry.path.display()
                             ))
                             .small()
-                            .color(Color32::from_rgb(165, 154, 143)),
+                            .color(Color32::from_rgb(169, 151, 132)),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             if ui.button("Show").clicked() {
@@ -2436,8 +2749,8 @@ impl PhoinexApp {
         if let Some((path, texture)) = &self.screenshot_preview {
             ui.add_space(12.0);
             egui::Frame::new()
-                .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .fill(Color32::from_rgb(22, 18, 16))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -2449,7 +2762,7 @@ impl PhoinexApp {
                             ))
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(255, 122, 26)),
+                            .color(Color32::from_rgb(246, 179, 69)),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             close_preview = ui.button("Close preview").clicked();
@@ -2467,7 +2780,7 @@ impl PhoinexApp {
         ui.label(
             RichText::new("Read-only recursive index, depth capped at 5 and 500 files. Previews are loaded only when requested, limited to 32 MiB per source file and 4096 × 4096 pixels, then downscaled. Watch mode is not implemented.")
                 .small()
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
     }
 
@@ -2475,7 +2788,7 @@ impl PhoinexApp {
         ui.label(RichText::new("Feature library").size(24.0).strong());
         ui.label(
             RichText::new("The registry and JSON configuration schemas are embedded. Every row shows the actual runtime status; written specifications are not presented as finished features.")
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
         ui.add_space(14.0);
 
@@ -2544,8 +2857,8 @@ impl PhoinexApp {
 
         for (index, (name, description, state)) in features.into_iter().enumerate() {
             egui::Frame::new()
-                .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .fill(Color32::from_rgb(22, 18, 16))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -2553,14 +2866,14 @@ impl PhoinexApp {
                         ui.label(
                             RichText::new(format!("{:02}", index + 1))
                                 .monospace()
-                                .color(Color32::from_rgb(255, 122, 26)),
+                                .color(Color32::from_rgb(246, 179, 69)),
                         );
                         ui.vertical(|ui| {
                             ui.label(RichText::new(name).strong());
                             ui.label(
                                 RichText::new(description)
                                     .small()
-                                    .color(Color32::from_rgb(165, 154, 143)),
+                                    .color(Color32::from_rgb(169, 151, 132)),
                             );
                         });
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -2572,7 +2885,7 @@ impl PhoinexApp {
                             {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
-                                Color32::from_rgb(255, 122, 26)
+                                Color32::from_rgb(246, 179, 69)
                             };
                             ui.label(RichText::new(state).small().color(color));
                         });
@@ -2583,16 +2896,16 @@ impl PhoinexApp {
 
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
                 egui::ComboBox::from_label("Pack type")
@@ -2612,7 +2925,7 @@ impl PhoinexApp {
                     RichText::new("SAVED PREVIOUS VERSIONS")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 if let Some(error) = &self.pack_backup_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
@@ -2620,7 +2933,7 @@ impl PhoinexApp {
                     ui.label(
                         RichText::new("No previous pack versions are currently saved.")
                             .small()
-                            .color(Color32::from_rgb(165, 154, 143)),
+                            .color(Color32::from_rgb(169, 151, 132)),
                     );
                 } else {
                     let selected_text = self
@@ -2675,7 +2988,7 @@ impl PhoinexApp {
                         ui.label(
                             RichText::new(format!("Previous version backed up at {}", backup.display()))
                                 .small()
-                                .color(Color32::from_rgb(165, 154, 143)),
+                                .color(Color32::from_rgb(169, 151, 132)),
                         );
                     }
                 }
@@ -2683,16 +2996,16 @@ impl PhoinexApp {
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
                 egui::ComboBox::from_label("Effect preset")
@@ -2715,16 +3028,16 @@ impl PhoinexApp {
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Compare two JSON snapshots you choose. Phoinex does not search for or write Roblox configuration.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add_space(8.0);
                 ui.label("Baseline JSON path");
@@ -2748,28 +3061,28 @@ impl PhoinexApp {
                         let (label, color) = match change.kind {
                             phenoix_mods::fflag::ChangeKind::Added => ("ADDED", Color32::from_rgb(133, 176, 137)),
                             phenoix_mods::fflag::ChangeKind::Removed => ("REMOVED", Color32::LIGHT_RED),
-                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(255, 122, 26)),
+                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(246, 179, 69)),
                         };
                         let before = change.before.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         let after = change.after.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         ui.label(RichText::new(format!("{label}  {}", change.key)).strong().color(color));
-                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(165, 154, 143)));
+                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(169, 151, 132)));
                     }
                 }
             });
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(255, 122, 26)));
-                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(165, 154, 143)));
+                ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(246, 179, 69)));
+                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(169, 151, 132)));
                 ui.add_space(8.0);
                 if self.network_receiver.is_some() {
-                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(165, 154, 143)));
+                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(169, 151, 132)));
                 } else if primary_button(ui, "Test Roblox endpoints") {
                     self.start_network_probe(ui.ctx().clone());
                 }
@@ -2794,16 +3107,16 @@ impl PhoinexApp {
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
                 {
@@ -2838,8 +3151,8 @@ impl PhoinexApp {
 
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -2847,14 +3160,14 @@ impl PhoinexApp {
                     RichText::new("RAM PARKER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.label(
                     RichText::new(
                         "Optional: lower the exact Roblox Player process to Windows below-normal priority. This can reduce game responsiveness. No process memory, game files, threads or client settings are changed. Phoinex restores the previous priority on normal close; forced termination may require a manual reset in Task Manager.",
                     )
                     .small()
-                    .color(Color32::from_rgb(165, 154, 143)),
+                    .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
                 {
@@ -2870,13 +3183,13 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -2884,12 +3197,12 @@ impl PhoinexApp {
                     RichText::new("INPUT GUARD")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.label(
                     RichText::new("Explicitly suppresses only the left/right Windows keys while the official Roblox Player owns the foreground. Other keys are passed straight through and are never logged or stored.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
                 {
@@ -2906,7 +3219,7 @@ impl PhoinexApp {
                             .color(if active {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
-                                Color32::from_rgb(165, 154, 143)
+                                Color32::from_rgb(169, 151, 132)
                             }),
                     );
                 }
@@ -2914,14 +3227,14 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
 
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -2929,12 +3242,12 @@ impl PhoinexApp {
                     RichText::new("ACTIVITY SANITISER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.label(
                     RichText::new("Uses Discord's local desktop IPC. It never reads Discord credentials and never sends server or private-server links.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
                 {
@@ -2989,7 +3302,7 @@ impl PhoinexApp {
                         .color(if self.presence_session.is_some() {
                             Color32::from_rgb(133, 176, 137)
                         } else {
-                            Color32::from_rgb(165, 154, 143)
+                            Color32::from_rgb(169, 151, 132)
                         }),
                     );
                     if let Some(error) = &self.presence_error {
@@ -3001,7 +3314,7 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
     }
@@ -3135,13 +3448,13 @@ impl PhoinexApp {
         ui.label(RichText::new("Feature configuration").size(24.0).strong());
         ui.label(
             RichText::new("Configure Phoinex-owned feature settings using Base → Account → Game inheritance. Values are local JSON data and never written into Roblox files.")
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
         ui.add_space(16.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -3149,7 +3462,7 @@ impl PhoinexApp {
                     RichText::new("CONFIGURATION TARGET")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -3202,19 +3515,19 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new(format!("Account layer: {account}"))
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.label(
                     RichText::new(format!("Game layer: {game}"))
                         .small()
-                        .color(Color32::from_rgb(165, 154, 143)),
+                        .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new("JSON OBJECT")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
+                        .color(Color32::from_rgb(246, 179, 69)),
                 );
                 ui.add(
                     TextEdit::multiline(&mut self.config_json)
@@ -3247,7 +3560,7 @@ impl PhoinexApp {
                         RichText::new("RESOLVED: BASE → ACCOUNT → GAME")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(255, 122, 26)),
+                            .color(Color32::from_rgb(246, 179, 69)),
                     );
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
@@ -3279,59 +3592,6 @@ impl PhoinexApp {
     }
 
     fn render_profiles(&mut self, ui: &mut egui::Ui) {
-        ui.label(
-            RichText::new("Saved experience profiles")
-                .size(24.0)
-                .strong(),
-        );
-        ui.label(RichText::new("Save named shortcuts to public Roblox experiences. Each profile contains a display name and numeric place ID only — no private-server access codes or account credentials.").color(Color32::from_rgb(165, 154, 143)));
-        ui.add_space(16.0);
-
-        egui::Frame::new()
-            .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(16.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("CREATE A SAVED EXPERIENCE")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(255, 122, 26)),
-                );
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label("Name");
-                        ui.add_sized(
-                            [260.0, 34.0],
-                            TextEdit::singleline(&mut self.launch_profile_name)
-                                .hint_text("e.g. Favourite game"),
-                        );
-                    });
-                    ui.vertical(|ui| {
-                        ui.label("Public place ID");
-                        ui.add_sized(
-                            [200.0, 34.0],
-                            TextEdit::singleline(&mut self.launch_profile_place_id)
-                                .hint_text("Numeric place ID"),
-                        );
-                    });
-                });
-                ui.add_space(10.0);
-                if primary_button(ui, "Save experience") {
-                    self.add_launch_profile();
-                }
-            });
-
-        ui.add_space(18.0);
-        ui.label(
-            RichText::new("SAVED EXPERIENCES")
-                .small()
-                .strong()
-                .color(Color32::from_rgb(165, 154, 143)),
-        );
-        ui.add_space(8.0);
         let profiles = self
             .launch_profiles
             .as_ref()
@@ -3341,68 +3601,300 @@ impl PhoinexApp {
             .launch_profiles
             .as_ref()
             .and_then(LaunchProfileStore::active_profile_id);
+
+        if let Some(selected_id) = self.selected_game_id {
+            if let Some(game) = profiles.iter().find(|profile| profile.id == selected_id).cloned() {
+                if ui.button("← Back to library").clicked() {
+                    self.selected_game_id = None;
+                }
+                ui.add_space(10.0);
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(33, 19, 14))
+                    .stroke(Stroke::new(1.2, Color32::from_rgb(146, 78, 34)))
+                    .corner_radius(egui::CornerRadius::same(15))
+                    .inner_margin(22.0)
+                    .show(ui, |hero| {
+                        hero.label(
+                            RichText::new("GAME DETAILS / LOCAL SHORTCUT")
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(255, 184, 74)),
+                        );
+                        hero.add_space(8.0);
+                        hero.label(
+                            RichText::new(&game.name)
+                                .size(30.0)
+                                .strong()
+                                .color(Color32::from_rgb(248, 241, 229)),
+                        );
+                        hero.label(
+                            RichText::new(format!("Public Roblox place ID · {}", game.place_id))
+                                .color(Color32::from_rgb(205, 177, 146)),
+                        );
+                        hero.add_space(16.0);
+                        hero.horizontal(|actions| {
+                            if primary_button(actions, "Launch experience") {
+                                self.launch_saved_profile(game.id);
+                            }
+                            if actions.button("Open Roblox game page").clicked() {
+                                self.set_status(
+                                    "Use the Roblox game page link below to open the official website.",
+                                    false,
+                                );
+                            }
+                            if actions.button("Delete shortcut").clicked() {
+                                self.remove_launch_profile(game.id);
+                                self.selected_game_id = None;
+                            }
+                        });
+                        hero.hyperlink_to(
+                            format!("https://www.roblox.com/games/{}", game.place_id),
+                            format!("https://www.roblox.com/games/{}", game.place_id),
+                        );
+                    });
+
+                ui.add_space(14.0);
+                ui.horizontal(|stats| {
+                    metric_card(
+                        stats,
+                        "SHORTCUT TYPE",
+                        "PUBLIC",
+                        "Place ID only",
+                    );
+                    metric_card(
+                        stats,
+                        "LAST LAUNCH",
+                        if game.last_launched_at_unix > 0 { "PLAYED" } else { "NOT YET" },
+                        if game.last_launched_at_unix > 0 {
+                            "A successful launch is recorded"
+                        } else {
+                            "No successful launch recorded"
+                        },
+                    );
+                    metric_card(
+                        stats,
+                        "LIBRARY STATUS",
+                        if active_id == Some(game.id) { "SELECTED" } else { "SAVED" },
+                        "Stored locally on this PC",
+                    );
+                });
+
+                ui.add_space(12.0);
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(22, 18, 16))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                    .corner_radius(egui::CornerRadius::same(10))
+                    .inner_margin(15.0)
+                    .show(ui, |details| {
+                        details.label(
+                            RichText::new("ABOUT THIS SHORTCUT")
+                                .small()
+                                .strong()
+                                .color(Color32::from_rgb(246, 179, 69)),
+                        );
+                        details.add_space(6.0);
+                        details.label(
+                            RichText::new("Phoinex stores the experience name and public numeric place ID you supplied. Roblox owns the game information, live player counts, servers and catalogue data.")
+                                .color(Color32::from_rgb(169, 151, 132)),
+                        );
+                        details.add_space(8.0);
+                        details.label(
+                            RichText::new(format!("Saved on this device · {}", game.created_at_unix))
+                                .small()
+                                .monospace()
+                                .color(Color32::from_rgb(169, 151, 132)),
+                        );
+                        if details.button("Select as current game").clicked() {
+                            self.activate_launch_profile(game.id);
+                        }
+                    });
+                return;
+            } else {
+                self.selected_game_id = None;
+            }
+        }
+
+        ui.horizontal(|heading| {
+            heading.vertical(|copy| {
+                copy.label(
+                    RichText::new("Your games")
+                        .size(26.0)
+                        .strong()
+                        .color(Color32::from_rgb(248, 241, 229)),
+                );
+                copy.label(
+                    RichText::new("A personal library of public Roblox experiences.")
+                        .color(Color32::from_rgb(169, 151, 132)),
+                );
+            });
+        });
+        ui.add_space(16.0);
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+            .corner_radius(egui::CornerRadius::same(12))
+            .inner_margin(16.0)
+            .show(ui, |form| {
+                form.label(
+                    RichText::new("ADD AN EXPERIENCE")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(246, 179, 69)),
+                );
+                form.add_space(8.0);
+                form.horizontal(|form| {
+                    form.vertical(|form| {
+                        form.label("Display name");
+                        form.add_sized(
+                            [280.0, 36.0],
+                            TextEdit::singleline(&mut self.launch_profile_name)
+                                .hint_text("e.g. Favourite experience"),
+                        );
+                    });
+                    form.vertical(|form| {
+                        form.label("Public place ID");
+                        form.add_sized(
+                            [210.0, 36.0],
+                            TextEdit::singleline(&mut self.launch_profile_place_id)
+                                .hint_text("Numeric place ID"),
+                        );
+                    });
+                    form.with_layout(
+                        egui::Layout::bottom_up(Align::Min),
+                        |form| {
+                            if primary_button(form, "Add to library") {
+                                self.add_launch_profile();
+                            }
+                        },
+                    );
+                });
+                form.add_space(6.0);
+                form.label(
+                    RichText::new("Public place IDs only. Private-server access codes are not accepted.")
+                        .small()
+                        .color(Color32::from_rgb(169, 151, 132)),
+                );
+            });
+
+        ui.add_space(18.0);
+        ui.horizontal(|heading| {
+            heading.label(
+                RichText::new(format!("SAVED EXPERIENCES · {}", profiles.len()))
+                    .small()
+                    .strong()
+                    .color(Color32::from_rgb(246, 179, 69)),
+            );
+            heading.with_layout(
+                egui::Layout::right_to_left(Align::Center),
+                |heading| {
+                    if heading.link("Clear selection").clicked() {
+                        self.selected_game_id = None;
+                    }
+                },
+            );
+        });
+        ui.add_space(9.0);
+
         if profiles.is_empty() {
             empty_panel(
                 ui,
-                "No saved experiences yet",
-                "Add a public place ID above to create a one-click launch shortcut.",
+                "Nothing in your library yet",
+                "Add a name and a public Roblox place ID above. Your shortcuts stay on this device.",
             );
-        }
-        for profile in profiles {
-            egui::Frame::new()
-                .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-                .corner_radius(egui::CornerRadius::same(7))
-                .inner_margin(12.0)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(&profile.name).strong().size(16.0));
-                            ui.label(
-                                RichText::new(format!("Public place ID · {}", profile.place_id))
-                                    .small()
-                                    .color(Color32::from_rgb(165, 154, 143)),
+        } else {
+            ui.horizontal_wrapped(|cards| {
+                for profile in profiles {
+                    egui::Frame::new()
+                        .fill(Color32::from_rgb(23, 19, 17))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .corner_radius(egui::CornerRadius::same(11))
+                        .inner_margin(12.0)
+                        .show(cards, |card| {
+                            card.set_min_width(218.0);
+                            card.set_min_height(160.0);
+                            let accent = match profile.place_id % 3 {
+                                0 => Color32::from_rgb(89, 36, 22),
+                                1 => Color32::from_rgb(90, 57, 20),
+                                _ => Color32::from_rgb(62, 27, 26),
+                            };
+                            let (cover, _) = card.allocate_exact_size(
+                                egui::vec2(card.available_width(), 54.0),
+                                egui::Sense::hover(),
                             );
+                            card.painter().rect_filled(
+                                cover,
+                                egui::CornerRadius::same(7),
+                                accent,
+                            );
+                            card.painter().circle_stroke(
+                                cover.right_top() + egui::vec2(-31.0, 27.0),
+                                20.0,
+                                Stroke::new(1.5, Color32::from_rgb(255, 184, 74)),
+                            );
+                            card.painter().text(
+                                cover.left_center() + egui::vec2(14.0, 0.0),
+                                egui::Align2::LEFT_CENTER,
+                                "SAVED EXPERIENCE",
+                                egui::FontId::proportional(10.0),
+                                Color32::from_rgb(255, 220, 168),
+                            );
+                            card.add_space(8.0);
+                            card.label(
+                                RichText::new(&profile.name)
+                                    .strong()
+                                    .color(Color32::from_rgb(248, 241, 229)),
+                            );
+                            card.label(
+                                RichText::new(format!("PLACE {}", profile.place_id))
+                                    .small()
+                                    .monospace()
+                                    .color(Color32::from_rgb(169, 151, 132)),
+                            );
+                            card.label(
+                                RichText::new(if active_id == Some(profile.id) {
+                                    "CURRENTLY SELECTED"
+                                } else if profile.last_launched_at_unix > 0 {
+                                    "PLAYED BEFORE"
+                                } else {
+                                    "SAVED"
+                                })
+                                .small()
+                                .color(Color32::from_rgb(205, 146, 69)),
+                            );
+                            card.add_space(5.0);
+                            card.horizontal(|actions| {
+                                if primary_button(actions, "Launch") {
+                                    self.launch_saved_profile(profile.id);
+                                }
+                                if actions.small_button("Details").clicked() {
+                                    self.selected_game_id = Some(profile.id);
+                                }
+                            });
                         });
-                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button("Delete").clicked() {
-                                self.remove_launch_profile(profile.id);
-                            }
-                            if ui.button("Launch").clicked() {
-                                self.launch_saved_profile(profile.id);
-                            }
-                            if active_id == Some(profile.id) {
-                                ui.label(
-                                    RichText::new("SELECTED")
-                                        .small()
-                                        .strong()
-                                        .color(Color32::from_rgb(255, 122, 26)),
-                                );
-                            } else if ui.button("Select").clicked() {
-                                self.activate_launch_profile(profile.id);
-                            }
-                        });
-                    });
-                });
-            ui.add_space(6.0);
+                    cards.add_space(8.0);
+                }
+            });
         }
+
         if let Some(error) = &self.launch_profile_error {
+            ui.add_space(8.0);
             ui.colored_label(
                 Color32::LIGHT_RED,
-                format!("Profile storage error: {error}"),
+                format!("Library storage error: {error}"),
             );
         }
     }
 
     fn render_diagnostics(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Diagnostics").size(24.0).strong());
-        ui.label(RichText::new("Create a small, opt-in diagnostic bundle. Phoinex does not collect process memory, Roblox cookies, passwords or hardware IDs.").color(Color32::from_rgb(165, 154, 143)));
+        ui.label(RichText::new("Create a small, opt-in diagnostic bundle. Phoinex does not collect process memory, Roblox cookies, passwords or hardware IDs.").color(Color32::from_rgb(169, 151, 132)));
         ui.add_space(16.0);
-        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
+        egui::Frame::new().fill(Color32::from_rgb(22, 18, 16)).stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
+            ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(246, 179, 69)));
             ui.add_space(6.0);
             ui.label("Includes application version, OS architecture, selected-profile count and timestamp.");
-            ui.label(RichText::new("Review the archive before sharing it with anyone.").small().color(Color32::from_rgb(165, 154, 143)));
+            ui.label(RichText::new("Review the archive before sharing it with anyone.").small().color(Color32::from_rgb(169, 151, 132)));
             ui.add_space(12.0);
             if primary_button(ui, "Create diagnostics ZIP") {
                 self.export_diagnostics();
@@ -3418,11 +3910,11 @@ impl PhoinexApp {
         ui.label(RichText::new("Settings").size(24.0).strong());
         ui.label(
             RichText::new("Local storage and quick access.")
-                .color(Color32::from_rgb(165, 154, 143)),
+                .color(Color32::from_rgb(169, 151, 132)),
         );
         ui.add_space(16.0);
-        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(255, 122, 26)));
+        egui::Frame::new().fill(Color32::from_rgb(22, 18, 16)).stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
+            ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(246, 179, 69)));
             ui.label(RichText::new(self.data_dir.display().to_string()).monospace());
             ui.horizontal(|ui| {
                 if ui.button("Open data folder").clicked() {
@@ -3436,9 +3928,9 @@ impl PhoinexApp {
                 }
             });
             ui.add_space(12.0);
-            ui.label(RichText::new("SCREENSHOT LOCATION").small().strong().color(Color32::from_rgb(255, 122, 26)));
+            ui.label(RichText::new("SCREENSHOT LOCATION").small().strong().color(Color32::from_rgb(246, 179, 69)));
             ui.add_sized([520.0, 34.0], TextEdit::singleline(&mut self.screenshot_dir));
-            ui.label(RichText::new("This folder is user-selected. Phoinex does not read the Roblox installation directory.").small().color(Color32::from_rgb(165, 154, 143)));
+            ui.label(RichText::new("This folder is user-selected. Phoinex does not read the Roblox installation directory.").small().color(Color32::from_rgb(169, 151, 132)));
         });
         if let Some(error) = &self.storage_error {
             ui.add_space(10.0);
@@ -3465,25 +3957,55 @@ impl eframe::App for PhoinexApp {
                 ));
             }
         }
-        let brand_texture = self.brand_texture.clone();
         #[cfg(windows)]
         self.refresh_process_metrics();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
 
-        let bg = Color32::from_rgb(15, 13, 12);
-        let panel = Color32::from_rgb(24, 20, 18);
-        let border = Color32::from_rgb(58, 41, 32);
-        let text = Color32::from_rgb(245, 239, 230);
-        let muted = Color32::from_rgb(165, 154, 143);
-        let accent = Color32::from_rgb(255, 122, 26);
-        let accent_dark = Color32::from_rgb(72, 34, 20);
-        ui.ctx().set_visuals(egui::Visuals::dark());
+        let bg = Color32::from_rgb(10, 9, 9);
+        let panel = Color32::from_rgb(20, 17, 15);
+        let border = Color32::from_rgb(56, 39, 29);
+        let text = Color32::from_rgb(248, 241, 229);
+        let muted = Color32::from_rgb(169, 151, 132);
+        let gold = Color32::from_rgb(246, 179, 69);
+        let orange = Color32::from_rgb(237, 111, 38);
+        let red = Color32::from_rgb(196, 56, 39);
+
+        let mut visuals = egui::Visuals::dark();
+        visuals.panel_fill = bg;
+        visuals.window_fill = panel;
+        visuals.override_text_color = Some(text);
+        visuals.widgets.inactive.bg_fill = Color32::from_rgb(29, 24, 21);
+        visuals.widgets.inactive.fg_stroke.color = muted;
+        visuals.widgets.hovered.bg_fill = Color32::from_rgb(58, 35, 22);
+        visuals.widgets.hovered.fg_stroke.color = gold;
+        visuals.widgets.active.bg_fill = Color32::from_rgb(93, 48, 25);
+        visuals.widgets.active.fg_stroke.color = text;
+        visuals.selection.bg_fill = Color32::from_rgb(112, 62, 26);
+        visuals.selection.stroke.color = text;
+        ui.ctx().set_visuals(visuals);
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
             .show(ui, |ui| {
+                // A restrained ember field keeps the app atmospheric without competing with content.
+                let background_rect = ui.max_rect();
+                for index in 0..38 {
+                    let x = ((index * 73 + 29) % 997) as f32 / 997.0;
+                    let y = ((index * 137 + 71) % 991) as f32 / 991.0;
+                    let radius = if index % 7 == 0 { 1.5 } else { 0.8 };
+                    let alpha = if index % 5 == 0 { 34 } else { 17 };
+                    ui.painter().circle_filled(
+                        egui::pos2(
+                            background_rect.left() + x * background_rect.width(),
+                            background_rect.top() + y * background_rect.height(),
+                        ),
+                        radius,
+                        Color32::from_rgba_unmultiplied(255, 174, 74, alpha),
+                    );
+                }
+
                 let available = ui.available_size();
-                let nav_width = if self.nav_expanded { 224.0 } else { 72.0 };
+                let nav_width = if self.nav_expanded { 216.0 } else { 68.0 };
 
                 ui.horizontal(|ui| {
                     let nav = ui.allocate_ui_with_layout(
@@ -3493,24 +4015,49 @@ impl eframe::App for PhoinexApp {
                             egui::Frame::new()
                                 .fill(panel)
                                 .stroke(Stroke::new(1.0, border))
-                                .inner_margin(12.0)
+                                .inner_margin(egui::Margin::same(10))
                                 .show(nav_ui, |nav_ui| {
-                                    nav_ui.set_width((nav_width - 24.0).max(44.0));
-                                    nav_ui.horizontal(|ui| {
-                                        if let Some(texture) = &brand_texture {
-                                            ui.image((texture.id(), egui::vec2(36.0, 36.0)));
+                                    nav_ui.set_width((nav_width - 20.0).max(44.0));
+                                    nav_ui.horizontal(|brand| {
+                                        if let Some(texture) = &self.brand_texture {
+                                            brand.add(egui::Image::new((
+                                                texture.id(),
+                                                egui::vec2(38.0, 38.0),
+                                            )));
                                         } else {
-                                            ui.label(RichText::new("✦").size(24.0).strong().color(accent));
+                                            brand.label(
+                                                RichText::new("✦")
+                                                    .size(26.0)
+                                                    .strong()
+                                                    .color(gold),
+                                            );
                                         }
                                         if self.nav_expanded {
-                                            ui.label(RichText::new("PHOINEX").size(17.0).strong().color(text));
+                                            brand.vertical(|brand| {
+                                                brand.label(
+                                                    RichText::new("PHOINEX")
+                                                        .size(17.0)
+                                                        .strong()
+                                                        .color(text),
+                                                );
+                                                brand.label(
+                                                    RichText::new("ROBLOX COMPANION")
+                                                        .small()
+                                                        .color(muted),
+                                                );
+                                            });
                                         }
                                     });
-                                    nav_ui.add_space(18.0);
 
+                                    nav_ui.add_space(18.0);
                                     if self.nav_expanded {
-                                        nav_ui.label(RichText::new("WORKSPACE").small().strong().color(muted));
-                                        nav_ui.add_space(6.0);
+                                        nav_ui.label(
+                                            RichText::new("DISCOVER")
+                                                .small()
+                                                .strong()
+                                                .color(gold),
+                                        );
+                                        nav_ui.add_space(5.0);
                                     }
 
                                     for (section, label, glyph) in [
@@ -3528,30 +4075,47 @@ impl eframe::App for PhoinexApp {
                                             glyph.to_owned()
                                         };
                                         let button_width = nav_ui.available_width();
-                                        if nav_ui.add_sized(
-                                            [button_width, 38.0],
-                                            egui::Button::new(
-                                                RichText::new(button_label)
-                                                    .strong()
-                                                    .color(if selected { accent } else { text }),
+                                        if nav_ui
+                                            .add_sized(
+                                                [button_width, 40.0],
+                                                egui::Button::new(
+                                                    RichText::new(button_label)
+                                                        .strong()
+                                                        .color(if selected { gold } else { text }),
+                                                )
+                                                .fill(if selected {
+                                                    Color32::from_rgb(63, 36, 22)
+                                                } else {
+                                                    panel
+                                                })
+                                                .stroke(Stroke::new(
+                                                    1.0,
+                                                    if selected { orange } else { border },
+                                                ))
+                                                .corner_radius(egui::CornerRadius::same(8)),
                                             )
-                                            .fill(if selected { accent_dark } else { panel })
-                                            .stroke(Stroke::new(1.0, if selected { accent } else { border }))
-                                            .corner_radius(egui::CornerRadius::same(7)),
-                                        ).clicked() {
+                                            .clicked()
+                                        {
                                             self.section = section;
+                                            self.selected_game_id = None;
                                             self.quick_actions_open = false;
                                         }
                                         nav_ui.add_space(4.0);
                                     }
 
-                                    nav_ui.add_space(16.0);
+                                    nav_ui.add_space(13.0);
                                     nav_ui.separator();
-                                    nav_ui.add_space(10.0);
+                                    nav_ui.add_space(9.0);
                                     if self.nav_expanded {
-                                        nav_ui.label(RichText::new("TOOLS").small().strong().color(muted));
-                                        nav_ui.add_space(6.0);
+                                        nav_ui.label(
+                                            RichText::new("TOOLS")
+                                                .small()
+                                                .strong()
+                                                .color(gold),
+                                        );
+                                        nav_ui.add_space(5.0);
                                     }
+
                                     for (section, label, glyph) in [
                                         (Section::Monitor, "Process monitor", "▥"),
                                         (Section::Modules, "Feature library", "▤"),
@@ -3567,37 +4131,61 @@ impl eframe::App for PhoinexApp {
                                             glyph.to_owned()
                                         };
                                         let button_width = nav_ui.available_width();
-                                        if nav_ui.add_sized(
-                                            [button_width, 36.0],
-                                            egui::Button::new(
-                                                RichText::new(button_label)
-                                                    .color(if selected { accent } else { muted }),
+                                        if nav_ui
+                                            .add_sized(
+                                                [button_width, 36.0],
+                                                egui::Button::new(
+                                                    RichText::new(button_label)
+                                                        .color(if selected { gold } else { muted }),
+                                                )
+                                                .fill(if selected {
+                                                    Color32::from_rgb(63, 36, 22)
+                                                } else {
+                                                    panel
+                                                })
+                                                .stroke(Stroke::new(
+                                                    1.0,
+                                                    if selected { orange } else { border },
+                                                ))
+                                                .corner_radius(egui::CornerRadius::same(8)),
                                             )
-                                            .fill(if selected { accent_dark } else { panel })
-                                            .stroke(Stroke::new(1.0, if selected { accent } else { border }))
-                                            .corner_radius(egui::CornerRadius::same(7)),
-                                        ).clicked() {
+                                            .clicked()
+                                        {
                                             self.section = section;
+                                            self.selected_game_id = None;
                                             self.quick_actions_open = false;
                                         }
                                         nav_ui.add_space(3.0);
                                     }
 
-                                    nav_ui.with_layout(egui::Layout::bottom_up(Align::Min), |ui| {
-                                        ui.add_space(8.0);
-                                        if self.nav_expanded {
-                                            ui.label(RichText::new("UNOFFICIAL WINDOWS COMPANION").small().color(muted));
-                                            ui.label(RichText::new("v1.0.2").monospace().small().color(accent));
-                                        } else {
-                                            ui.label(RichText::new("1.0").monospace().small().color(accent));
-                                        }
-                                    });
+                                    nav_ui.with_layout(
+                                        egui::Layout::bottom_up(Align::Min),
+                                        |footer| {
+                                            footer.add_space(8.0);
+                                            if self.nav_expanded {
+                                                footer.label(
+                                                    RichText::new("UNOFFICIAL WINDOWS COMPANION")
+                                                        .small()
+                                                        .color(muted),
+                                                );
+                                            }
+                                            footer.label(
+                                                RichText::new(format!(
+                                                    "v{}",
+                                                    env!("CARGO_PKG_VERSION")
+                                                ))
+                                                .monospace()
+                                                .small()
+                                                .color(gold),
+                                            );
+                                        },
+                                    );
                                 });
                         },
                     );
                     self.nav_expanded = nav.response.hovered();
 
-                    ui.add_space(10.0);
+                    ui.add_space(9.0);
                     let content_size = ui.available_size();
                     ui.allocate_ui_with_layout(
                         content_size,
@@ -3605,43 +4193,90 @@ impl eframe::App for PhoinexApp {
                         |content| {
                             content.set_min_width(content_size.x.max(420.0));
                             content.set_min_height(content_size.y);
+                            content.add_space(11.0);
 
-                            content.add_space(12.0);
-                            content.horizontal_wrapped(|bar| {
-                                bar.label(RichText::new("ROBLOX PHOINEX").strong().size(16.0).color(text));
-                                bar.label(RichText::new("UNOFFICIAL WINDOWS COMPANION").small().color(muted));
-                                bar.add_space(8.0);
-                                bar.add_sized(
-                                    [280.0, 34.0],
-                                    TextEdit::singleline(&mut self.search_query)
-                                        .hint_text("Search local profiles, games and tools…"),
-                                );
-                                if bar.button(if self.quick_actions_open { "Close actions" } else { "Quick actions" }).clicked() {
-                                    self.quick_actions_open = !self.quick_actions_open;
-                                }
-                                let local_profile_label = self.active_profile()
-                                    .map(|profile| profile.display_name)
-                                    .unwrap_or_else(|| "No local profile".to_owned());
-                                if bar.button(format!("◎ {local_profile_label}")).clicked() {
-                                    self.section = Section::Accounts;
-                                }
-                                bar.with_layout(Layout::right_to_left(Align::Center), |bar| {
-                                    bar.label(RichText::new("v1.0.2").monospace().small().color(accent));
+                            egui::Frame::new()
+                                .fill(panel)
+                                .stroke(Stroke::new(1.0, border))
+                                .corner_radius(egui::CornerRadius::same(10))
+                                .inner_margin(egui::Margin::symmetric(12, 8))
+                                .show(content, |bar| {
+                                    bar.horizontal_wrapped(|bar| {
+                                        bar.label(
+                                            RichText::new("PHOINEX")
+                                                .strong()
+                                                .size(15.0)
+                                                .color(text),
+                                        );
+                                        bar.label(
+                                            RichText::new(" / ")
+                                                .color(Color32::from_rgb(104, 86, 70)),
+                                        );
+                                        bar.label(
+                                            RichText::new(self.section.title().to_ascii_uppercase())
+                                                .small()
+                                                .strong()
+                                                .color(gold),
+                                        );
+                                        bar.add_space(8.0);
+                                        bar.add_sized(
+                                            [260.0, 32.0],
+                                            TextEdit::singleline(&mut self.search_query)
+                                                .hint_text("Search your library and tools…"),
+                                        );
+                                        if bar
+                                            .button(if self.quick_actions_open {
+                                                "Close actions"
+                                            } else {
+                                                "Quick actions"
+                                            })
+                                            .clicked()
+                                        {
+                                            self.quick_actions_open = !self.quick_actions_open;
+                                        }
+                                        let profile_label = self
+                                            .active_profile()
+                                            .map(|profile| profile.display_name)
+                                            .unwrap_or_else(|| "Set profile".to_owned());
+                                        if bar
+                                            .button(format!("◎ {profile_label}"))
+                                            .clicked()
+                                        {
+                                            self.section = Section::Accounts;
+                                            self.selected_game_id = None;
+                                        }
+                                        bar.with_layout(
+                                            egui::Layout::right_to_left(Align::Center),
+                                            |bar| {
+                                                bar.label(
+                                                    RichText::new(format!(
+                                                        "v{}",
+                                                        env!("CARGO_PKG_VERSION")
+                                                    ))
+                                                    .monospace()
+                                                    .small()
+                                                    .color(gold),
+                                                );
+                                            },
+                                        );
+                                    });
                                 });
-                            });
-                            content.add_space(10.0);
-                            content.separator();
 
                             if self.quick_actions_open {
-                                content.add_space(10.0);
+                                content.add_space(9.0);
                                 egui::Frame::new()
-                                    .fill(panel)
+                                    .fill(Color32::from_rgb(25, 20, 17))
                                     .stroke(Stroke::new(1.0, border))
-                                    .corner_radius(egui::CornerRadius::same(8))
+                                    .corner_radius(egui::CornerRadius::same(10))
                                     .inner_margin(12.0)
                                     .show(content, |actions| {
                                         actions.horizontal_wrapped(|actions| {
-                                            actions.label(RichText::new("PHOINEX ACTIONS").small().strong().color(accent));
+                                            actions.label(
+                                                RichText::new("PHOINEX ACTIONS")
+                                                    .small()
+                                                    .strong()
+                                                    .color(gold),
+                                            );
                                             for (section, label) in [
                                                 (Section::Home, "Launchpad"),
                                                 (Section::Profiles, "Games"),
@@ -3658,17 +4293,30 @@ impl eframe::App for PhoinexApp {
                                             ] {
                                                 if actions.button(label).clicked() {
                                                     self.section = section;
+                                                    self.selected_game_id = None;
                                                     self.quick_actions_open = false;
                                                 }
                                             }
                                         });
-                                        actions.label(RichText::new("Actions navigate Phoinex-owned pages only. No keypresses, gameplay automation or background macros are sent to Roblox.").small().color(muted));
+                                        actions.label(
+                                            RichText::new("Shortcuts only navigate Phoinex pages. No gameplay input or background macros are sent to Roblox.")
+                                                .small()
+                                                .color(muted),
+                                        );
                                     });
                             }
 
-                            content.add_space(18.0);
-                            content.label(RichText::new(self.section.title()).size(26.0).strong().color(text));
-                            content.add_space(12.0);
+                            if self.section != Section::Home {
+                                content.add_space(15.0);
+                                content.label(
+                                    RichText::new(self.section.title())
+                                        .size(25.0)
+                                        .strong()
+                                        .color(text),
+                                );
+                            } else {
+                                content.add_space(14.0);
+                            }
 
                             let query = self.search_query.trim().to_ascii_lowercase();
                             egui::ScrollArea::vertical()
@@ -3682,17 +4330,33 @@ impl eframe::App for PhoinexApp {
                                             Section::Accounts => self.render_accounts(body),
                                             Section::Modules => self.render_modules(body),
                                             Section::Profiles => self.render_profiles(body),
-                                            Section::Configuration => self.render_configuration(body),
-                                            Section::Screenshots => self.render_screenshots(body),
-                                            Section::Diagnostics => self.render_diagnostics(body),
+                                            Section::Configuration => {
+                                                self.render_configuration(body)
+                                            }
+                                            Section::Screenshots => {
+                                                self.render_screenshots(body)
+                                            }
+                                            Section::Diagnostics => {
+                                                self.render_diagnostics(body)
+                                            }
                                             Section::Settings => self.render_settings(body),
-                                            Section::Communities => self.render_communities(body),
-                                            Section::Marketplace => self.render_marketplace(body),
+                                            Section::Communities => {
+                                                self.render_communities(body)
+                                            }
+                                            Section::Marketplace => {
+                                                self.render_marketplace(body)
+                                            }
                                             Section::Chat => self.render_chat(body),
                                             #[cfg(windows)]
-                                            Section::Monitor => self.render_process_monitor(body),
+                                            Section::Monitor => {
+                                                self.render_process_monitor(body)
+                                            }
                                             #[cfg(not(windows))]
-                                            Section::Monitor => empty_panel(body, "Process monitor", "Available in Windows x64 builds only."),
+                                            Section::Monitor => empty_panel(
+                                                body,
+                                                "Process monitor",
+                                                "Available in Windows x64 builds only.",
+                                            ),
                                         }
                                     }
                                 });
@@ -3700,21 +4364,28 @@ impl eframe::App for PhoinexApp {
                             content.add_space(10.0);
                             content.separator();
                             content.horizontal_wrapped(|footer| {
-                                let status_color = if self.status_is_error {
-                                    Color32::from_rgb(217, 56, 30)
-                                } else {
-                                    Color32::from_rgb(133, 176, 137)
-                                };
-                                footer.label(RichText::new(&self.status).small().color(status_color));
-                                footer.with_layout(Layout::right_to_left(Align::Center), |footer| {
-                                    footer.label(RichText::new("NO INJECTION · NO CLIENT PATCHES").monospace().small().color(muted));
-                                });
+                                let status_color = if self.status_is_error { red } else { gold };
+                                footer.label(
+                                    RichText::new(&self.status)
+                                        .small()
+                                        .color(status_color),
+                                );
+                                footer.with_layout(
+                                    egui::Layout::right_to_left(Align::Center),
+                                    |footer| {
+                                        footer.label(
+                                            RichText::new("NO INJECTION · NO CLIENT PATCHES")
+                                                .monospace()
+                                                .small()
+                                                .color(muted),
+                                        );
+                                    },
+                                );
                             });
                             content.add_space(8.0);
                         },
                     );
                 });
-            });
 
         if let Some(started) = self.toast_at {
             let remaining = Duration::from_secs(4).saturating_sub(started.elapsed());
@@ -3723,20 +4394,16 @@ impl eframe::App for PhoinexApp {
             } else {
                 let message = self.status.clone();
                 let is_error = self.status_is_error;
-                let accent = if is_error {
-                    Color32::from_rgb(217, 56, 30)
-                } else {
-                    Color32::from_rgb(255, 122, 26)
-                };
+                let accent = if is_error { red } else { gold };
                 egui::Area::new(egui::Id::new("phoinex-local-toast"))
                     .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -18.0))
                     .order(egui::Order::Foreground)
                     .interactable(false)
                     .show(ui.ctx(), |toast_ui| {
                         egui::Frame::new()
-                            .fill(Color32::from_rgb(24, 20, 18))
+                            .fill(panel)
                             .stroke(Stroke::new(1.0, accent))
-                            .corner_radius(egui::CornerRadius::same(8))
+                            .corner_radius(egui::CornerRadius::same(9))
                             .inner_margin(12.0)
                             .show(toast_ui, |toast_ui| {
                                 toast_ui.label(
@@ -3750,7 +4417,7 @@ impl eframe::App for PhoinexApp {
                                     .color(accent),
                                 );
                                 toast_ui.label(
-                                    RichText::new(message).color(Color32::from_rgb(245, 239, 230)),
+                                    RichText::new(message).color(text),
                                 );
                             });
                     });
