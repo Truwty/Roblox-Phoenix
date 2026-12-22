@@ -1723,6 +1723,7 @@ dependencies = [
  "phenoix-diag",
  "phenoix-mods",
  "phenoix-win32",
+ "serde_json",
  "tracing-subscriber",
  "uuid",
 ]

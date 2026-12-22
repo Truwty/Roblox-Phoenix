@@ -274,7 +274,10 @@ impl PhenoixApp {
             Err(error) => self.set_status(format!("Could not open audio settings: {error}"), true),
         }
         #[cfg(not(windows))]
-        self.set_status("Per-app volume settings are available on Windows builds.", true);
+        self.set_status(
+            "Per-app volume settings are available on Windows builds.",
+            true,
+        );
     }
 
     fn open_roblox_home(&mut self) {
@@ -961,18 +964,66 @@ impl PhenoixApp {
         ui.add_space(14.0);
 
         let features = [
-            ("Frame Pacer", "Advisory settings only; no Roblox client cap or ETW telemetry.", "Planned"),
-            ("Phenoix Asset Packs", "Hash-checked data-only theme archive import.", "Basic import"),
-            ("FFlag Catalogue", "Compare user-selected JSON snapshots; read-only.", "Basic viewer"),
-            ("Audio Bus", "Shortcut to Windows per-app volume settings.", "Settings shortcut"),
-            ("Screenshot Effects", "Non-destructive image presets written to new PNG files.", "Basic"),
-            ("Input Guard", "Foreground-scoped Windows-key suppression.", "Planned"),
-            ("Activity Sanitiser", "Privacy-filtered external Discord presence.", "Planned"),
-            ("Screenshot Vault", "Index and open images in a user-selected folder.", "Basic gallery"),
-            ("Network Helper", "TCP checks against three fixed Roblox HTTPS endpoints.", "Implemented"),
-            ("Crash Forensics", "Opt-in, redacted diagnostics ZIP export.", "Basic"),
-            ("RAM Parker", "Conservative external Windows process priority controls.", "Planned"),
-            ("Modpack Profiles", "Hash-checked JSON-only profile archive import.", "Basic import"),
+            (
+                "Frame Pacer",
+                "Advisory settings only; no Roblox client cap or ETW telemetry.",
+                "Planned",
+            ),
+            (
+                "Phenoix Asset Packs",
+                "Hash-checked data-only theme archive import.",
+                "Basic import",
+            ),
+            (
+                "FFlag Catalogue",
+                "Compare user-selected JSON snapshots; read-only.",
+                "Basic viewer",
+            ),
+            (
+                "Audio Bus",
+                "Shortcut to Windows per-app volume settings.",
+                "Settings shortcut",
+            ),
+            (
+                "Screenshot Effects",
+                "Non-destructive image presets written to new PNG files.",
+                "Basic",
+            ),
+            (
+                "Input Guard",
+                "Foreground-scoped Windows-key suppression.",
+                "Planned",
+            ),
+            (
+                "Activity Sanitiser",
+                "Privacy-filtered external Discord presence.",
+                "Planned",
+            ),
+            (
+                "Screenshot Vault",
+                "Index and open images in a user-selected folder.",
+                "Basic gallery",
+            ),
+            (
+                "Network Helper",
+                "TCP checks against three fixed Roblox HTTPS endpoints.",
+                "Implemented",
+            ),
+            (
+                "Crash Forensics",
+                "Opt-in, redacted diagnostics ZIP export.",
+                "Basic",
+            ),
+            (
+                "RAM Parker",
+                "Conservative external Windows process priority controls.",
+                "Planned",
+            ),
+            (
+                "Modpack Profiles",
+                "Hash-checked JSON-only profile archive import.",
+                "Basic import",
+            ),
         ];
 
         for (index, (name, description, state)) in features.into_iter().enumerate() {
@@ -997,7 +1048,12 @@ impl PhenoixApp {
                             );
                         });
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                            let color = if state == "Implemented" || state == "Basic" || state == "Basic gallery" || state == "Basic viewer" || state == "Basic import" {
+                            let color = if state == "Implemented"
+                                || state == "Basic"
+                                || state == "Basic gallery"
+                                || state == "Basic viewer"
+                                || state == "Basic import"
+                            {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
                                 Color32::from_rgb(196, 124, 61)
