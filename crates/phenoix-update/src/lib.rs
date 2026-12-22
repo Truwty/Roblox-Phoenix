@@ -185,13 +185,17 @@ fn download_verified_payload(
         .file_name()
         .filter(|name| !name.is_empty())
         .ok_or(UpdateError::InvalidDestination)?;
-    let requested_parent = destination.parent()
+    let requested_parent = destination
+        .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     fs::create_dir_all(requested_parent).map_err(|_| UpdateError::FilesystemFailure)?;
     let parent = fs::canonicalize(requested_parent).map_err(|_| UpdateError::FilesystemFailure)?;
     let target = parent.join(file_name);
-    let part = parent.join(format!("{}.phenoix-download.part", file_name.to_string_lossy()));
+    let part = parent.join(format!(
+        "{}.phenoix-download.part",
+        file_name.to_string_lossy()
+    ));
 
     if fs::symlink_metadata(&target).is_ok() || fs::symlink_metadata(&part).is_ok() {
         return Err(UpdateError::InvalidDestination);
@@ -260,7 +264,9 @@ fn download_verified_payload(
             return Err(UpdateError::PayloadMismatch);
         }
 
-        output.sync_all().map_err(|_| UpdateError::FilesystemFailure)?;
+        output
+            .sync_all()
+            .map_err(|_| UpdateError::FilesystemFailure)?;
         drop(output);
         fs::rename(&part, &target).map_err(|_| UpdateError::FilesystemFailure)?;
         Ok(target.clone())
@@ -391,10 +397,9 @@ mod tests {
 
     #[test]
     fn redirect_targets_are_resolved_then_revalidated_against_the_allowlist() {
-        let current = Url::parse(
-            "https://github.com/Truwty/Roblox-Phoenix/releases/download/v0.2.0/app.exe",
-        )
-        .unwrap();
+        let current =
+            Url::parse("https://github.com/Truwty/Roblox-Phoenix/releases/download/v0.2.0/app.exe")
+                .unwrap();
         let safe = current
             .join("https://release-assets.githubusercontent.com/download/app")
             .unwrap();
