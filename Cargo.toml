@@ -68,5 +68,8 @@ unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 missing_docs = "warn"
 
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+
 [workspace.lints.clippy]
 all = "warn"
