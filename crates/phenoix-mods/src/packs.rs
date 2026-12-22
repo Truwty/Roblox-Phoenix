@@ -235,12 +235,7 @@ pub fn list_backups(data_root: &Path) -> Result<Vec<PackBackup>, PackError> {
     }
 
     // UUIDv7 is time-sortable, so newer backups appear first in the picker.
-    backups.sort_by(|left, right| {
-        right
-            .path
-            .file_name()
-            .cmp(&left.path.file_name())
-    });
+    backups.sort_by(|left, right| right.path.file_name().cmp(&left.path.file_name()));
     Ok(backups)
 }
 
@@ -409,7 +404,10 @@ fn validate_backup_tree(
 
         if metadata.is_dir() {
             let prefix = format!("{relative_text}/");
-            if !expected_paths.iter().any(|expected| expected.starts_with(&prefix)) {
+            if !expected_paths
+                .iter()
+                .any(|expected| expected.starts_with(&prefix))
+            {
                 return Err(PackError::UnexpectedFile);
             }
             validate_backup_tree(
@@ -723,23 +721,31 @@ mod tests {
                 }],
             };
             let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
-            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
-            writer.write_all(&serde_json::to_vec(&manifest).unwrap()).unwrap();
-            writer.start_file("theme.json", SimpleFileOptions::default()).unwrap();
+            writer
+                .start_file("manifest.json", SimpleFileOptions::default())
+                .unwrap();
+            writer
+                .write_all(&serde_json::to_vec(&manifest).unwrap())
+                .unwrap();
+            writer
+                .start_file("theme.json", SimpleFileOptions::default())
+                .unwrap();
             writer.write_all(contents).unwrap();
             fs::write(path, writer.finish().unwrap().into_inner()).unwrap();
         }
 
         let nonce = Uuid::now_v7();
         let root = std::env::temp_dir().join(format!("phenoix-pack-restore-{nonce}"));
-        let archive = std::env::temp_dir().join(format!("phenoix-pack-restore-{nonce}.phenoixpack"));
+        let archive =
+            std::env::temp_dir().join(format!("phenoix-pack-restore-{nonce}.phenoixpack"));
         let original = br#"{"accent":"copper"}"#;
         let replacement = br#"{"accent":"amber"}"#;
 
         write_archive(&archive, original);
         install_archive(&archive, &root, PackKind::Theme).expect("install original");
         write_archive(&archive, replacement);
-        let installed = install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
+        let installed =
+            install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
         let backup = installed.backup_path.expect("original version backup");
 
         let restored = restore_backup(&backup, &root, PackKind::Theme).expect("restore original");
@@ -747,14 +753,16 @@ mod tests {
             fs::read(restored.path.join("theme.json")).expect("read restored theme"),
             original
         );
-        let replacement_backup = restored.backup_path.expect("replacement retained as backup");
+        let replacement_backup = restored
+            .backup_path
+            .expect("replacement retained as backup");
         assert_eq!(
             fs::read(replacement_backup.join("theme.json")).expect("read replacement backup"),
             replacement
         );
 
-        let restored_again =
-            restore_backup(&replacement_backup, &root, PackKind::Theme).expect("restore replacement");
+        let restored_again = restore_backup(&replacement_backup, &root, PackKind::Theme)
+            .expect("restore replacement");
         assert_eq!(
             fs::read(restored_again.path.join("theme.json")).expect("read replacement"),
             replacement
@@ -783,23 +791,31 @@ mod tests {
                 }],
             };
             let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
-            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
-            writer.write_all(&serde_json::to_vec(&manifest).unwrap()).unwrap();
-            writer.start_file("theme.json", SimpleFileOptions::default()).unwrap();
+            writer
+                .start_file("manifest.json", SimpleFileOptions::default())
+                .unwrap();
+            writer
+                .write_all(&serde_json::to_vec(&manifest).unwrap())
+                .unwrap();
+            writer
+                .start_file("theme.json", SimpleFileOptions::default())
+                .unwrap();
             writer.write_all(contents).unwrap();
             fs::write(path, writer.finish().unwrap().into_inner()).unwrap();
         }
 
         let nonce = Uuid::now_v7();
         let root = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}"));
-        let archive = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}.phenoixpack"));
+        let archive =
+            std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}.phenoixpack"));
         let original = br#"{"accent":"copper"}"#;
         let replacement = br#"{"accent":"amber"}"#;
 
         write_archive(&archive, original);
         install_archive(&archive, &root, PackKind::Theme).expect("install original");
         write_archive(&archive, replacement);
-        let installed = install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
+        let installed =
+            install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
         let backup = installed.backup_path.expect("original backup");
         fs::write(backup.join("theme.json"), b"tampered").expect("tamper backup");
 
