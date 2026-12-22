@@ -40,20 +40,20 @@ impl AppSection {
 
 /// Render the shell. Navigation is owned by the application layer and changes only on click.
 pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
-    let bg = Color32::from_rgb(17, 17, 15);
-    let panel = Color32::from_rgb(24, 24, 22);
-    let elevated = Color32::from_rgb(32, 32, 29);
-    let border = Color32::from_rgb(52, 51, 47);
-    let text = Color32::from_rgb(233, 231, 225);
-    let muted = Color32::from_rgb(154, 151, 142);
-    let copper = Color32::from_rgb(196, 124, 61);
+    let bg = Color32::from_rgb(15, 13, 12);
+    let panel = Color32::from_rgb(24, 20, 18);
+    let elevated = Color32::from_rgb(39, 29, 23);
+    let border = Color32::from_rgb(58, 41, 32);
+    let text = Color32::from_rgb(245, 239, 230);
+    let muted = Color32::from_rgb(165, 154, 143);
+    let copper = Color32::from_rgb(255, 122, 26);
 
     ui.ctx().set_visuals(egui::Visuals::dark());
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(bg).inner_margin(16.0))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("PHENOIX").strong().size(17.0).color(text));
+                ui.label(RichText::new("PHOINEX").strong().size(17.0).color(text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new("EARLY DEVELOPMENT").small().color(muted));
                 });
@@ -83,7 +83,7 @@ pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
             ui.label(RichText::new(active.title()).color(text).size(22.0).strong());
             ui.add_space(4.0);
             ui.label(
-                RichText::new("External Windows tools and Phenoix-owned data only.")
+                RichText::new("External Windows tools and Phoinex-owned data only.")
                     .color(muted),
             );
             ui.add_space(16.0);
@@ -131,7 +131,7 @@ pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
                         ui.add_space(10.0);
                         for (name, status) in [
                             ("Frame Pacer", "Specification"),
-                            ("Phenoix Asset Packs", "Specification"),
+                            ("Phoinex Asset Packs", "Specification"),
                             ("Read-only FFlag Catalogue", "Specification"),
                             ("Audio Bus", "Specification"),
                             ("Screenshot Effects", "Specification"),
@@ -164,7 +164,7 @@ pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
                         ui.add_space(5.0);
                         ui.label(
                             RichText::new(
-                                "Later layers override only schema-approved Phenoix settings. Imported packs cannot run executable code.",
+                                "Later layers override only schema-approved Phoinex settings. Imported packs cannot run executable code.",
                             )
                             .color(muted),
                         );
@@ -189,7 +189,7 @@ pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
                         ui.add_space(10.0);
                         ui.label(RichText::new("Data location").color(muted));
                         ui.label(
-                            RichText::new("%LOCALAPPDATA%\\RobloxPhenoix\\")
+                            RichText::new("%LOCALAPPDATA%\\RobloxPhoinex\\")
                                 .family(FontFamily::Monospace)
                                 .color(text),
                         );

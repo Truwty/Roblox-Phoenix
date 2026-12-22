@@ -1,0 +1,101 @@
+name: Phoinex Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phoinex-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag matches workspace version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $manifest = Get-Content "Cargo.toml" -Raw
+          if ($manifest -notmatch '(?ms)^\[workspace\.package\]\s*version\s*=\s*"([^"]+)"') {
+            throw "Could not read workspace.package.version from Cargo.toml"
+          }
+          $expectedTag = "v$($Matches[1])"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Release tag $env:GITHUB_REF_NAME does not match $expectedTag"
+          }
+          Write-Host "Release version confirmed: $expectedTag"
+
+      - name: Confirm pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Test all workspace crates
+        run: cargo test --workspace --locked
+
+      - name: Build Phoinex release executable
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package portable distribution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
+          New-Item -ItemType Directory -Path $dist -Force | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/RobloxPhoinex.exe" (Join-Path $dist "RobloxPhoinex.exe")
+          Copy-Item "README.md","LICENSE","SECURITY.md","BUILDING.md" $dist
+          Copy-Item -Path "assets" -Destination $dist -Recurse
+          New-Item -ItemType File -Path (Join-Path $dist "portable.flag") -Force | Out-Null
+          $hash = (Get-FileHash (Join-Path $dist "RobloxPhoinex.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  RobloxPhoinex.exe" | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
+          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "RobloxPhoinex-windows-x64.zip") -Force
+
+      - name: Upload build artefacts to Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: RobloxPhoinex-windows-x64
+          path: |
+            dist/*
+            RobloxPhoinex-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Phoinex ${{ github.ref_name }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            dist/RobloxPhoinex.exe
+            dist/SHA256SUMS.txt
+            RobloxPhoinex-windows-x64.zip
+          body: |
+            ## ROBLOX PHOINEX ${{ github.ref_name }}
+
+            The first public native Windows x64 companion release.
+
+            **Distribution:** portable ZIP and standalone executable.
+            **Signing:** unsigned community build; no Authenticode publisher signature is included.
+
+            Verify the SHA-256 checksum in SHA256SUMS.txt before running the executable.
+
+            Created by **TruSnooze / Truwty**.
