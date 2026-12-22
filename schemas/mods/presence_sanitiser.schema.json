@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/presence_sanitiser.schema.json",
+  "title": "Activity Presence Sanitiser configuration",
+  "description": "Controls fields sent to the local Discord Rich Presence IPC endpoint.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "privacy": {
+      "type": "string",
+      "enum": [
+        "full",
+        "hide_server_link",
+        "hide_place_id",
+        "hidden"
+      ],
+      "default": "hide_server_link"
+    },
+    "show_place_name": {
+      "type": "boolean",
+      "default": true
+    },
+    "show_place_id": {
+      "type": "boolean",
+      "default": false
+    },
+    "show_account_username": {
+      "type": "boolean",
+      "default": false
+    },
+    "show_server_link": {
+      "type": "boolean",
+      "default": false
+    },
+    "clear_on_exit": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    }
+  },
+  "required": [
+    "enabled",
+    "privacy",
+    "show_place_name",
+    "show_place_id",
+    "show_account_username",
+    "show_server_link",
+    "clear_on_exit"
+  ]
+}
