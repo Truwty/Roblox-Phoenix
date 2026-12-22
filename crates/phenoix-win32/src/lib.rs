@@ -9,6 +9,8 @@ pub mod dpapi;
 pub mod filesystem;
 #[cfg(windows)]
 pub mod launcher;
+#[cfg(windows)]
+pub mod process;
 
 #[cfg(windows)]
 pub use windows_sys::Win32::Foundation::HANDLE;

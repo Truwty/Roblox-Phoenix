@@ -66,7 +66,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Screenshot Vault | Lists up to 500 images in one user-selected folder. | Basic gallery |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
-| RAM Parker | No Roblox process priority or memory controls are active. | Planned |
+| RAM Parker | Explicitly lowers the exact Roblox Player process to below-normal priority; restores the original value on normal close and leaves later manual changes untouched. | Basic priority control |
 | Modpack Profiles | Imports JSON-only data packs with size, path and SHA-256 checks; unsigned and never executed. | Basic importer |
 
 The table describes the current runtime, not the long-term design. See [MOD_CATALOG.md](MOD_CATALOG.md) for capability boundaries and remaining work.
@@ -87,13 +87,14 @@ The current app has usable local-first tools:
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
 - **Audio Bus shortcut:** open Windows per-app volume settings. Windows still controls the actual mixer values.
+- **RAM Parker:** optionally lower the official Roblox Player process to below-normal priority for the current session. The previous value is restored on normal Phenoix close; forced termination may require a manual reset in Task Manager.
 
 The app does not read Roblox passwords, cookies, tokens or private-server codes.
 ## 🛡️ Security-first by design
 
 The boundary is strict:
 
-- **No Hyperion / Byfron tampering.** No DLL injection, manual mapping, API hooking, process memory writes, debugger spoofing or kernel drivers.
+- **No Hyperion / Byfron tampering.** No DLL injection, manual mapping, API hooking, process memory access, debugger spoofing or kernel drivers. RAM Parker changes only the documented Windows process priority class after an explicit click.
 - **No Roblox client file replacement.** Texture packs and themes target Phenoix, the user's desktop or exported screenshot copies — never Roblox installation or game assets.
 - **No hidden authentication handling.** Phenoix does not read, import or store `.ROBLOSECURITY`, browser cookies, Roblox passwords or session tokens. Roblox sign-in remains in the official client/browser flow.
 - **No private server discovery or code handling.** Phenoix does not enumerate servers, extract live JobIds or collect private-server access codes.

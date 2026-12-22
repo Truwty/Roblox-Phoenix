@@ -1,6 +1,6 @@
 # Verification suite
 
-A production build is gated by three Windows verification tests. The first scaffold contains unit coverage for the rollback and redaction primitives; the end-to-end broker/UI lifecycle and ZIP exporter tests must be wired into the release harness before calling the application production-ready.
+The repository currently has unit coverage for local storage, data-pack validation, journal recovery, priority target matching and diagnostics redaction. The Windows live-process transition, broker/UI lifecycle and 50-cycle memory soak remain separate acceptance tests; a green unit-test run alone does not make this production-ready.
 
 ## Test A — 50-cycle memory soak
 
@@ -22,7 +22,13 @@ Use a temporary Phenoix-owned directory containing a byte-known baseline file. A
 
 The integration test in crates/phenoix-launch/tests/atomic_rollback.rs exercises the reverse-order rollback primitive. A separate Windows crash-injection test must terminate the broker after the journal flush and confirm startup recovery restores the same hashes.
 
-## Test C — secret and diagnostic ZIP redaction
+## Test C — reversible Roblox process priority
+
+On Windows, test with no Roblox Player running, then with the official RobloxPlayerBeta.exe running. The button must report no running client in the first case. In the second case, opt in, verify the process priority becomes BELOW_NORMAL, restore it, and verify its previous class returns. Change the priority manually after Phenoix lowers it; the restore action must leave that manual value untouched. Closing Phenoix normally must also restore any still-managed process. Do not test against a non-Roblox executable renamed to resemble the client.
+
+The unit tests cover exact executable-name matching. The live process transition remains a manual Windows acceptance test; forced termination cannot run Rust Drop cleanup.
+
+## Test D — secret and diagnostic ZIP redaction
 
 Feed synthetic values through the redaction pipeline:
 - auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;

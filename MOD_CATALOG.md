@@ -18,7 +18,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Screenshot Vault | One-level selected-folder image index, capped at 500 files. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
-| RAM Parker | Not implemented. |
+| RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
 | Modpack Profiles | Basic unsigned JSON-only data archive importer. |
 
 The configuration editor supports Base → Account → Game JSON-object merging. Before saving a layer it validates the resulting merged configuration against the feature's embedded JSON Schema and safety invariants. Account/Game overrides may be partial; the resolved result must satisfy all required properties. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
@@ -180,7 +180,9 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/ram_manager.schema.json. Defaults: mode="default", game_priority="unchanged", trim_broker_on_park=true, affinity="advisory_only". Permitted game priority values are unchanged or below_normal; above_normal/high/realtime are rejected. Affinity choices are recommendations only.
 
-**Execution:** attach a read-only process observer; optionally lower the Roblox process priority to BELOW_NORMAL only after a clear warning and explicit opt-in; record and restore its prior priority on exit; apply Job Object limits to Phenoix-owned companion workers, never blindly to the Roblox process; trim the Phenoix broker working set after UI worker exits. No process memory access, suspension or affinity mask is applied by default.
+**Current runtime:** the Modules page has an explicit opt-in action that enumerates the exact RobloxPlayerBeta.exe image, re-checks the full path after opening each PID, and lowers only that process to BELOW_NORMAL_PRIORITY_CLASS. It requests only PROCESS_QUERY_LIMITED_INFORMATION and PROCESS_SET_INFORMATION. The previous class is restored by the button or on normal Phenoix shutdown, but only if the current value is still the one Phenoix set. A forced Phenoix termination cannot run the cleanup; use Task Manager to restore the class in that unusual case.
+
+**Not implemented:** process monitoring, Job Object limits, broker working-set trimming and automatic priority restoration after a forced termination.
 
 **Failure/rollback:** OpenProcess denial or pre-existing job constraints leave the game untouched. If priority restore fails, record a warning and tell the user how to restore it in Task Manager. Do not retry repeatedly.
 
