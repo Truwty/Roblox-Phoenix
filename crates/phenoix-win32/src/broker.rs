@@ -54,7 +54,7 @@ use windows_sys::Win32::{
         WindowsAndMessaging::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
-            GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MB_ICONERROR,
+            GetWindowTextW, GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MB_ICONERROR,
             MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
             RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow, TPM_RIGHTBUTTON,
             TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
@@ -76,6 +76,10 @@ const ERROR_PIPE_CONNECTED_CODE: u32 = 535;
 const ERROR_NO_DATA_CODE: u32 = 232;
 const ERROR_PIPE_LISTENING_CODE: u32 = 536;
 const PIPE_CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
+const UI_STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
+const UI_STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const UI_WINDOW_TITLE: &str = "ROBLOX PHOINEX";
+const MAX_WORKER_ERROR_CHARS: usize = 2048;
 const PIPE_BUFFER_BYTES: u32 = 16 * 1024;
 static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(1);
 static BROKER_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -91,18 +95,26 @@ pub enum BrokerError {
     InvalidResponse,
     #[error("UI worker was not launched by the active Phenoix broker")]
     UntrustedWorker,
+    #[error("dashboard worker exited before creating its window ({status})")]
+    UiWorkerExited { status: String },
+    #[error("dashboard worker did not create its window within {timeout_seconds} seconds")]
+    UiStartupTimeout { timeout_seconds: u64 },
+    #[error("dashboard worker failed to initialise: {message}")]
+    UiWorkerStartupFailed { message: String },
 }
 
 #[derive(Default)]
 struct BrokerState {
     worker: Mutex<Option<Child>>,
     worker_nonce: Mutex<Option<String>>,
+    worker_startup_error: Mutex<Option<String>>,
     exiting: AtomicBool,
 }
 
 struct FindWindowContext {
     process_id: u32,
     window: isize,
+    title: Vec<u16>,
 }
 
 fn take_worker_nonce(expected: &mut Option<String>, provided: &str) -> bool {
@@ -638,6 +650,13 @@ fn handle_request(
                 (false, "Phenoix UI worker authentication failed.".to_owned())
             }
         }
+        BrokerCommand::WorkerFailed { message } => {
+            if state.record_worker_failure(client_process_id, &message) {
+                (true, "Dashboard startup failure recorded.".to_owned())
+            } else {
+                (false, "Dashboard failure report came from an unrecognised worker.".to_owned())
+            }
+        }
         BrokerCommand::Park => {
             state.park_ui();
             (true, "Phenoix UI parked.".to_owned())
@@ -668,8 +687,18 @@ impl BrokerState {
             .map_err(|_| BrokerError::Io(io::Error::other("UI worker state mutex is poisoned")))?;
         if let Some(child) = worker.as_mut() {
             if child.try_wait()?.is_none() {
-                focus_process_window(child.id());
-                return Ok(());
+                let process_id = child.id();
+                drop(worker);
+                return match wait_for_worker_window(self, process_id, UI_STARTUP_TIMEOUT) {
+                    Ok(hwnd) => {
+                        focus_window(hwnd);
+                        Ok(())
+                    }
+                    Err(error) => {
+                        self.stop_ui_worker(process_id);
+                        Err(error)
+                    }
+                };
             }
         }
         *worker = None;
@@ -682,24 +711,80 @@ impl BrokerState {
             })?;
             *expected = Some(nonce.clone());
         }
+        if let Ok(mut startup_error) = self.worker_startup_error.lock() {
+            *startup_error = None;
+        }
 
-        match Command::new(executable)
+        let child = match Command::new(executable)
             .arg("--ui")
             .arg("--parent-pid")
             .arg(std::process::id().to_string())
             .env("PHENOIX_WORKER_NONCE", &nonce)
             .spawn()
         {
-            Ok(child) => {
-                *worker = Some(child);
-                Ok(())
-            }
+            Ok(child) => child,
             Err(error) => {
                 if let Ok(mut expected) = self.worker_nonce.lock() {
                     *expected = None;
                 }
-                Err(BrokerError::Io(error))
+                return Err(BrokerError::Io(error));
             }
+        };
+
+        let process_id = child.id();
+        *worker = Some(child);
+        drop(worker);
+
+        match wait_for_worker_window(self, process_id, UI_STARTUP_TIMEOUT) {
+            Ok(hwnd) => {
+                focus_window(hwnd);
+                Ok(())
+            }
+            Err(error) => {
+                self.stop_ui_worker(process_id);
+                Err(error)
+            }
+        }
+    }
+
+    fn record_worker_failure(&self, client_process_id: u32, message: &str) -> bool {
+        if client_process_id == 0 {
+            return false;
+        }
+        let Ok(mut worker) = self.worker.lock() else {
+            return false;
+        };
+        let Some(child) = worker.as_mut() else {
+            return false;
+        };
+        if child.id() != client_process_id || child.try_wait().ok().flatten().is_some() {
+            return false;
+        }
+        drop(worker);
+
+        let message = message.chars().take(MAX_WORKER_ERROR_CHARS).collect::<String>();
+        let Ok(mut startup_error) = self.worker_startup_error.lock() else {
+            return false;
+        };
+        *startup_error = Some(message);
+        true
+    }
+
+    fn take_worker_failure(&self) -> Option<String> {
+        self.worker_startup_error.lock().ok()?.take()
+    }
+
+    fn stop_ui_worker(&self, process_id: u32) {
+        if let Ok(mut worker) = self.worker.lock() {
+            if worker.as_ref().is_some_and(|child| child.id() == process_id) {
+                if let Some(mut child) = worker.take() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+            }
+        }
+        if let Ok(mut expected) = self.worker_nonce.lock() {
+            *expected = None;
         }
     }
 
@@ -738,48 +823,95 @@ impl BrokerState {
     }
 }
 
+fn wait_for_worker_window(
+    state: &BrokerState,
+    process_id: u32,
+    timeout: Duration,
+) -> Result<HWND, BrokerError> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(message) = state.take_worker_failure() {
+            return Err(BrokerError::UiWorkerStartupFailed { message });
+        }
+        if let Some(hwnd) = find_process_window(process_id) {
+            return Ok(hwnd);
+        }
+
+        let status = {
+            let mut worker = state.worker.lock().map_err(|_| {
+                BrokerError::Io(io::Error::other("UI worker state mutex is poisoned"))
+            })?;
+            let child = worker
+                .as_mut()
+                .filter(|child| child.id() == process_id)
+                .ok_or_else(|| BrokerError::Io(io::Error::other("UI worker handle disappeared")))?;
+            child.try_wait()?
+        };
+        if let Some(status) = status {
+            return Err(BrokerError::UiWorkerExited {
+                status: status.to_string(),
+            });
+        }
+        if Instant::now() >= deadline {
+            return Err(BrokerError::UiStartupTimeout {
+                timeout_seconds: timeout.as_secs(),
+            });
+        }
+        thread::sleep(UI_STARTUP_POLL_INTERVAL);
+    }
+}
+
 fn focus_process_window(process_id: u32) {
-    focus_or_message_process_window(process_id, None);
+    if let Some(hwnd) = find_process_window(process_id) {
+        focus_window(hwnd);
+    }
+}
+
+fn focus_window(hwnd: HWND) {
+    // SAFETY: the window was enumerated and matched to the expected Phoinex worker process.
+    unsafe {
+        ShowWindow(hwnd, SW_RESTORE);
+        SetForegroundWindow(hwnd);
+    }
 }
 
 fn post_process_window_message(process_id: u32, message: u32) {
-    focus_or_message_process_window(process_id, Some(message));
+    if let Some(hwnd) = find_process_window(process_id) {
+        // SAFETY: the target HWND belongs to the current Phoinex UI worker.
+        unsafe { PostMessageW(hwnd, message, 0, 0) };
+    }
 }
 
-fn focus_or_message_process_window(process_id: u32, message: Option<u32>) {
+fn find_process_window(process_id: u32) -> Option<HWND> {
     let mut context = FindWindowContext {
         process_id,
         window: 0,
+        title: wide(UI_WINDOW_TITLE),
     };
     // SAFETY: context remains valid for the synchronous EnumWindows callback sequence.
     unsafe {
         EnumWindows(
-            Some(find_process_window),
+            Some(find_phenoix_window),
             (&mut context as *mut FindWindowContext) as LPARAM,
         );
     }
-    if context.window != 0 {
-        let hwnd = context.window as HWND;
-        if let Some(message) = message {
-            // SAFETY: the target HWND was enumerated and matched to the current worker PID.
-            unsafe { PostMessageW(hwnd, message, 0, 0) };
-        } else {
-            // SAFETY: the target HWND was enumerated and matched to the current worker PID.
-            unsafe {
-                ShowWindow(hwnd, SW_RESTORE);
-                SetForegroundWindow(hwnd);
-            }
-        }
-    }
+    (context.window != 0).then_some(context.window as HWND)
 }
 
-unsafe extern "system" fn find_process_window(hwnd: HWND, parameter: LPARAM) -> i32 {
+unsafe extern "system" fn find_phenoix_window(hwnd: HWND, parameter: LPARAM) -> i32 {
     // SAFETY: EnumWindows passes the same context pointer supplied by the caller.
     let context = unsafe { &mut *(parameter as *mut FindWindowContext) };
     let mut process_id = 0u32;
     // SAFETY: hwnd is supplied by EnumWindows and process_id is writable.
     unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
-    if process_id == context.process_id && unsafe { IsWindowVisible(hwnd) } != 0 {
+    if process_id != context.process_id || unsafe { IsWindowVisible(hwnd) } == 0 {
+        return 1;
+    }
+
+    let mut title = [0u16; 128];
+    // SAFETY: title is a writable UTF-16 buffer and hwnd is supplied by EnumWindows.
+    let length = unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32) };
+    if length > 0 && title[..length as usize] == context.title[..context.title.len() - 1] {
         context.window = hwnd as isize;
         0
     } else {
@@ -823,6 +955,20 @@ fn remove_tray_icon(hwnd: HWND) {
     unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
 }
 
+fn show_startup_error(hwnd: HWND, error: &BrokerError) {
+    let message = wide(&format!("Phoinex could not start its dashboard.\n\n{error}"));
+    let title = wide("Phoinex startup error");
+    // SAFETY: message and title remain alive for the duration of MessageBoxW.
+    unsafe {
+        MessageBoxW(
+            hwnd,
+            message.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        );
+    }
+}
+
 fn show_tray_menu(hwnd: HWND) {
     // SAFETY: CreatePopupMenu returns an owned menu handle or null.
     let menu = unsafe { CreatePopupMenu() };
@@ -858,7 +1004,9 @@ unsafe extern "system" fn window_proc(
             match lparam as u32 {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
                     if let Some(state) = BROKER_STATE.get() {
-                        let _ = state.open_ui();
+                        if let Err(error) = state.open_ui() {
+                            show_startup_error(hwnd, &error);
+                        }
                     }
                 }
                 WM_RBUTTONUP => show_tray_menu(hwnd),
@@ -870,7 +1018,9 @@ unsafe extern "system" fn window_proc(
             match (wparam & 0xffff) as usize {
                 COMMAND_OPEN => {
                     if let Some(state) = BROKER_STATE.get() {
-                        let _ = state.open_ui();
+                        if let Err(error) = state.open_ui() {
+                            show_startup_error(hwnd, &error);
+                        }
                     }
                 }
                 COMMAND_EXIT => {
