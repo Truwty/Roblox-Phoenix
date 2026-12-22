@@ -532,6 +532,21 @@ impl PhenoixApp {
         }
     }
 
+    fn load_feature_defaults(&mut self) {
+        match phenoix_mods::schemas::default_config(self.config_feature_id.trim()) {
+            Ok(defaults) => match serde_json::to_string_pretty(&defaults) {
+                Ok(json) => {
+                    self.config_json = json;
+                    self.config_error = None;
+                    self.config_preview = None;
+                    self.set_status("Loaded the feature's schema defaults.", false);
+                }
+                Err(error) => self.config_error = Some(error.to_string()),
+            },
+            Err(error) => self.config_error = Some(error.to_string()),
+        }
+    }
+
     fn save_feature_config(&mut self) {
         let feature_id = self.config_feature_id.trim().to_owned();
         let config = match serde_json::from_str::<serde_json::Value>(&self.config_json) {
@@ -593,6 +608,11 @@ impl PhenoixApp {
             return;
         };
         let resolved = store.resolve(feature_id, account_id, place_id);
+        if let Err(error) = phenoix_mods::schemas::validate_config(feature_id, &resolved) {
+            self.config_error = Some(error.to_string());
+            self.config_preview = None;
+            return;
+        }
         match serde_json::to_string_pretty(&resolved) {
             Ok(preview) => {
                 self.config_preview = Some(preview);
