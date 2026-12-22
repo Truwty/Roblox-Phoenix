@@ -7,7 +7,6 @@ license.workspace = true
 
 [dependencies]
 egui.workspace = true
-phenoix-core = { path = "../phenoix-core" }
 
 [lints]
 workspace = true
