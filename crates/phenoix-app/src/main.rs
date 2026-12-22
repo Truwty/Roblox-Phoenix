@@ -43,6 +43,11 @@ struct ScreenshotEntry {
 #[derive(Debug)]
 enum CatalogWorkerMessage {
     Discovered(Result<Vec<roblox_catalog::CatalogSort>, String>),
+    SortContent {
+        sort_id: String,
+        append: bool,
+        result: Result<roblox_catalog::CatalogSortPage, String>,
+    },
     Searched {
         query: String,
         append: bool,
@@ -652,13 +657,33 @@ impl PhoinexApp {
                     .map(|sort| sort.games.clone())
                     .unwrap_or_default();
 
+                let first_sort_id = discovery
+                    .as_ref()
+                    .ok()
+                    .and_then(|sorts| sorts.first())
+                    .map(|sort| sort.sort_id.clone());
                 let _ = sender.send(CatalogWorkerMessage::Discovered(discovery));
                 context.request_repaint();
 
-                if !first_sort_games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&first_sort_games, 80);
-                    let _ = sender.send(CatalogWorkerMessage::GameImages(images));
-                    context.request_repaint();
+                if let Some(sort_id) = first_sort_id {
+                    if let Ok(page) = roblox_catalog::get_sort_content(&sort_id, None) {
+                        let games = page.games.clone();
+                        let _ = sender.send(CatalogWorkerMessage::SortContent {
+                            sort_id,
+                            append: false,
+                            result: Ok(page),
+                        });
+                        context.request_repaint();
+                        if !games.is_empty() {
+                            let images = roblox_catalog::download_game_icons(&games, 80);
+                            let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                            context.request_repaint();
+                        }
+                    } else if !first_sort_games.is_empty() {
+                        let images = roblox_catalog::download_game_icons(&first_sort_games, 80);
+                        let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                        context.request_repaint();
+                    }
                 }
             });
 
@@ -667,6 +692,65 @@ impl PhoinexApp {
             self.catalog_error = Some(format!("Could not start the Roblox catalogue worker: {error}"));
         }
     }
+    fn start_catalog_sort_content(
+        &mut self,
+        index: usize,
+        page_token: Option<String>,
+        append: bool,
+        context: egui::Context,
+    ) {
+        let Some(sort) = self.catalog_sorts.get(index) else {
+            self.catalog_error = Some("That Roblox Discover category is no longer available.".to_owned());
+            return;
+        };
+        if self.catalog_loading {
+            return;
+        }
+
+        let sort_id = sort.sort_id.clone();
+        self.catalog_selected_sort = index;
+        self.catalog_is_search = false;
+        self.catalog_loading = true;
+        self.catalog_error = None;
+        if !append {
+            self.catalog_next_page = None;
+            self.catalog_games = sort.games.clone();
+        }
+
+        let sender = self.catalog_sender.clone();
+        let worker_sort_id = sort_id.clone();
+        let result = std::thread::Builder::new()
+            .name("phoinex-roblox-sort-content".to_owned())
+            .spawn(move || {
+                let result =
+                    roblox_catalog::get_sort_content(&worker_sort_id, page_token.as_deref());
+                let games = result
+                    .as_ref()
+                    .ok()
+                    .map(|page| page.games.clone())
+                    .unwrap_or_default();
+
+                let _ = sender.send(CatalogWorkerMessage::SortContent {
+                    sort_id: worker_sort_id,
+                    append,
+                    result,
+                });
+                context.request_repaint();
+
+                if !games.is_empty() {
+                    let images = roblox_catalog::download_game_icons(&games, 80);
+                    let _ = sender.send(CatalogWorkerMessage::GameImages(images));
+                    context.request_repaint();
+                }
+            });
+
+        if let Err(error) = result {
+            self.catalog_loading = false;
+            self.catalog_error =
+                Some(format!("Could not start the Roblox category request: {error}"));
+        }
+    }
+
     fn start_catalog_search(
         &mut self,
         page_token: Option<String>,
@@ -772,12 +856,50 @@ impl PhoinexApp {
                                     .first()
                                     .map(|sort| sort.games.clone())
                                     .unwrap_or_default();
+                                self.catalog_next_page = None;
                             }
-                            self.set_status("Roblox Discover catalogue loaded.", false);
+                            self.set_status("Roblox Discover categories loaded.", false);
                         }
                         Err(error) => {
                             self.catalog_error = Some(error);
                             self.set_status("Roblox Discover could not be loaded.", true);
+                        }
+                    }
+                }
+                Ok(CatalogWorkerMessage::SortContent {
+                    sort_id,
+                    append,
+                    result,
+                }) => {
+                    let selected_sort_matches = self
+                        .catalog_sorts
+                        .get(self.catalog_selected_sort)
+                        .is_some_and(|sort| sort.sort_id == sort_id);
+                    if !selected_sort_matches || self.catalog_is_search {
+                        continue;
+                    }
+                    match result {
+                        Ok(page) => {
+                            if append {
+                                for game in page.games {
+                                    if !self.catalog_games.iter().any(|existing| {
+                                        existing.universe_id == game.universe_id
+                                    }) {
+                                        self.catalog_games.push(game);
+                                    }
+                                }
+                            } else {
+                                self.catalog_games = page.games;
+                            }
+                            self.catalog_next_page = page.next_page_token;
+                            self.catalog_error = None;
+                            self.catalog_loading = false;
+                            self.set_status("Roblox Discover category loaded.", false);
+                        }
+                        Err(error) => {
+                            self.catalog_loading = false;
+                            self.catalog_error = Some(error);
+                            self.set_status("Roblox category could not be loaded.", true);
                         }
                     }
                 }
