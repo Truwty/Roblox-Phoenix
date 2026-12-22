@@ -12,6 +12,7 @@ impl eframe::App for PhenoixApp {
 }
 
 fn main() -> eframe::Result<()> {
+    let _initial_launch_state = phenoix_core::LaunchState::Idle;
     let _ = tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
         .try_init();
