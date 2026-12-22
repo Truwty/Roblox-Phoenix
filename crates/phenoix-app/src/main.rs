@@ -3516,7 +3516,7 @@ fn data_directory() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("RobloxPhoinex")
+        .join("RobloxPhenoix")
 }
 
 fn dirs_pictures() -> PathBuf {
