@@ -344,6 +344,99 @@ mod tests {
     use super::*;
 
     #[test]
+    fn archive_install_verifies_hashes_and_keeps_previous_pack_backup() {
+        use std::io::{Cursor, Write};
+        use zip::{write::SimpleFileOptions, ZipWriter};
+
+        fn write_archive(path: &Path, contents: &[u8]) {
+            let digest = format!("{:x}", Sha256::digest(contents));
+            let manifest = PackManifest {
+                format_version: 1,
+                id: "test-theme".to_owned(),
+                name: "Test Theme".to_owned(),
+                version: "1.0.0".to_owned(),
+                kind: PackKind::Theme,
+                files: vec![PackFile {
+                    path: "theme.json".to_owned(),
+                    size_bytes: contents.len() as u64,
+                    sha256: digest,
+                }],
+            };
+            let cursor = Cursor::new(Vec::<u8>::new());
+            let mut writer = ZipWriter::new(cursor);
+            writer
+                .start_file("manifest.json", SimpleFileOptions::default())
+                .expect("start manifest");
+            writer
+                .write_all(&serde_json::to_vec(&manifest).expect("manifest JSON"))
+                .expect("write manifest");
+            writer
+                .start_file("theme.json", SimpleFileOptions::default())
+                .expect("start theme");
+            writer.write_all(contents).expect("write theme");
+            let bytes = writer.finish().expect("finish archive").into_inner();
+            fs::write(path, bytes).expect("write archive file");
+        }
+
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-test-{nonce}"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-{nonce}.phenoixpack"));
+        let first_contents = br#"{"accent":"copper"}"#;
+        write_archive(&archive, first_contents);
+
+        let first = install_archive(&archive, &root, PackKind::Theme).expect("first import");
+        assert_eq!(fs::read(first.path.join("theme.json")).expect("read first"), first_contents);
+        assert!(first.backup_path.is_none());
+
+        let second_contents = br#"{"accent":"amber"}"#;
+        write_archive(&archive, second_contents);
+        let second = install_archive(&archive, &root, PackKind::Theme).expect("replace import");
+        let backup = second.backup_path.expect("previous pack backup retained");
+        assert_eq!(fs::read(backup.join("theme.json")).expect("read backup"), first_contents);
+        assert_eq!(fs::read(second.path.join("theme.json")).expect("read second"), second_contents);
+
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn archive_install_rejects_a_hash_mismatch() {
+        use std::io::{Cursor, Write};
+        use zip::{write::SimpleFileOptions, ZipWriter};
+
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-bad-{nonce}"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-bad-{nonce}.phenoixpack"));
+        let contents = br#"{"accent":"copper"}"#;
+        let manifest = PackManifest {
+            format_version: 1,
+            id: "bad-theme".to_owned(),
+            name: "Bad Theme".to_owned(),
+            version: "1.0.0".to_owned(),
+            kind: PackKind::Theme,
+            files: vec![PackFile {
+                path: "theme.json".to_owned(),
+                size_bytes: contents.len() as u64,
+                sha256: "0".repeat(64),
+            }],
+        };
+        let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
+        writer.start_file("manifest.json", SimpleFileOptions::default()).expect("start manifest");
+        writer.write_all(&serde_json::to_vec(&manifest).expect("manifest")).expect("write manifest");
+        writer.start_file("theme.json", SimpleFileOptions::default()).expect("start theme");
+        writer.write_all(contents).expect("write theme");
+        fs::write(&archive, writer.finish().expect("finish").into_inner()).expect("archive file");
+
+        assert!(matches!(
+            install_archive(&archive, &root, PackKind::Theme),
+            Err(PackError::HashMismatch)
+        ));
+        assert!(!root.join("themes").join("bad-theme").exists());
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn rejects_traversal_absolute_and_windows_drive_paths() {
         assert!(validate_relative_path("../outside.txt").is_err());
         assert!(validate_relative_path("/rooted/file.json").is_err());
