@@ -186,9 +186,8 @@ impl PhenoixApp {
         let thread_result = std::thread::Builder::new()
             .name("phenoix-network-probe".to_owned())
             .spawn(move || {
-                let results = phenoix_mods::network::probe_known_roblox_endpoints(
-                    Duration::from_millis(900),
-                );
+                let results =
+                    phenoix_mods::network::probe_known_roblox_endpoints(Duration::from_millis(900));
                 let _ = sender.send(results);
                 context.request_repaint();
             });
@@ -548,7 +547,10 @@ impl PhenoixApp {
 
     fn load_feature_config(&mut self) {
         let feature_id = self.config_feature_id.trim().to_owned();
-        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let account_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
         let place_id = self
             .launch_profiles
             .as_ref()
@@ -611,8 +613,13 @@ impl PhenoixApp {
             return;
         }
 
-        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
-        let place_id = self.launch_profiles.as_ref()
+        let account_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
+        let place_id = self
+            .launch_profiles
+            .as_ref()
             .and_then(LaunchProfileStore::active_profile)
             .map(|profile| profile.place_id);
         let defaults = match phenoix_mods::schemas::default_config(&feature_id) {
@@ -624,7 +631,8 @@ impl PhenoixApp {
         };
         let Some(store) = self.config_store.as_mut() else {
             self.config_error = Some(
-                self.config_storage_error.clone()
+                self.config_storage_error
+                    .clone()
                     .unwrap_or_else(|| "Configuration storage is unavailable.".to_owned()),
             );
             return;
@@ -698,7 +706,8 @@ impl PhenoixApp {
                 return;
             }
         };
-        let resolved = match store.resolve_with_defaults(feature_id, account_id, place_id, defaults) {
+        let resolved = match store.resolve_with_defaults(feature_id, account_id, place_id, defaults)
+        {
             Ok(value) => value,
             Err(error) => {
                 self.config_error = Some(error.to_string());

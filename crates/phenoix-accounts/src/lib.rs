@@ -528,7 +528,6 @@ impl ConfigProfileStore {
         self.persist()
     }
 
-
     /// Returns the stored object for one scope without applying inheritance.
     /// Missing layers resolve to an empty JSON object.
     pub fn get_layer(
@@ -543,16 +542,24 @@ impl ConfigProfileStore {
             ConfigScope::Base => self.document.base.get(feature_id),
             ConfigScope::Account => {
                 let id = account_id.ok_or(ConfigProfileError::MissingAccount)?;
-                self.document.accounts.get(&id).and_then(|items| items.get(feature_id))
+                self.document
+                    .accounts
+                    .get(&id)
+                    .and_then(|items| items.get(feature_id))
             }
             ConfigScope::Game => {
-                let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
-                self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id))
+                let id = place_id
+                    .filter(|id| *id > 0)
+                    .ok_or(ConfigProfileError::MissingGame)?;
+                self.document
+                    .games
+                    .get(&id.to_string())
+                    .and_then(|items| items.get(feature_id))
             }
         };
-        Ok(value.cloned().unwrap_or_else(|| {
-            serde_json::Value::Object(serde_json::Map::new())
-        }))
+        Ok(value
+            .cloned()
+            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new())))
     }
 
     /// Resolves the full Base → Account → Game object with one proposed layer applied.
@@ -601,7 +608,9 @@ impl ConfigProfileStore {
         }
 
         let game_layer = if scope == ConfigScope::Game {
-            let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
+            let id = place_id
+                .filter(|id| *id > 0)
+                .ok_or(ConfigProfileError::MissingGame)?;
             let _ = id;
             Some(&override_config)
         } else {
@@ -640,12 +649,22 @@ impl ConfigProfileStore {
             merge_json(&mut resolved, config.clone());
         }
         if let Some(id) = account_id {
-            if let Some(config) = self.document.accounts.get(&id).and_then(|items| items.get(feature_id)) {
+            if let Some(config) = self
+                .document
+                .accounts
+                .get(&id)
+                .and_then(|items| items.get(feature_id))
+            {
                 merge_json(&mut resolved, config.clone());
             }
         }
         if let Some(id) = place_id.filter(|id| *id > 0) {
-            if let Some(config) = self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id)) {
+            if let Some(config) = self
+                .document
+                .games
+                .get(&id.to_string())
+                .and_then(|items| items.get(feature_id))
+            {
                 merge_json(&mut resolved, config.clone());
             }
         }
@@ -689,7 +708,10 @@ impl ConfigProfileStore {
             Some(&override_config)
         } else {
             account_id.and_then(|id| {
-                self.document.accounts.get(&id).and_then(|items| items.get(feature_id))
+                self.document
+                    .accounts
+                    .get(&id)
+                    .and_then(|items| items.get(feature_id))
             })
         };
         if let Some(config) = account_config {
@@ -703,7 +725,10 @@ impl ConfigProfileStore {
             Some(&override_config)
         } else {
             place_id.filter(|id| *id > 0).and_then(|id| {
-                self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id))
+                self.document
+                    .games
+                    .get(&id.to_string())
+                    .and_then(|items| items.get(feature_id))
             })
         };
         if let Some(config) = game_config {
@@ -747,17 +772,27 @@ impl ConfigProfileStore {
 
         if scope == ConfigScope::Base {
             merge_json(&mut complete_base, config);
-            self.document.base.insert(feature_id.to_owned(), complete_base);
+            self.document
+                .base
+                .insert(feature_id.to_owned(), complete_base);
         } else {
-            self.document.base.insert(feature_id.to_owned(), complete_base);
+            self.document
+                .base
+                .insert(feature_id.to_owned(), complete_base);
             match scope {
                 ConfigScope::Account => {
-                    self.document.accounts.entry(account_id.expect("validated above"))
-                        .or_default().insert(feature_id.to_owned(), config);
+                    self.document
+                        .accounts
+                        .entry(account_id.expect("validated above"))
+                        .or_default()
+                        .insert(feature_id.to_owned(), config);
                 }
                 ConfigScope::Game => {
-                    self.document.games.entry(place_id.expect("validated above").to_string())
-                        .or_default().insert(feature_id.to_owned(), config);
+                    self.document
+                        .games
+                        .entry(place_id.expect("validated above").to_string())
+                        .or_default()
+                        .insert(feature_id.to_owned(), config);
                 }
                 ConfigScope::Base => unreachable!("handled above"),
             }
@@ -929,11 +964,15 @@ mod tests {
             serde_json::json!({"target":144,"telemetry":{"enabled":true,"window":240}})
         );
         assert_eq!(
-            reopened.get_layer(ConfigScope::Account, Some(account), None, "frame_pacer").expect("get account layer"),
+            reopened
+                .get_layer(ConfigScope::Account, Some(account), None, "frame_pacer")
+                .expect("get account layer"),
             serde_json::json!({"telemetry":{"window":240}})
         );
         assert_eq!(
-            reopened.get_layer(ConfigScope::Base, None, None, "missing_feature").expect("empty layer"),
+            reopened
+                .get_layer(ConfigScope::Base, None, None, "missing_feature")
+                .expect("empty layer"),
             serde_json::json!({})
         );
         assert_eq!(
@@ -967,17 +1006,21 @@ mod tests {
         let store = ConfigProfileStore::open(&path).expect("open");
         let account = Uuid::now_v7();
         let defaults = serde_json::json!({"enabled":false,"target":120});
-        let candidate = store.resolve_with_defaults_override(
-            ConfigScope::Account,
-            Some(account),
-            None,
-            "frame_pacer",
-            defaults,
-            serde_json::json!({"target":144}),
-        ).expect("candidate");
+        let candidate = store
+            .resolve_with_defaults_override(
+                ConfigScope::Account,
+                Some(account),
+                None,
+                "frame_pacer",
+                defaults,
+                serde_json::json!({"target":144}),
+            )
+            .expect("candidate");
         assert_eq!(candidate, serde_json::json!({"enabled":false,"target":144}));
         assert_eq!(
-            store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
+            store
+                .get_layer(ConfigScope::Base, None, None, "frame_pacer")
+                .expect("base"),
             serde_json::json!({})
         );
         let _ = fs::remove_file(path);
@@ -988,11 +1031,32 @@ mod tests {
         let path = temp_file();
         let mut store = ConfigProfileStore::open(&path).expect("open");
         let account = Uuid::now_v7();
-        store.save(ConfigScope::Base, None, None, "frame_pacer", serde_json::json!({"target":90}))
+        store
+            .save(
+                ConfigScope::Base,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!({"target":90}),
+            )
             .expect("base");
-        store.save(ConfigScope::Account, Some(account), None, "frame_pacer", serde_json::json!({"telemetry":{"window":240}}))
+        store
+            .save(
+                ConfigScope::Account,
+                Some(account),
+                None,
+                "frame_pacer",
+                serde_json::json!({"telemetry":{"window":240}}),
+            )
             .expect("account");
-        store.save(ConfigScope::Game, None, Some(1818), "frame_pacer", serde_json::json!({"target":165}))
+        store
+            .save(
+                ConfigScope::Game,
+                None,
+                Some(1818),
+                "frame_pacer",
+                serde_json::json!({"target":165}),
+            )
             .expect("game");
         let resolved = store.resolve_with_defaults(
             "frame_pacer",
@@ -1011,22 +1075,26 @@ mod tests {
     fn candidate_resolution_fills_missing_base_defaults_before_overlays() {
         let path = temp_file();
         let mut store = ConfigProfileStore::open(&path).expect("open");
-        store.save(
-            ConfigScope::Base,
-            None,
-            None,
-            "frame_pacer",
-            serde_json::json!({"target":120}),
-        ).expect("legacy partial base");
+        store
+            .save(
+                ConfigScope::Base,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!({"target":120}),
+            )
+            .expect("legacy partial base");
         let account = Uuid::now_v7();
-        let candidate = store.resolve_with_defaults_override(
-            ConfigScope::Account,
-            Some(account),
-            None,
-            "frame_pacer",
-            serde_json::json!({"enabled":false,"target":60}),
-            serde_json::json!({"target":144}),
-        ).expect("candidate");
+        let candidate = store
+            .resolve_with_defaults_override(
+                ConfigScope::Account,
+                Some(account),
+                None,
+                "frame_pacer",
+                serde_json::json!({"enabled":false,"target":60}),
+                serde_json::json!({"target":144}),
+            )
+            .expect("candidate");
         assert_eq!(candidate, serde_json::json!({"enabled":false,"target":144}));
         let _ = fs::remove_file(path);
     }
@@ -1035,16 +1103,20 @@ mod tests {
     fn base_save_merges_schema_defaults_with_user_values() {
         let path = temp_file();
         let mut store = ConfigProfileStore::open(&path).expect("open");
-        store.save_layer_with_defaults(
-            ConfigScope::Base,
-            None,
-            None,
-            "frame_pacer",
-            serde_json::json!({"enabled":false,"target":60}),
-            serde_json::json!({"target":144}),
-        ).expect("base save");
+        store
+            .save_layer_with_defaults(
+                ConfigScope::Base,
+                None,
+                None,
+                "frame_pacer",
+                serde_json::json!({"enabled":false,"target":60}),
+                serde_json::json!({"target":144}),
+            )
+            .expect("base save");
         assert_eq!(
-            store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
+            store
+                .get_layer(ConfigScope::Base, None, None, "frame_pacer")
+                .expect("base"),
             serde_json::json!({"enabled":false,"target":144})
         );
         let _ = fs::remove_file(path);
@@ -1055,14 +1127,16 @@ mod tests {
         let path = temp_file();
         let mut store = ConfigProfileStore::open(&path).expect("open");
         let account = Uuid::now_v7();
-        store.save_layer_with_defaults(
-            ConfigScope::Account,
-            Some(account),
-            None,
-            "frame_pacer",
-            serde_json::json!({"enabled":false,"target":120}),
-            serde_json::json!({"target":144}),
-        ).expect("atomic save");
+        store
+            .save_layer_with_defaults(
+                ConfigScope::Account,
+                Some(account),
+                None,
+                "frame_pacer",
+                serde_json::json!({"enabled":false,"target":120}),
+                serde_json::json!({"target":144}),
+            )
+            .expect("atomic save");
         assert_eq!(
             store.resolve("frame_pacer", Some(account), None),
             serde_json::json!({"enabled":false,"target":144})

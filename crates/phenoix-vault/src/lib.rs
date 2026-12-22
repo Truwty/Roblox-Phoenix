@@ -152,8 +152,12 @@ mod tests {
     fn vault_replaces_an_existing_encrypted_record() {
         let root = std::env::temp_dir().join(format!("phenoix-vault-{}", uuid::Uuid::now_v7()));
         let vault = DpapiFileVault::new(root.clone()).expect("create vault");
-        vault.store("bookmark", &SecretBox::new(b"first".to_vec())).expect("store first");
-        vault.store("bookmark", &SecretBox::new(b"second".to_vec())).expect("replace record");
+        vault
+            .store("bookmark", &SecretBox::new(b"first".to_vec()))
+            .expect("store first");
+        vault
+            .store("bookmark", &SecretBox::new(b"second".to_vec()))
+            .expect("replace record");
         let recovered = vault.retrieve("bookmark").expect("retrieve second");
         assert_eq!(recovered.expose(), b"second");
         let _ = std::fs::remove_dir_all(root);

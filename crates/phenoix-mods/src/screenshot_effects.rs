@@ -166,8 +166,14 @@ mod tests {
 
     #[test]
     fn oversized_image_dimensions_are_rejected_before_decode() {
-        assert!(matches!(validate_dimensions(9000, 9000), Err(ScreenshotEffectError::TooLarge)));
-        assert!(matches!(validate_dimensions(0, 20), Err(ScreenshotEffectError::TooLarge)));
+        assert!(matches!(
+            validate_dimensions(9000, 9000),
+            Err(ScreenshotEffectError::TooLarge)
+        ));
+        assert!(matches!(
+            validate_dimensions(0, 20),
+            Err(ScreenshotEffectError::TooLarge)
+        ));
         assert!(validate_dimensions(1920, 1080).is_ok());
     }
 

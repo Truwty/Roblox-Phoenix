@@ -3,20 +3,18 @@
 
 //! Narrow Windows filesystem helpers for crash-safe same-volume replacement.
 
-use std::{
-    io,
-    iter::once,
-    os::windows::ffi::OsStrExt,
-    path::Path,
-};
+use std::{io, iter::once, os::windows::ffi::OsStrExt, path::Path};
 use windows_sys::Win32::Storage::FileSystem::{
-    MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
 
 fn path_to_wide(path: &Path) -> io::Result<Vec<u16>> {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(once(0)).collect();
     if wide[..wide.len().saturating_sub(1)].contains(&0) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "path contains a NUL character"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "path contains a NUL character",
+        ));
     }
     Ok(wide)
 }
@@ -51,7 +49,13 @@ mod tests {
 
     #[test]
     fn replacement_overwrites_existing_file_and_removes_staging_file() {
-        let root = std::env::temp_dir().join(format!("phenoix-replace-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
+        let root = std::env::temp_dir().join(format!(
+            "phenoix-replace-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
         fs::create_dir_all(&root).expect("create temp directory");
         let source = root.join("staged.tmp");
         let destination = root.join("record.dpapi");
@@ -59,7 +63,10 @@ mod tests {
         fs::write(&destination, b"old encrypted record").expect("write destination");
 
         replace_file_atomically(&source, &destination).expect("replace existing file");
-        assert_eq!(fs::read(&destination).expect("read destination"), b"new encrypted record");
+        assert_eq!(
+            fs::read(&destination).expect("read destination"),
+            b"new encrypted record"
+        );
         assert!(!source.exists());
 
         let _ = fs::remove_dir_all(root);
@@ -67,14 +74,23 @@ mod tests {
 
     #[test]
     fn replacement_creates_destination_when_missing() {
-        let root = std::env::temp_dir().join(format!("phenoix-replace-new-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
+        let root = std::env::temp_dir().join(format!(
+            "phenoix-replace-new-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
         fs::create_dir_all(&root).expect("create temp directory");
         let source = root.join("staged.tmp");
         let destination = root.join("record.dpapi");
         fs::write(&source, b"encrypted record").expect("write source");
 
         replace_file_atomically(&source, &destination).expect("replace missing file");
-        assert_eq!(fs::read(&destination).expect("read destination"), b"encrypted record");
+        assert_eq!(
+            fs::read(&destination).expect("read destination"),
+            b"encrypted record"
+        );
 
         let _ = fs::remove_dir_all(root);
     }

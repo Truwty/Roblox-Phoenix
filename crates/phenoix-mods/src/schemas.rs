@@ -7,18 +7,54 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub static EMBEDDED_SCHEMAS: [(&str, &[u8]); 12] = [
-    ("frame_pacer", include_bytes!("../../../schemas/mods/frame_pacer.schema.json")),
-    ("asset_pack_manager", include_bytes!("../../../schemas/mods/asset_pack_manager.schema.json")),
-    ("fflag_catalog", include_bytes!("../../../schemas/mods/fflag_catalog.schema.json")),
-    ("audio_bus", include_bytes!("../../../schemas/mods/audio_bus.schema.json")),
-    ("screenshot_effects", include_bytes!("../../../schemas/mods/screenshot_effects.schema.json")),
-    ("input_guard", include_bytes!("../../../schemas/mods/input_guard.schema.json")),
-    ("presence_sanitiser", include_bytes!("../../../schemas/mods/presence_sanitiser.schema.json")),
-    ("screenshot_vault", include_bytes!("../../../schemas/mods/screenshot_vault.schema.json")),
-    ("network_helper", include_bytes!("../../../schemas/mods/network_helper.schema.json")),
-    ("crash_forensics", include_bytes!("../../../schemas/mods/crash_forensics.schema.json")),
-    ("ram_manager", include_bytes!("../../../schemas/mods/ram_manager.schema.json")),
-    ("modpack_profiles", include_bytes!("../../../schemas/mods/modpack_profiles.schema.json")),
+    (
+        "frame_pacer",
+        include_bytes!("../../../schemas/mods/frame_pacer.schema.json"),
+    ),
+    (
+        "asset_pack_manager",
+        include_bytes!("../../../schemas/mods/asset_pack_manager.schema.json"),
+    ),
+    (
+        "fflag_catalog",
+        include_bytes!("../../../schemas/mods/fflag_catalog.schema.json"),
+    ),
+    (
+        "audio_bus",
+        include_bytes!("../../../schemas/mods/audio_bus.schema.json"),
+    ),
+    (
+        "screenshot_effects",
+        include_bytes!("../../../schemas/mods/screenshot_effects.schema.json"),
+    ),
+    (
+        "input_guard",
+        include_bytes!("../../../schemas/mods/input_guard.schema.json"),
+    ),
+    (
+        "presence_sanitiser",
+        include_bytes!("../../../schemas/mods/presence_sanitiser.schema.json"),
+    ),
+    (
+        "screenshot_vault",
+        include_bytes!("../../../schemas/mods/screenshot_vault.schema.json"),
+    ),
+    (
+        "network_helper",
+        include_bytes!("../../../schemas/mods/network_helper.schema.json"),
+    ),
+    (
+        "crash_forensics",
+        include_bytes!("../../../schemas/mods/crash_forensics.schema.json"),
+    ),
+    (
+        "ram_manager",
+        include_bytes!("../../../schemas/mods/ram_manager.schema.json"),
+    ),
+    (
+        "modpack_profiles",
+        include_bytes!("../../../schemas/mods/modpack_profiles.schema.json"),
+    ),
 ];
 
 #[derive(Debug, Error)]
@@ -119,8 +155,14 @@ fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), Schem
     }
 
     if let Some(text) = value.as_str() {
-        if schema.get("minLength").and_then(Value::as_u64).is_some_and(|min| text.chars().count() < min as usize)
-            || schema.get("maxLength").and_then(Value::as_u64).is_some_and(|max| text.chars().count() > max as usize)
+        if schema
+            .get("minLength")
+            .and_then(Value::as_u64)
+            .is_some_and(|min| text.chars().count() < min as usize)
+            || schema
+                .get("maxLength")
+                .and_then(Value::as_u64)
+                .is_some_and(|max| text.chars().count() > max as usize)
         {
             return invalid(path);
         }
@@ -130,8 +172,14 @@ fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), Schem
     }
 
     if let Some(array) = value.as_array() {
-        if schema.get("minItems").and_then(Value::as_u64).is_some_and(|min| array.len() < min as usize)
-            || schema.get("maxItems").and_then(Value::as_u64).is_some_and(|max| array.len() > max as usize)
+        if schema
+            .get("minItems")
+            .and_then(Value::as_u64)
+            .is_some_and(|min| array.len() < min as usize)
+            || schema
+                .get("maxItems")
+                .and_then(Value::as_u64)
+                .is_some_and(|max| array.len() > max as usize)
         {
             return invalid(path);
         }
@@ -176,7 +224,8 @@ fn matches_type(expected: &Value, value: &Value) -> bool {
     if let Some(name) = expected.as_str() {
         return check(name);
     }
-    expected.as_array()
+    expected
+        .as_array()
         .is_some_and(|names| names.iter().filter_map(Value::as_str).any(check))
 }
 
@@ -189,11 +238,16 @@ fn valid_host_pattern(value: &str) -> bool {
                 && label.len() <= 63
                 && !label.starts_with('-')
                 && !label.ends_with('-')
-                && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         })
 }
 
-fn validate_safety_invariants(feature_id: &str, config: &Value) -> Result<(), SchemaValidationError> {
+fn validate_safety_invariants(
+    feature_id: &str,
+    config: &Value,
+) -> Result<(), SchemaValidationError> {
     let forbidden_true: &[&str] = match feature_id {
         "fflag_catalog" => &["writes_to_roblox"],
         "network_helper" => &["auto_hop"],

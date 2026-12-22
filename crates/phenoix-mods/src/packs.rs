@@ -580,7 +580,8 @@ mod tests {
         use std::os::windows::fs::symlink_dir;
 
         let root = std::env::temp_dir().join(format!("phenoix-pack-link-root-{}", Uuid::now_v7()));
-        let outside = std::env::temp_dir().join(format!("phenoix-pack-link-out-{}", Uuid::now_v7()));
+        let outside =
+            std::env::temp_dir().join(format!("phenoix-pack-link-out-{}", Uuid::now_v7()));
         fs::create_dir_all(&root).expect("root");
         fs::create_dir_all(&outside).expect("outside");
         let redirected = root.join("themes");
