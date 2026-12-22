@@ -11,9 +11,9 @@ use phenoix_diag::export::{ExportText, build_redacted_zip};
 #[cfg(windows)]
 use phenoix_ipc::BrokerCommand;
 use phenoix_launch::recover_incomplete_transactions;
-use std::collections::{HashMap, HashSet};
 #[cfg(windows)]
 use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -629,7 +629,6 @@ impl PhoinexApp {
         }
     }
 
-
     fn load_cached_catalog_images(&mut self, context: &egui::Context) {
         const MAX_CACHED_IMAGE_BYTES: u64 = 2 * 1024 * 1024;
         let cache_dir = self.data_dir.join("catalog-cache");
@@ -665,7 +664,8 @@ impl PhoinexApp {
             let Ok(metadata) = fs::metadata(&path) else {
                 continue;
             };
-            if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_CACHED_IMAGE_BYTES {
+            if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_CACHED_IMAGE_BYTES
+            {
                 continue;
             }
             let Ok(bytes) = fs::read(&path) else {
@@ -676,10 +676,7 @@ impl PhoinexApp {
             };
             let rgba = decoded.to_rgba8();
             let dimensions = [rgba.width() as usize, rgba.height() as usize];
-            let color_image = egui::ColorImage::from_rgba_unmultiplied(
-                dimensions,
-                rgba.as_raw(),
-            );
+            let color_image = egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
             let texture = context.load_texture(
                 format!("roblox-{prefix}-icon-{id}"),
                 color_image,
@@ -752,7 +749,9 @@ impl PhoinexApp {
 
         if let Err(error) = result {
             self.catalog_loading = false;
-            self.catalog_error = Some(format!("Could not start the Roblox catalogue worker: {error}"));
+            self.catalog_error = Some(format!(
+                "Could not start the Roblox catalogue worker: {error}"
+            ));
         }
     }
     fn start_catalog_sort_content(
@@ -763,7 +762,8 @@ impl PhoinexApp {
         context: egui::Context,
     ) {
         let Some(sort) = self.catalog_sorts.get(index) else {
-            self.catalog_error = Some("That Roblox Discover category is no longer available.".to_owned());
+            self.catalog_error =
+                Some("That Roblox Discover category is no longer available.".to_owned());
             return;
         };
         if self.catalog_loading {
@@ -809,8 +809,9 @@ impl PhoinexApp {
 
         if let Err(error) = result {
             self.catalog_loading = false;
-            self.catalog_error =
-                Some(format!("Could not start the Roblox category request: {error}"));
+            self.catalog_error = Some(format!(
+                "Could not start the Roblox category request: {error}"
+            ));
         }
     }
 
@@ -866,7 +867,6 @@ impl PhoinexApp {
             self.catalog_error = Some(format!("Could not start Roblox search: {error}"));
         }
     }
-
 
     fn start_saved_place_images(&mut self, place_ids: Vec<u64>, context: egui::Context) {
         let missing = place_ids
@@ -931,9 +931,11 @@ impl PhoinexApp {
                         Ok(page) => {
                             if append {
                                 for game in page.games {
-                                    if !self.catalog_games.iter().any(|existing| {
-                                        existing.universe_id == game.universe_id
-                                    }) {
+                                    if !self
+                                        .catalog_games
+                                        .iter()
+                                        .any(|existing| existing.universe_id == game.universe_id)
+                                    {
                                         self.catalog_games.push(game);
                                     }
                                 }
@@ -960,9 +962,11 @@ impl PhoinexApp {
                     Ok(page) => {
                         if append {
                             for game in page.games {
-                                if !self.catalog_games.iter().any(|existing| {
-                                    existing.universe_id == game.universe_id
-                                }) {
+                                if !self
+                                    .catalog_games
+                                    .iter()
+                                    .any(|existing| existing.universe_id == game.universe_id)
+                                {
                                     self.catalog_games.push(game);
                                 }
                             }
@@ -991,10 +995,8 @@ impl PhoinexApp {
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
-                            let color_image = egui::ColorImage::from_rgba_unmultiplied(
-                                dimensions,
-                                rgba.as_raw(),
-                            );
+                            let color_image =
+                                egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
                             let texture = context.load_texture(
                                 format!("roblox-game-icon-{}", image.target_id),
                                 color_image,
@@ -4355,10 +4357,7 @@ impl PhoinexApp {
                         card.set_min_height(170.0);
                         card.horizontal(|body| {
                             if let Some(texture) = image {
-                                body.add(egui::Image::new((
-                                    texture.id(),
-                                    egui::vec2(86.0, 86.0),
-                                )));
+                                body.add(egui::Image::new((texture.id(), egui::vec2(86.0, 86.0))));
                             } else {
                                 body.allocate_ui_with_layout(
                                     egui::vec2(86.0, 86.0),
@@ -4678,8 +4677,7 @@ impl PhoinexApp {
                         .show(cards, |card| {
                             card.set_min_width(218.0);
                             card.set_min_height(160.0);
-                            let saved_icon =
-                                self.saved_game_images.get(&profile.place_id).cloned();
+                            let saved_icon = self.saved_game_images.get(&profile.place_id).cloned();
                             card.horizontal(|content| {
                                 if let Some(texture) = saved_icon {
                                     content.add(egui::Image::new((
