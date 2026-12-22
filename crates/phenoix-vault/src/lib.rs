@@ -108,7 +108,9 @@ impl SecretVault for DpapiFileVault {
         }
         drop(file);
 
-        if let Err(error) = std::fs::rename(&temporary, &destination) {
+        if let Err(error) =
+            phenoix_win32::filesystem::replace_file_atomically(&temporary, &destination)
+        {
             let _ = std::fs::remove_file(&temporary);
             return Err(VaultError::Io(error));
         }
@@ -139,5 +141,21 @@ impl SecretVault for DpapiFileVault {
     fn delete(&self, id: &str) -> Result<(), VaultError> {
         std::fs::remove_file(self.file_path(id)?)?;
         Ok(())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vault_replaces_an_existing_encrypted_record() {
+        let root = std::env::temp_dir().join(format!("phenoix-vault-{}", uuid::Uuid::now_v7()));
+        let vault = DpapiFileVault::new(root.clone()).expect("create vault");
+        vault.store("bookmark", &SecretBox::new(b"first".to_vec())).expect("store first");
+        vault.store("bookmark", &SecretBox::new(b"second".to_vec())).expect("replace record");
+        let recovered = vault.retrieve("bookmark").expect("retrieve second");
+        assert_eq!(recovered.expose(), b"second");
+        let _ = std::fs::remove_dir_all(root);
     }
 }
