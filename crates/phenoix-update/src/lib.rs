@@ -222,8 +222,8 @@ fn download_verified_payload(
             }
         }
 
-        let body_limit = usize::try_from(manifest.exe_size)
-            .map_err(|_| UpdateError::ExecutableTooLarge)?
+        let body_limit = manifest
+            .exe_size
             .checked_add(1)
             .ok_or(UpdateError::ExecutableTooLarge)?;
         let (_, body) = final_response.into_parts();
