@@ -1,6 +1,6 @@
 name: Windows x64 CI
 
-# Serialize main-branch lockfile/format publication to avoid competing pushes.
+# Keep a single Windows build active per ref; superseded pending runs may be replaced.
 concurrency:
   group: windows-ci-${{ github.ref }}
   cancel-in-progress: false
@@ -12,7 +12,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -31,36 +31,8 @@ jobs:
           cargo --version
           rustup target add x86_64-pc-windows-msvc
 
-      - name: Check Rust formatting on pull requests
-        if: github.event_name == 'pull_request'
+      - name: Check Rust formatting
         run: cargo fmt --all -- --check
-
-      - name: Format Rust sources on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: cargo fmt --all
-
-      - name: Publish formatting-only commit
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            git commit -m "chore: apply rustfmt"
-            if ($LASTEXITCODE -ne 0) { throw "Could not create formatting commit." }
-            git fetch origin main
-            if ($LASTEXITCODE -ne 0) { throw "Could not fetch latest main." }
-            git merge-base --is-ancestor origin/main HEAD
-            if ($LASTEXITCODE -eq 0) {
-              git push origin HEAD:main
-              if ($LASTEXITCODE -ne 0) { throw "Could not publish formatting commit." }
-            } else {
-              Write-Host "main advanced during this run; skipping formatter push. Tests and build still run on this source tree."
-              exit 0
-            }
-          }
 
       - name: Test all workspace crates
         run: cargo test --workspace --locked
