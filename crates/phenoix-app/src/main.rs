@@ -435,7 +435,10 @@ impl PhenoixApp {
             Ok(diff) => {
                 self.fflag_error = None;
                 self.set_status(
-                    format!("Snapshot comparison complete: {} changed keys.", diff.total_changes),
+                    format!(
+                        "Snapshot comparison complete: {} changed keys.",
+                        diff.total_changes
+                    ),
                     false,
                 );
                 self.fflag_diff = Some(diff);
