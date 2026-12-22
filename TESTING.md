@@ -1,0 +1,46 @@
+# Verification suite
+
+A production build is gated by three Windows verification tests. The first scaffold contains unit coverage for the rollback and redaction primitives; the end-to-end broker/UI lifecycle and ZIP exporter tests must be wired into the release harness before calling the application production-ready.
+
+## Test A — 50-cycle memory soak
+
+Run on physical Windows 10 and Windows 11 x64 machines, both after a clean boot and after a warm-up. Launch the broker, open the UI worker, park it, and repeat 50 times. The harness must sample PROCESS_MEMORY_COUNTERS_EX with GetProcessMemoryInfo after each state settles.
+
+Acceptance:
+- UI open combined broker + UI worker working set <60 MiB;
+- parked broker working set <20 MiB;
+- parked UI worker process has exited and no GL context/window survives;
+- private bytes show no monotonic leak: median of cycles 41–50 may not exceed median of cycles 1–10 by more than 1 MiB;
+- regression slope across 50 samples <=0.02 MiB/cycle;
+- thumbnail decoded bytes never exceed 8 MiB and disk cache never exceeds 16 MiB.
+
+The script scripts/memory-soak.ps1 invokes the test-only CLI contract. The broker must refuse this CLI in official production mode unless the build has the test-harness feature compiled in.
+
+## Test B — atomic rollback after feature 3 fails
+
+Use a temporary Phenoix-owned directory containing a byte-known baseline file. A fake feature 1 changes the file and registers an undo closure. Feature 2 changes a second file and registers its undo closure. Feature 3 injects a deterministic error after preparation begins. The transaction drops its DropGuard; assert both files are byte-identical to their pre-transaction SHA-256 hashes and that the journal is marked rolled back.
+
+The integration test in crates/phenoix-launch/tests/atomic_rollback.rs exercises the reverse-order rollback primitive. A separate Windows crash-injection test must terminate the broker after the journal flush and confirm startup recovery restores the same hashes.
+
+## Test C — secret and diagnostic ZIP redaction
+
+Feed synthetic values through the redaction pipeline:
+- auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;
+- user path: C:\Users\SyntheticUser\AppData\Local\RobloxPhenoix;
+- hardware-like value: SYNTHETIC-HWID-001122334455;
+- bearer/access token marker and private-server link code.
+
+Export a ZIP. Inspect every entry's name and decompressed bytes, then scan the ZIP byte stream as an additional check where stored entries are used. Assert that no synthetic value appears in the in-memory log buffer, manifest, ZIP filenames or ZIP contents. Do not use real user credentials or real HWIDs.
+
+## Unit tests and static checks
+
+Release CI runs:
+- cargo test --workspace --locked;
+- cargo clippy --workspace --all-targets --locked -- -D warnings;
+- schema validation for all 12 JSON Schema 2020-12 files and default config examples;
+- ZIP-slip, duplicate path, symlink, ZIP bomb and malformed manifest tests;
+- updater signature, hash, downgrade and redirect allowlist tests;
+- URI parser fuzz/property tests;
+- IPC size, ACL and invalid-state tests.
+
+Do not mark Test A or the end-to-end Test C as passed until the actual broker, window worker, Win32 sampler and ZIP exporter exist and the test has run on Windows hardware. Unit tests of helper functions are not a substitute for the soak test.
