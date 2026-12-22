@@ -69,7 +69,10 @@ fn agent() -> Agent {
 fn get_json(agent: &Agent, url: &Url, label: &str) -> Result<Value, String> {
     let response = agent
         .get(url.as_str())
-        .header("Accept", "application/json")
+        .header("Accept", "application/json, text/plain, */*")
+        .header("Accept-Language", "en-GB,en;q=0.9")
+        .header("Origin", "https://www.roblox.com")
+        .header("Referer", "https://www.roblox.com/")
         .call()
         .map_err(|error| format!("{label}: {error}"))?;
     let (_, body) = response.into_parts();
@@ -173,7 +176,7 @@ fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
                 .map(|values| values.iter().filter_map(parse_game).collect::<Vec<_>>())
                 .unwrap_or_default();
 
-            if sort_id.is_empty() || display_name.is_empty() || games.is_empty() {
+            if sort_id.is_empty() || display_name.is_empty() {
                 return None;
             }
 
@@ -516,6 +519,23 @@ mod tests {
         assert_eq!(sorts[0].games[0].universe_id, 123);
         assert_eq!(sorts[0].games[0].root_place_id, 456);
         assert_eq!(sorts[0].games[0].player_count, 789);
+    }
+
+    #[test]
+    fn discovery_keeps_categories_without_inline_game_previews() {
+        let payload = serde_json::json!({
+            "sorts": [{
+                "contentType": "Games",
+                "sortId": "top-playing-now",
+                "sortDisplayName": "Top Playing Now",
+                "games": []
+            }]
+        });
+
+        let sorts = parse_discovery(&payload);
+        assert_eq!(sorts.len(), 1);
+        assert_eq!(sorts[0].sort_id, "top-playing-now");
+        assert!(sorts[0].games.is_empty());
     }
 
     #[test]
