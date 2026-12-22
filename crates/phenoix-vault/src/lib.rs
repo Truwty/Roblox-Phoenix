@@ -15,6 +15,14 @@ pub enum VaultError {
     UnprotectFailed,
     #[error("secret record was not found")]
     NotFound,
+    #[error("secret identifier is not a safe filename")]
+    InvalidId,
+    #[error("encrypted secret record is invalid or exceeds the size limit")]
+    InvalidCiphertext,
+    #[error("vault file operation failed")]
+    Io(#[from] std::io::Error),
+    #[error("Windows DPAPI operation {api} failed (Win32 {code})")]
+    Dpapi { api: &'static str, code: u32 },
 }
 
 /// Plaintext exists only in zeroising memory and is never serialised or formatted.
@@ -41,4 +49,87 @@ pub trait SecretVault: Send + Sync {
     fn store(&self, id: &str, secret: &SecretBox) -> Result<(), VaultError>;
     fn retrieve(&self, id: &str) -> Result<SecretBox, VaultError>;
     fn delete(&self, id: &str) -> Result<(), VaultError>;
+}
+
+/// Atomic encrypted-file vault backed by current-user Windows DPAPI.
+///
+/// Use a directory beneath the current user's LocalAppData. The identifier is restricted
+/// to a safe filename alphabet. Existing values are replaced through same-volume rename.
+#[cfg(windows)]
+pub struct DpapiFileVault {
+    root: std::path::PathBuf,
+}
+
+#[cfg(windows)]
+impl DpapiFileVault {
+    pub fn new(root: std::path::PathBuf) -> Result<Self, VaultError> {
+        std::fs::create_dir_all(&root)?;
+        let root = std::fs::canonicalize(root)?;
+        Ok(Self { root })
+    }
+
+    fn file_path(&self, id: &str) -> Result<std::path::PathBuf, VaultError> {
+        let safe = !id.is_empty()
+            && id.len() <= 96
+            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        if !safe {
+            return Err(VaultError::InvalidId);
+        }
+        Ok(self.root.join(format!("{id}.dpapi")))
+    }
+}
+
+#[cfg(windows)]
+impl SecretVault for DpapiFileVault {
+    fn store(&self, id: &str, secret: &SecretBox) -> Result<(), VaultError> {
+        use std::io::Write as _;
+
+        let destination = self.file_path(id)?;
+        let encrypted = phenoix_win32::dpapi::protect_current_user(secret.expose())
+            .map_err(|error| VaultError::Dpapi {
+                api: error.api,
+                code: error.win32_code,
+            })?;
+
+        let temporary = self.root.join(format!("{}.{}.tmp", id, uuid::Uuid::now_v7()));
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        if let Err(error) = file.write_all(&encrypted).and_then(|()| file.sync_all()) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(VaultError::Io(error));
+        }
+        drop(file);
+
+        if let Err(error) = std::fs::rename(&temporary, &destination) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(VaultError::Io(error));
+        }
+        Ok(())
+    }
+
+    fn retrieve(&self, id: &str) -> Result<SecretBox, VaultError> {
+        use std::io::Read as _;
+
+        let path = self.file_path(id)?;
+        let mut file = std::fs::File::open(path)?;
+        let length = file.metadata()?.len();
+        if length == 0 || length > 1024 * 1024 {
+            return Err(VaultError::InvalidCiphertext);
+        }
+        let mut encrypted = Vec::with_capacity(length as usize);
+        file.read_to_end(&mut encrypted)?;
+        let plaintext = phenoix_win32::dpapi::unprotect_current_user(&encrypted)
+            .map_err(|error| VaultError::Dpapi {
+                api: error.api,
+                code: error.win32_code,
+            })?;
+        Ok(SecretBox::new(plaintext))
+    }
+
+    fn delete(&self, id: &str) -> Result<(), VaultError> {
+        std::fs::remove_file(self.file_path(id)?)?;
+        Ok(())
+    }
 }
