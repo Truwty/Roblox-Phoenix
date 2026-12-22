@@ -54,9 +54,10 @@ use windows_sys::Win32::{
         WindowsAndMessaging::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
-            GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MF_STRING, MSG,
-            PostMessageW, PostQuitMessage, RegisterClassW, SW_RESTORE, SetForegroundWindow,
-            ShowWindow, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE,
+            GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MB_ICONERROR,
+            MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
+            RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow, TPM_RIGHTBUTTON,
+            TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE,
             WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
             WNDCLASSW, WS_OVERLAPPED,
         },
@@ -202,6 +203,28 @@ pub fn run_broker() -> Result<(), BrokerError> {
     if let Err(error) = add_tray_icon(hwnd) {
         let _ = unsafe { DestroyWindow(hwnd) };
         let _ = unsafe { CloseHandle(mutex) };
+        return Err(error);
+    }
+
+    // Launch the dashboard on the first start. The broker remains resident behind it
+    // so tray actions, second-instance focus requests and the privileged IPC path keep working.
+    if let Err(error) = state.open_ui() {
+        let message = wide(&format!(
+            "Phoinex could not open its dashboard.\\n\\n{error}"
+        ));
+        let title = wide("Phoinex startup error");
+        // SAFETY: the message and title buffers remain alive for the duration of MessageBoxW.
+        unsafe {
+            MessageBoxW(
+                hwnd,
+                message.as_ptr(),
+                title.as_ptr(),
+                MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+            );
+            remove_tray_icon(hwnd);
+            DestroyWindow(hwnd);
+            CloseHandle(mutex);
+        }
         return Err(error);
     }
 
