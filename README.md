@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.0 — native Windows companion" />
+  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.1 — native Windows companion" />
 </p>
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.1.0-F6B345?style=flat-square" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/version-1.1.1-F6B345?style=flat-square" alt="Version 1.1.1" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F6B345?style=flat-square" alt="MIT licence" /></a>
@@ -38,7 +38,7 @@ Phoinex does not replace Roblox. Authentication, game execution and messaging re
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
-## 🚀 Download Phoinex 1.1.0
+## 🚀 Download Phoinex 1.1.1
 
 The current public release includes a portable Windows x64 ZIP and a standalone executable.
 
@@ -121,7 +121,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex 1.1.1 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, saved-game cards and a focused game-detail view. The logo is a custom vector mark and the application icon is bundled locally; no remote image or font download is required at runtime.
+Phoinex 1.1.1 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; no Roblox account or cookie is needed for those read-only requests.
 
 | Token | Value |
 |---|---|
