@@ -10,13 +10,13 @@ use windows_sys::Win32::{
     Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE},
     System::{
         Diagnostics::ToolHelp::{
-            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
             TH32CS_SNAPPROCESS,
         },
         Threading::{
             BELOW_NORMAL_PRIORITY_CLASS, GetPriorityClass, OpenProcess,
-            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
-            QueryFullProcessImageNameW, SetPriorityClass,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, QueryFullProcessImageNameW,
+            SetPriorityClass,
         },
     },
 };
@@ -30,10 +30,7 @@ pub enum PriorityError {
     #[error("Roblox Player is not running")]
     NoRunningClient,
     #[error("{operation} failed with Windows error {code}")]
-    Windows {
-        operation: &'static str,
-        code: u32,
-    },
+    Windows { operation: &'static str, code: u32 },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -122,12 +119,7 @@ impl ProcessPriorityGuard {
         // SAFETY: the buffer is writable, its size is supplied, and the handle has
         // PROCESS_QUERY_LIMITED_INFORMATION. Windows writes at most the supplied length.
         if unsafe {
-            QueryFullProcessImageNameW(
-                self.handle,
-                0,
-                image_path.as_mut_ptr(),
-                &mut length,
-            )
+            QueryFullProcessImageNameW(self.handle, 0, image_path.as_mut_ptr(), &mut length)
         } == 0
         {
             return Err(last_error("QueryFullProcessImageNameW"));

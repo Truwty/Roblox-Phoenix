@@ -350,7 +350,10 @@ impl PhenoixApp {
     #[cfg(windows)]
     fn lower_roblox_priority(&mut self) {
         if self.priority_session.is_some() {
-            self.set_status("Restore the active priority session before starting another.", true);
+            self.set_status(
+                "Restore the active priority session before starting another.",
+                true,
+            );
             return;
         }
         match phenoix_win32::process::lower_running_roblox_priority() {
@@ -370,7 +373,9 @@ impl PhenoixApp {
                     );
                 }
             }
-            Err(error) => self.set_status(format!("Could not lower Roblox priority: {error}"), true),
+            Err(error) => {
+                self.set_status(format!("Could not lower Roblox priority: {error}"), true)
+            }
         }
     }
 
