@@ -54,8 +54,9 @@ use windows_sys::Win32::{
         WindowsAndMessaging::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
-            GetWindowTextW, GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MB_ICONERROR,
-            MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
+            GetWindowTextW, GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW,
+            MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW,
+            PostQuitMessage,
             RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow, TPM_RIGHTBUTTON,
             TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
             WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
@@ -762,7 +763,10 @@ impl BrokerState {
         }
         drop(worker);
 
-        let message = message.chars().take(MAX_WORKER_ERROR_CHARS).collect::<String>();
+        let message = message
+            .chars()
+            .take(MAX_WORKER_ERROR_CHARS)
+            .collect::<String>();
         let Ok(mut startup_error) = self.worker_startup_error.lock() else {
             return false;
         };
@@ -844,7 +848,9 @@ fn wait_for_worker_window(
             let child = worker
                 .as_mut()
                 .filter(|child| child.id() == process_id)
-                .ok_or_else(|| BrokerError::Io(io::Error::other("UI worker handle disappeared")))?;
+                .ok_or_else(|| {
+                    BrokerError::Io(io::Error::other("UI worker handle disappeared"))
+                })?;
             child.try_wait()?
         };
         if let Some(status) = status {
@@ -858,12 +864,6 @@ fn wait_for_worker_window(
             });
         }
         thread::sleep(UI_STARTUP_POLL_INTERVAL);
-    }
-}
-
-fn focus_process_window(process_id: u32) {
-    if let Some(hwnd) = find_process_window(process_id) {
-        focus_window(hwnd);
     }
 }
 
