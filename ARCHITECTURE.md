@@ -77,11 +77,11 @@ No unsupported benchmark claim such as "exactly half the RAM" is treated as fact
 
 The same executable has two process roles:
 
-1. Normal invocation starts the broker. It obtains the per-user/session mutex, creates the tray icon, owns the named-pipe listener, dispatches official launch requests, and supervises UI workers.
-2. Tray click starts the same RobloxPhoinex.exe as --ui --parent-pid <pid>. The UI worker owns the HWND, egui context, font atlas and GL context.
-3. Park/close exits the UI worker. Process exit destroys the window, swapchain and GL context completely. The broker remains resident with tray, IPC, bounded logs and metadata.
-4. Game launch can ask the broker to park the UI worker before forwarding the user's official Roblox URL to the OS protocol handler.
-5. The worker verifies its parent PID and one-time nonce over the SID-protected pipe. It does not take the broker's single-instance mutex.
+1. Normal invocation starts the broker. It obtains the per-user/session mutex, creates the tray icon, owns the named-pipe listener, dispatches official launch requests, and supervises the UI worker.
+2. First launch and tray Open start the same RobloxPhoinex.exe as --ui --parent-pid <pid>. The broker waits up to 15 seconds for a visible top-level window with the expected Phoinex title before reporting success or returning to the tray loop.
+3. The UI worker owns the HWND, egui context, font atlas and GL context. It verifies its parent PID and one-time nonce over the protected local pipe; startup failures are sent back to the broker and displayed in a Windows error dialog.
+4. Park/close exits the UI worker. Process exit destroys the window, swapchain and GL context completely. The broker remains resident with tray, IPC, bounded logs and metadata.
+5. Game launch can ask the broker to park the UI worker before forwarding the user's official Roblox URL to the OS protocol handler. The worker does not take the broker's single-instance mutex.
 
 This same-image broker/worker design satisfies the single-EXE requirement while avoiding unsafe window/context resurrection in a GUI framework event loop.
 
@@ -274,12 +274,13 @@ Never use PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, hooks into R
 The initial broker implementation uses a per-session mutex, a local named pipe and a bounded protocol:
 
 - Mutex: Local\RobloxPhoinex.Broker.v1.
-- Pipe: \\.\pipe\RobloxPhoinex.Broker.v1; the server uses the current process token's default DACL and PIPE_REJECT_REMOTE_CLIENTS. The worker validates that its OS parent PID is the broker that launched it.
+- Pipe: \\.\pipe\RobloxPhoinex.Broker.v1; the server uses a protected owner + SYSTEM DACL and PIPE_REJECT_REMOTE_CLIENTS. The worker verifies its OS parent PID and one-time nonce.
 - Messages are length-prefixed UTF-8 JSON, maximum 16 KiB, versioned and reject unknown fields.
-- Commands: Focus, OpenPlace, Park and Exit. Roblox launch requests are handed to the official Roblox URI handler.
+- Commands: Focus, OpenPlace, Park, Exit, WorkerHello and WorkerFailed. Roblox launch requests are handed to the official Roblox URI handler.
+- UI startup supervision waits for the expected visible dashboard window, captures worker startup errors and applies a bounded 15-second timeout before cleaning up a failed worker.
 - Only Phoinex-owned phenoix:// URIs are parsed; Roblox's roblox-player: association is never intercepted.
 
-Remaining hardening: replace the inherited default DACL with an explicit current-user SID + SYSTEM ACL, add a one-time worker nonce handshake, add a bounded per-client pipe timeout and implement OS-level UI worker supervision/restart. Do not log full URI query strings; private-server links can contain secrets.
+Remaining work: runtime crash recovery after a dashboard has already opened is still a separate lifecycle enhancement. Do not log full URI query strings; private-server links can contain secrets.
 
 ## 11. Single-EXE signed update protocol
 
