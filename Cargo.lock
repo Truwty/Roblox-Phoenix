@@ -1796,6 +1796,8 @@ dependencies = [
  "phenoix-win32",
  "serde_json",
  "tracing-subscriber",
+ "ureq",
+ "url",
  "uuid",
 ]
 
