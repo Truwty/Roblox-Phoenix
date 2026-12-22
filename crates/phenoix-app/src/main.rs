@@ -335,6 +335,8 @@ struct PhoinexApp {
     catalog_sorts: Vec<roblox_catalog::CatalogSort>,
     catalog_games: Vec<roblox_catalog::CatalogGame>,
     catalog_query: String,
+    catalog_session_id: Option<String>,
+    catalog_sort_session_id: Option<String>,
     catalog_next_page: Option<String>,
     catalog_selected_sort: usize,
     catalog_is_search: bool,
@@ -502,6 +504,8 @@ impl PhoinexApp {
             catalog_sorts: Vec::new(),
             catalog_games: Vec::new(),
             catalog_query: String::new(),
+            catalog_session_id: None,
+            catalog_sort_session_id: None,
             catalog_next_page: None,
             catalog_selected_sort: 0,
             catalog_is_search: false,
@@ -789,7 +793,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if let Some(sort_id) = first_sort_id {
-                    if let Ok(page) = roblox_catalog::get_sort_content(&sort_id, None) {
+                    if let Ok(page) = roblox_catalog::get_sort_content(&sort_id, None, None) {
                         let games = page.games.clone();
                         let _ = sender.send(CatalogWorkerMessage::SortContent {
                             sort_id,
@@ -843,13 +847,22 @@ impl PhoinexApp {
             self.catalog_games = sort.games.clone();
         }
 
+        let session_id = if append {
+            self.catalog_sort_session_id.clone()
+        } else {
+            self.catalog_sort_session_id = None;
+            None
+        };
         let sender = self.catalog_sender.clone();
         let worker_sort_id = sort_id.clone();
         let result = std::thread::Builder::new()
             .name("phoinex-roblox-sort-content".to_owned())
             .spawn(move || {
-                let result =
-                    roblox_catalog::get_sort_content(&worker_sort_id, page_token.as_deref());
+                let result = roblox_catalog::get_sort_content(
+                    &worker_sort_id,
+                    page_token.as_deref(),
+                    session_id.as_deref(),
+                );
                 let games = result
                     .as_ref()
                     .ok()
@@ -896,6 +909,13 @@ impl PhoinexApp {
         self.catalog_loading = true;
         self.catalog_error = None;
         self.catalog_is_search = true;
+        let session_id = if append {
+            self.catalog_session_id.clone()
+        } else {
+            self.catalog_session_id = None;
+            self.catalog_sort_session_id = None;
+            None
+        };
         if !append {
             self.catalog_next_page = None;
         }
@@ -904,7 +924,11 @@ impl PhoinexApp {
         let result = std::thread::Builder::new()
             .name("phoinex-roblox-search".to_owned())
             .spawn(move || {
-                let search = roblox_catalog::search_games(&query, page_token.as_deref());
+                let search = roblox_catalog::search_games(
+                    &query,
+                    page_token.as_deref(),
+                    session_id.as_deref(),
+                );
                 let games = search
                     .as_ref()
                     .ok()
@@ -992,6 +1016,7 @@ impl PhoinexApp {
                     }
                     match result {
                         Ok(page) => {
+                            self.catalog_sort_session_id = Some(page.session_id.clone());
                             if append {
                                 for game in page.games {
                                     if !self
@@ -1023,6 +1048,7 @@ impl PhoinexApp {
                     result,
                 }) => match result {
                     Ok(page) => {
+                        self.catalog_session_id = Some(page.session_id.clone());
                         if append {
                             for game in page.games {
                                 if !self
