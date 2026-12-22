@@ -1236,7 +1236,10 @@ impl PhenoixApp {
                     egui::TextureOptions::LINEAR,
                 );
                 self.screenshot_preview = Some((canonical_path, texture));
-                self.set_status("Screenshot preview loaded. The source image was not changed.", false);
+                self.set_status(
+                    "Screenshot preview loaded. The source image was not changed.",
+                    false,
+                );
             }
             Err(error) => {
                 self.screenshot_preview = None;
