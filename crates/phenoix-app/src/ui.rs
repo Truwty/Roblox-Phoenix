@@ -4,6 +4,12 @@
 
 use eframe::egui::{self, Color32, RichText, Stroke};
 
+const SURFACE: Color32 = Color32::from_rgb(22, 18, 16);
+const BORDER: Color32 = Color32::from_rgb(56, 39, 29);
+const GOLD: Color32 = Color32::from_rgb(246, 179, 69);
+const MUTED: Color32 = Color32::from_rgb(169, 151, 132);
+const TEXT: Color32 = Color32::from_rgb(248, 241, 229);
+
 pub fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
     let hours = (seconds % 86_400) / 3_600;
@@ -49,75 +55,49 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
         egui::Button::new(
             RichText::new(label)
                 .strong()
-                .color(Color32::from_rgb(15, 13, 12)),
+                .color(Color32::from_rgb(24, 16, 10)),
         )
-        .fill(Color32::from_rgb(255, 122, 26))
-        .corner_radius(egui::CornerRadius::same(5)),
+        .fill(GOLD)
+        .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
+        .corner_radius(egui::CornerRadius::same(7)),
     )
     .clicked()
 }
 
 pub fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(24, 20, 18))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(8))
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(egui::CornerRadius::same(10))
         .inner_margin(12.0)
         .show(ui, |ui| {
-            ui.set_min_width(190.0);
-            ui.label(
-                RichText::new(title)
-                    .small()
-                    .strong()
-                    .color(Color32::from_rgb(165, 154, 143)),
-            );
-            ui.label(
-                RichText::new(value)
-                    .size(23.0)
-                    .strong()
-                    .color(Color32::from_rgb(245, 239, 230)),
-            );
-            ui.label(
-                RichText::new(caption)
-                    .small()
-                    .color(Color32::from_rgb(165, 154, 143)),
-            );
+            ui.set_min_width(185.0);
+            ui.label(RichText::new(title).small().strong().color(GOLD));
+            ui.label(RichText::new(value).size(23.0).strong().color(TEXT));
+            ui.label(RichText::new(caption).small().color(MUTED));
         });
 }
 
 pub fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(24, 20, 18))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(8))
-        .inner_margin(10.0)
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(egui::CornerRadius::same(10))
+        .inner_margin(11.0)
         .show(ui, |ui| {
-            ui.label(
-                RichText::new(title)
-                    .strong()
-                    .small()
-                    .color(Color32::from_rgb(255, 122, 26)),
-            );
-            ui.label(
-                RichText::new(caption)
-                    .small()
-                    .color(Color32::from_rgb(165, 154, 143)),
-            );
+            ui.label(RichText::new(title).strong().small().color(GOLD));
+            ui.label(RichText::new(caption).small().color(MUTED));
         });
 }
 
 pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(24, 20, 18))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(8))
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(egui::CornerRadius::same(10))
         .inner_margin(16.0)
         .show(ui, |ui| {
-            ui.label(RichText::new(title).strong());
-            ui.label(
-                RichText::new(description)
-                    .small()
-                    .color(Color32::from_rgb(165, 154, 143)),
-            );
+            ui.label(RichText::new(title).strong().color(TEXT));
+            ui.label(RichText::new(description).small().color(MUTED));
         });
 }
