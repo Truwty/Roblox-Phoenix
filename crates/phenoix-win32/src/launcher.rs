@@ -24,16 +24,21 @@ pub enum UriLaunchError {
     ShellExecute { code: isize },
 }
 
+fn is_supported_uri(uri: &str) -> bool {
+    uri.starts_with("roblox-player:1+")
+        || uri.starts_with("roblox://placeId=")
+        || uri.starts_with("roblox://experiences/start?")
+        || uri.starts_with("https://www.roblox.com/")
+        || uri == "ms-settings:apps-volume"
+}
+
 fn to_wide(value: &OsStr) -> Vec<u16> {
     value.encode_wide().chain(once(0)).collect()
 }
 
 /// Opens a supported URI using the Windows registered handler.
 pub fn open_supported_uri(uri: &str) -> Result<(), UriLaunchError> {
-    let supported = uri.starts_with("roblox-player:1+")
-        || uri.starts_with("roblox://experiences/start?")
-        || uri.starts_with("https://www.roblox.com/")
-        || uri == "ms-settings:apps-volume";
+    let supported = is_supported_uri(uri);
     if !supported {
         return Err(UriLaunchError::UnsupportedUri);
     }
@@ -72,8 +77,16 @@ pub fn open_place(place_id: u64) -> Result<(), UriLaunchError> {
     if place_id == 0 {
         return Err(UriLaunchError::UnsupportedUri);
     }
-    let uri = format!("roblox://experiences/start?placeId={place_id}");
-    open_supported_uri(&uri)
+    let direct_uri = format!("roblox://placeId={place_id}");
+    match open_supported_uri(&direct_uri) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            // Roblox marks public deep links as deprecated; the public experience page is
+            // a browser fallback if the registered direct-to-app handler is unavailable.
+            let web_url = format!("https://www.roblox.com/games/{place_id}");
+            open_supported_uri(&web_url)
+        }
+    }
 }
 
 /// Opens the official Roblox home page in the default browser.
@@ -95,6 +108,16 @@ mod tests {
             open_supported_uri("file:///C:/Windows/win.ini"),
             Err(UriLaunchError::UnsupportedUri)
         ));
+    }
+
+    #[test]
+    fn official_roblox_uri_allowlist_accepts_only_expected_prefixes() {
+        assert!(is_supported_uri("roblox://placeId=1818"));
+        assert!(is_supported_uri("roblox-player:1+launchmode:app"));
+        assert!(is_supported_uri("https://www.roblox.com/games/1818"));
+        assert!(!is_supported_uri("roblox://placeId=1818.evil"));
+        assert!(!is_supported_uri("https://www.roblox.com.evil.example/"));
+        assert!(!is_supported_uri("file:///C:/Windows/win.ini"));
     }
 
     #[test]
