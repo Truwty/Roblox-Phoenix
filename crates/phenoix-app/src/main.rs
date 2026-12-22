@@ -80,6 +80,10 @@ struct PhenoixApp {
     fflag_compare_path: String,
     fflag_diff: Option<phenoix_mods::fflag::SnapshotDiff>,
     fflag_error: Option<String>,
+    effect_source_path: String,
+    effect_preset: phenoix_mods::screenshot_effects::ScreenshotEffect,
+    effect_output: Option<PathBuf>,
+    effect_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -126,6 +130,10 @@ impl PhenoixApp {
             fflag_compare_path: String::new(),
             fflag_diff: None,
             fflag_error: None,
+            effect_source_path: String::new(),
+            effect_preset: phenoix_mods::screenshot_effects::ScreenshotEffect::Grayscale,
+            effect_output: None,
+            effect_error: None,
         }
     }
 
@@ -421,6 +429,31 @@ impl PhenoixApp {
             Ok(()) => self.set_status("Screenshot folder preference saved.", false),
             Err(error) => {
                 self.set_status(format!("Could not save screenshot folder: {error}"), true)
+            }
+        }
+    }
+
+    fn create_screenshot_effect_copy(&mut self) {
+        let source = PathBuf::from(self.effect_source_path.trim());
+        if source.as_os_str().is_empty() {
+            self.effect_error = Some("Enter a source image path or choose one in Screenshot Vault.".to_owned());
+            return;
+        }
+        let output_directory = self.data_dir.join("processed-screenshots");
+        match phenoix_mods::screenshot_effects::process_copy(
+            &source,
+            &output_directory,
+            self.effect_preset,
+        ) {
+            Ok(path) => {
+                self.effect_error = None;
+                self.effect_output = Some(path);
+                self.set_status("Effect copy created. The source image was not changed.", false);
+            }
+            Err(error) => {
+                self.effect_output = None;
+                self.effect_error = Some(error.to_string());
+                self.set_status("Could not process the selected image.", true);
             }
         }
     }
@@ -751,19 +784,22 @@ impl PhenoixApp {
                 .inner_margin(10.0)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
                             ui.label(RichText::new(&entry.name).strong());
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} · modified {} · {}",
-                                    format_bytes(entry.size_bytes),
-                                    entry.modified_unix,
-                                    entry.path.display()
-                                ))
-                                .small()
-                                .color(Color32::from_rgb(163, 159, 149)),
-                            );
+                            if ui.button("Effects").clicked() {
+                                self.effect_source_path = entry.path.to_string_lossy().into_owned();
+                            }
                         });
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · modified {} · {}",
+                                format_bytes(entry.size_bytes),
+                                entry.modified_unix,
+                                entry.path.display()
+                            ))
+                            .small()
+                            .color(Color32::from_rgb(163, 159, 149)),
+                        );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             if ui.button("Show").clicked() {
                                 self.show_screenshot_file(&entry.path);
@@ -848,6 +884,32 @@ impl PhenoixApp {
         ];
         for (index, (name, description, state)) in features.into_iter().enumerate() {
             egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.").small().color(Color32::from_rgb(163, 159, 149)));
+                ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
+                egui::ComboBox::from_label("Effect preset")
+                    .selected_text(self.effect_preset.label())
+                    .show_ui(ui, |ui| {
+                        for preset in phenoix_mods::screenshot_effects::ScreenshotEffect::ALL {
+                            ui.selectable_value(&mut self.effect_preset, preset, preset.label());
+                        }
+                    });
+                if primary_button(ui, "Create effect copy") {
+                    self.create_screenshot_effect_copy();
+                }
+                if let Some(error) = &self.effect_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(path) = &self.effect_output {
+                    ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
+                }
+            });
+        egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
                 .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
                 .corner_radius(egui::CornerRadius::same(7))

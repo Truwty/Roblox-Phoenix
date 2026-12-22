@@ -51,6 +51,7 @@ windows-sys = { version = "0.61", features = [
 ] }
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
 zip = { version = "6.0", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
 
 [profile.release]
 opt-level = "s"

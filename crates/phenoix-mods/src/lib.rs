@@ -4,6 +4,7 @@
 
 pub mod network;
 pub mod schemas;
+pub mod screenshot_effects;
 
 use phenoix_core::{ModDescriptor, ModTier};
 
