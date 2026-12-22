@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/ram_manager.schema.json",
+  "title": "RAM Parker configuration",
+  "description": "Uses documented Windows process priority and Job Object controls with conservative defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "default",
+        "balanced",
+        "performance"
+      ],
+      "default": "default"
+    },
+    "game_priority": {
+      "type": "string",
+      "enum": [
+        "unchanged",
+        "below_normal"
+      ],
+      "default": "unchanged"
+    },
+    "trim_broker_on_park": {
+      "type": "boolean",
+      "default": true
+    },
+    "affinity": {
+      "type": "string",
+      "const": "advisory_only",
+      "default": "advisory_only"
+    },
+    "apply_job_limits_to_companions_only": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    },
+    "restore_priority_on_exit": {
+      "type": "boolean",
+      "const": true,
+      "default": true
+    }
+  },
+  "required": [
+    "enabled",
+    "mode",
+    "game_priority",
+    "trim_broker_on_park",
+    "affinity",
+    "apply_job_limits_to_companions_only",
+    "restore_priority_on_exit"
+  ]
+}
