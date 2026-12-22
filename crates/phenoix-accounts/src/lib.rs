@@ -216,7 +216,6 @@ impl AccountStore {
     }
 }
 
-
 /// One saved public experience shortcut. It stores only a name and numeric place ID.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -420,7 +419,6 @@ mod tests {
         std::env::temp_dir().join(format!("phenoix-accounts-{}.json", Uuid::now_v7()))
     }
 
-
     #[test]
     fn saved_experience_profiles_survive_reopen() {
         let path = temp_file();
@@ -440,9 +438,15 @@ mod tests {
     fn saved_experience_profiles_reject_invalid_ids_and_duplicate_names() {
         let path = temp_file();
         let mut store = LaunchProfileStore::open(&path).expect("open");
-        assert!(matches!(store.add_profile("bad", 0), Err(LaunchProfileError::InvalidProfile)));
+        assert!(matches!(
+            store.add_profile("bad", 0),
+            Err(LaunchProfileError::InvalidProfile)
+        ));
         store.add_profile("Crossroads", 1818).expect("first");
-        assert!(matches!(store.add_profile("crossroads", 1818), Err(LaunchProfileError::Duplicate)));
+        assert!(matches!(
+            store.add_profile("crossroads", 1818),
+            Err(LaunchProfileError::Duplicate)
+        ));
         let _ = fs::remove_file(path);
     }
 

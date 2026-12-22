@@ -255,7 +255,11 @@ impl PhenoixApp {
     }
 
     fn activate_launch_profile(&mut self, id: uuid::Uuid) {
-        match self.launch_profiles.as_mut().map(|store| store.set_active(id)) {
+        match self
+            .launch_profiles
+            .as_mut()
+            .map(|store| store.set_active(id))
+        {
             Some(Ok(())) => {
                 if let Some(place_id) = self
                     .launch_profiles
@@ -644,7 +648,11 @@ impl PhenoixApp {
     }
 
     fn render_profiles(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Saved experience profiles").size(24.0).strong());
+        ui.label(
+            RichText::new("Saved experience profiles")
+                .size(24.0)
+                .strong(),
+        );
         ui.label(RichText::new("Save named shortcuts to public Roblox experiences. Each profile contains a display name and numeric place ID only — no private-server access codes or account credentials.").color(Color32::from_rgb(163, 159, 149)));
         ui.add_space(16.0);
 
@@ -654,16 +662,29 @@ impl PhenoixApp {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("CREATE A SAVED EXPERIENCE").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("CREATE A SAVED EXPERIENCE")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label("Name");
-                        ui.add_sized([260.0, 34.0], TextEdit::singleline(&mut self.launch_profile_name).hint_text("e.g. Favourite game"));
+                        ui.add_sized(
+                            [260.0, 34.0],
+                            TextEdit::singleline(&mut self.launch_profile_name)
+                                .hint_text("e.g. Favourite game"),
+                        );
                     });
                     ui.vertical(|ui| {
                         ui.label("Public place ID");
-                        ui.add_sized([200.0, 34.0], TextEdit::singleline(&mut self.launch_profile_place_id).hint_text("Numeric place ID"));
+                        ui.add_sized(
+                            [200.0, 34.0],
+                            TextEdit::singleline(&mut self.launch_profile_place_id)
+                                .hint_text("Numeric place ID"),
+                        );
                     });
                 });
                 ui.add_space(10.0);
@@ -673,12 +694,28 @@ impl PhenoixApp {
             });
 
         ui.add_space(18.0);
-        ui.label(RichText::new("SAVED EXPERIENCES").small().strong().color(Color32::from_rgb(163, 159, 149)));
+        ui.label(
+            RichText::new("SAVED EXPERIENCES")
+                .small()
+                .strong()
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
         ui.add_space(8.0);
-        let profiles = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
-        let active_id = self.launch_profiles.as_ref().and_then(LaunchProfileStore::active_profile_id);
+        let profiles = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default();
+        let active_id = self
+            .launch_profiles
+            .as_ref()
+            .and_then(LaunchProfileStore::active_profile_id);
         if profiles.is_empty() {
-            empty_panel(ui, "No saved experiences yet", "Add a public place ID above to create a one-click launch shortcut.");
+            empty_panel(
+                ui,
+                "No saved experiences yet",
+                "Add a public place ID above to create a one-click launch shortcut.",
+            );
         }
         for profile in profiles {
             egui::Frame::new()
@@ -690,7 +727,11 @@ impl PhenoixApp {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&profile.name).strong().size(16.0));
-                            ui.label(RichText::new(format!("Public place ID · {}", profile.place_id)).small().color(Color32::from_rgb(163, 159, 149)));
+                            ui.label(
+                                RichText::new(format!("Public place ID · {}", profile.place_id))
+                                    .small()
+                                    .color(Color32::from_rgb(163, 159, 149)),
+                            );
                         });
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             if ui.button("Delete").clicked() {
@@ -700,7 +741,12 @@ impl PhenoixApp {
                                 self.launch_saved_profile(profile.id);
                             }
                             if active_id == Some(profile.id) {
-                                ui.label(RichText::new("SELECTED").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                                ui.label(
+                                    RichText::new("SELECTED")
+                                        .small()
+                                        .strong()
+                                        .color(Color32::from_rgb(196, 124, 61)),
+                                );
                             } else if ui.button("Select").clicked() {
                                 self.activate_launch_profile(profile.id);
                             }
@@ -710,7 +756,10 @@ impl PhenoixApp {
             ui.add_space(6.0);
         }
         if let Some(error) = &self.launch_profile_error {
-            ui.colored_label(Color32::LIGHT_RED, format!("Profile storage error: {error}"));
+            ui.colored_label(
+                Color32::LIGHT_RED,
+                format!("Profile storage error: {error}"),
+            );
         }
     }
 
