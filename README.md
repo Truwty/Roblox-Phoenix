@@ -143,7 +143,7 @@ The intended executable output is:
 target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe
 ```
 
-The project is still in active development. The core app and several bounded utilities are implemented and tested, but the Windows broker/tray, secure IPC, remaining feature runtimes, signed updater and release hardening remain incomplete. Windows CI builds a development executable; it is not Authenticode-signed. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
+The project is still in active development. The single-instance broker, tray and bounded local IPC are implemented in source; Windows CI and live broker/UI lifecycle checks remain outstanding. Signed-manifest validation is implemented, but the official update key, downloader and executable rollback activation are not configured, so automatic updates remain disabled. Windows CI builds an unsigned development executable. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
 
 ## 🗂️ Repository map
 

@@ -50,6 +50,8 @@ Equivalent CLI:
 
 The detached update manifest signature is generated separately by the release pipeline using the protected Ed25519 private key. Never publish a private key in this repository.
 
+Current status: signed-manifest verification and policy validation are implemented, but the repository has no production key pair, pinned public key or PHENOIX_UPDATE_SIGNING_KEY release secret. Do not enable automatic updates until the maintainer generates a dedicated Ed25519 key pair, verifies and pins the public key in the client, and stores the private key in a protected external secret store. Never paste the private key into source control or chat.
+
 ## Single-executable audit
 
 Before release:

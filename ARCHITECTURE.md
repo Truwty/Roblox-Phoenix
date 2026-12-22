@@ -1,6 +1,6 @@
 # Architecture and implementation contract
 
-This document is the normative design for the Windows release. The current source is an initial scaffold, not a finished launcher; see README.md for status.
+This document is the normative design for the Windows release. The current source is an actively developed launcher; use README.md and TESTING.md for verified runtime status. The broker, IPC and update policy still require Windows integration verification.
 
 ## 1. Product and trust boundaries
 
@@ -269,15 +269,23 @@ Never use PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, hooks into R
 
 ## 10. IPC and URI routing
 
-- Mutex: Local\RobloxPhenoix.<user_sid>, one broker per interactive user session.
-- Pipe: \\.\pipe\RobloxPhenoix.<user_sid>; allow current user SID and SYSTEM only; reject remote clients.
-- Messages are length-prefixed UTF-8 JSON, maximum 16 KiB, versioned and schema-validated.
-- Reject unknown commands, oversized strings, malformed Unicode, unknown fields and out-of-range integers.
-- Register only Phenoix-owned phenoix://. Do not register/intercept roblox-player:; Roblox owns that scheme.
-- Commands: phenoix://focus and phenoix://launch?place_id=<positive-u64>. Require confirmation before handing a public Roblox URL to Windows.
-- Never log full URI query strings; private-server links can contain secrets.
+The initial broker implementation uses a per-session mutex, a local named pipe and a bounded protocol:
+
+- Mutex: Local\RobloxPhenoix.Broker.v1.
+- Pipe: \\.\pipe\RobloxPhenoix.Broker.v1; the server uses the current process token's default DACL and PIPE_REJECT_REMOTE_CLIENTS. The worker validates that its OS parent PID is the broker that launched it.
+- Messages are length-prefixed UTF-8 JSON, maximum 16 KiB, versioned and reject unknown fields.
+- Commands: Focus, OpenPlace, Park and Exit. Roblox launch requests are handed to the official Roblox URI handler.
+- Only Phenoix-owned phenoix:// URIs are parsed; Roblox's roblox-player: association is never intercepted.
+
+Remaining hardening: replace the inherited default DACL with an explicit current-user SID + SYSTEM ACL, add a one-time worker nonce handshake, add a bounded per-client pipe timeout and implement OS-level UI worker supervision/restart. Do not log full URI query strings; private-server links can contain secrets.
 
 ## 11. Single-EXE signed update protocol
+
+### Current implementation status
+
+The phenoix-update crate verifies the Ed25519 signature over the exact raw manifest bytes, then validates manifest size, SemVer upgrade, minimum Windows build, executable size, lowercase SHA-256, release-note bounds and HTTPS GitHub release-host allowlist. It also exposes exact payload-size/hash verification.
+
+Not yet enabled: no production public key is pinned, no protected private signing key or release secret is configured, and there is no network downloader or running-EXE rollback swapper. Automatic updates must remain disabled until those parts are implemented and tested.
 
 ### Manifest
 
