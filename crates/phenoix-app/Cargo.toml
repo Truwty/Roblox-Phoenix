@@ -10,6 +10,7 @@ name = "RobloxPhoinex"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
 eframe.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
