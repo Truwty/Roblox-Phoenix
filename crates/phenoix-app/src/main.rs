@@ -2448,6 +2448,10 @@ impl PhoinexApp {
         let profile_count = local_profiles.len().to_string();
         let game_count = saved_games.len().to_string();
         let hero_logo = self.brand_texture.clone();
+        self.start_saved_place_images(
+            saved_games.iter().map(|game| game.place_id).collect(),
+            ui.ctx().clone(),
+        );
 
         let content_height = ui.available_height();
         let available_width = ui.available_width();
@@ -2607,58 +2611,56 @@ impl PhoinexApp {
                                     .show(cards, |card| {
                                         card.set_min_width(204.0);
                                         card.set_min_height(148.0);
-                                        let cover_color = match game.place_id % 3 {
-                                            0 => Color32::from_rgb(77, 35, 19),
-                                            1 => Color32::from_rgb(87, 53, 19),
-                                            _ => Color32::from_rgb(61, 25, 24),
-                                        };
-                                        let cover_size =
-                                            egui::vec2(card.available_width(), 48.0);
-                                        let (cover_rect, _) =
-                                            card.allocate_exact_size(cover_size, egui::Sense::hover());
-                                        card.painter().rect_filled(
-                                            cover_rect,
-                                            egui::CornerRadius::same(7),
-                                            cover_color,
-                                        );
-                                        card.painter().circle_stroke(
-                                            cover_rect.right_top()
-                                                + egui::vec2(-28.0, 25.0),
-                                            18.0,
-                                            Stroke::new(
-                                                1.5,
-                                                Color32::from_rgb(255, 181, 72),
-                                            ),
-                                        );
-                                        card.painter().text(
-                                            cover_rect.left_center()
-                                                + egui::vec2(16.0, 0.0),
-                                            egui::Align2::LEFT_CENTER,
-                                            "PHOINEX LIBRARY",
-                                            egui::FontId::proportional(10.0),
-                                            Color32::from_rgb(255, 220, 168),
-                                        );
-                                        card.add_space(7.0);
-                                        card.label(
-                                            RichText::new(&game.name)
-                                                .strong()
-                                                .color(Color32::from_rgb(248, 241, 229)),
-                                        );
-                                        card.label(
-                                            RichText::new(format!("PLACE {}", game.place_id))
-                                                .small()
-                                                .monospace()
-                                                .color(Color32::from_rgb(169, 151, 132)),
-                                        );
-                                        card.label(
-                                            RichText::new(if game.last_launched_at_unix > 0 {
-                                                "Played before"
+                                        let saved_icon = self.saved_game_images.get(&game.place_id).cloned();
+                                        card.horizontal(|content| {
+                                            if let Some(texture) = saved_icon {
+                                                content.add(egui::Image::new((
+                                                    texture.id(),
+                                                    egui::vec2(66.0, 66.0),
+                                                )));
                                             } else {
-                                                "Saved · not launched yet"
-                                            })
-                                            .small()
-                                            .color(Color32::from_rgb(205, 146, 69)),
-                                        );
+                                                content.allocate_ui_with_layout(
+                                                    egui::vec2(66.0, 66.0),
+                                                    egui::Layout::top_down(Align::Center),
+                                                    |placeholder| {
+                                                        placeholder.label(
+                                                            RichText::new("ROBLOX")
+                                                                .small()
+                                                                .strong()
+                                                                .color(Color32::from_rgb(205, 146, 69)),
+                                                        );
+                                                        placeholder.label(
+                                                            RichText::new("Artwork unavailable")
+                                                                .small()
+                                                                .color(Color32::from_rgb(133, 116, 100)),
+                                                        );
+                                                    },
+                                                );
+                                            }
+                                            content.vertical(|details| {
+                                                details.set_min_width(112.0);
+                                                details.label(
+                                                    RichText::new(&game.name)
+                                                        .strong()
+                                                        .color(Color32::from_rgb(248, 241, 229)),
+                                                );
+                                                details.label(
+                                                    RichText::new(format!("PLACE {}", game.place_id))
+                                                        .small()
+                                                        .monospace()
+                                                        .color(Color32::from_rgb(169, 151, 132)),
+                                                );
+                                                details.label(
+                                                    RichText::new(if game.last_launched_at_unix > 0 {
+                                                        "Played before"
+                                                    } else {
+                                                        "Saved · not launched yet"
+                                                    })
+                                                    .small()
+                                                    .color(Color32::from_rgb(205, 146, 69)),
+                                                );
+                                            });
+                                        });
                                         card.add_space(4.0);
                                         card.horizontal(|actions| {
                                             if primary_button(actions, "Play") {
@@ -3890,8 +3892,9 @@ impl PhoinexApp {
     }
 
     fn render_roblox_catalog(&mut self, ui: &mut egui::Ui) {
+        let context = context.clone();
         if !self.catalog_requested {
-            self.start_catalog_discovery(ui.ctx().clone(), false);
+            self.start_catalog_discovery(context.clone(), false);
         }
 
         let saved_place_ids = self
@@ -3902,7 +3905,7 @@ impl PhoinexApp {
             .into_iter()
             .map(|profile| profile.place_id)
             .collect::<Vec<_>>();
-        self.start_saved_place_images(saved_place_ids, ui.ctx().clone());
+        self.start_saved_place_images(saved_place_ids, context.clone());
 
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 18, 14))
@@ -3951,7 +3954,7 @@ impl PhoinexApp {
                 });
 
                 if submit_search {
-                    self.start_catalog_search(None, false, ui.ctx().clone());
+                    self.start_catalog_search(None, false, context.clone());
                 }
                 if show_discover {
                     self.catalog_is_search = false;
@@ -3964,11 +3967,11 @@ impl PhoinexApp {
                         .map(|sort| sort.games.clone())
                         .unwrap_or_default();
                     let games = self.catalog_games.clone();
-                    self.start_catalog_sort_images(games, ui.ctx().clone());
+                    self.start_catalog_sort_images(games, context.clone());
                 }
                 if refresh {
                     self.catalog_requested = false;
-                    self.start_catalog_discovery(ui.ctx().clone(), true);
+                    self.start_catalog_discovery(context.clone(), true);
                 }
 
                 if !self.catalog_is_search && !self.catalog_sorts.is_empty() {
@@ -4016,7 +4019,7 @@ impl PhoinexApp {
                         self.catalog_games = self.catalog_sorts[index].games.clone();
                         self.catalog_error = None;
                         let games = self.catalog_games.clone();
-                        self.start_catalog_sort_images(games, ui.ctx().clone());
+                        self.start_catalog_sort_images(games, context.clone());
                     }
                 } else if self.catalog_is_search {
                     panel.add_space(10.0);
@@ -4171,7 +4174,7 @@ impl PhoinexApp {
             if let Some(token) = self.catalog_next_page.clone() {
                 ui.add_space(8.0);
                 if primary_button(ui, "Load more Roblox results") {
-                    self.start_catalog_search(Some(token), true, ui.ctx().clone());
+                    self.start_catalog_search(Some(token), true, context.clone());
                 }
             }
         }
@@ -4406,52 +4409,59 @@ impl PhoinexApp {
                         .show(cards, |card| {
                             card.set_min_width(218.0);
                             card.set_min_height(160.0);
-                            let accent = match profile.place_id % 3 {
-                                0 => Color32::from_rgb(89, 36, 22),
-                                1 => Color32::from_rgb(90, 57, 20),
-                                _ => Color32::from_rgb(62, 27, 26),
-                            };
-                            let (cover, _) = card.allocate_exact_size(
-                                egui::vec2(card.available_width(), 54.0),
-                                egui::Sense::hover(),
-                            );
-                            card.painter()
-                                .rect_filled(cover, egui::CornerRadius::same(7), accent);
-                            card.painter().circle_stroke(
-                                cover.right_top() + egui::vec2(-31.0, 27.0),
-                                20.0,
-                                Stroke::new(1.5, Color32::from_rgb(255, 184, 74)),
-                            );
-                            card.painter().text(
-                                cover.left_center() + egui::vec2(14.0, 0.0),
-                                egui::Align2::LEFT_CENTER,
-                                "SAVED EXPERIENCE",
-                                egui::FontId::proportional(10.0),
-                                Color32::from_rgb(255, 220, 168),
-                            );
-                            card.add_space(8.0);
-                            card.label(
-                                RichText::new(&profile.name)
-                                    .strong()
-                                    .color(Color32::from_rgb(248, 241, 229)),
-                            );
-                            card.label(
-                                RichText::new(format!("PLACE {}", profile.place_id))
-                                    .small()
-                                    .monospace()
-                                    .color(Color32::from_rgb(169, 151, 132)),
-                            );
-                            card.label(
-                                RichText::new(if active_id == Some(profile.id) {
-                                    "CURRENTLY SELECTED"
-                                } else if profile.last_launched_at_unix > 0 {
-                                    "PLAYED BEFORE"
+                            let saved_icon =
+                                self.saved_game_images.get(&profile.place_id).cloned();
+                            card.horizontal(|content| {
+                                if let Some(texture) = saved_icon {
+                                    content.add(egui::Image::new((
+                                        texture.id(),
+                                        egui::vec2(70.0, 70.0),
+                                    )));
                                 } else {
-                                    "SAVED"
-                                })
-                                .small()
-                                .color(Color32::from_rgb(205, 146, 69)),
-                            );
+                                    content.allocate_ui_with_layout(
+                                        egui::vec2(70.0, 70.0),
+                                        egui::Layout::top_down(Align::Center),
+                                        |placeholder| {
+                                            placeholder.label(
+                                                RichText::new("ROBLOX")
+                                                    .small()
+                                                    .strong()
+                                                    .color(Color32::from_rgb(205, 146, 69)),
+                                            );
+                                            placeholder.label(
+                                                RichText::new("Artwork unavailable")
+                                                    .small()
+                                                    .color(Color32::from_rgb(133, 116, 100)),
+                                            );
+                                        },
+                                    );
+                                }
+                                content.vertical(|details| {
+                                    details.set_min_width(115.0);
+                                    details.label(
+                                        RichText::new(&profile.name)
+                                            .strong()
+                                            .color(Color32::from_rgb(248, 241, 229)),
+                                    );
+                                    details.label(
+                                        RichText::new(format!("PLACE {}", profile.place_id))
+                                            .small()
+                                            .monospace()
+                                            .color(Color32::from_rgb(169, 151, 132)),
+                                    );
+                                    details.label(
+                                        RichText::new(if active_id == Some(profile.id) {
+                                            "CURRENTLY SELECTED"
+                                        } else if profile.last_launched_at_unix > 0 {
+                                            "PLAYED BEFORE"
+                                        } else {
+                                            "SAVED"
+                                        })
+                                        .small()
+                                        .color(Color32::from_rgb(205, 146, 69)),
+                                    );
+                                });
+                            });
                             card.add_space(5.0);
                             card.horizontal(|actions| {
                                 if primary_button(actions, "Launch") {
