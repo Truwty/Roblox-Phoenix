@@ -57,9 +57,8 @@ use windows_sys::Win32::{
             GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MB_ICONERROR,
             MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
             RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow, TPM_RIGHTBUTTON,
-            TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE,
-            WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
-            WNDCLASSW, WS_OVERLAPPED,
+            TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
+            WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
         },
     },
 };
@@ -209,9 +208,7 @@ pub fn run_broker() -> Result<(), BrokerError> {
     // Launch the dashboard on the first start. The broker remains resident behind it
     // so tray actions, second-instance focus requests and the privileged IPC path keep working.
     if let Err(error) = state.open_ui() {
-        let message = wide(&format!(
-            "Phoinex could not open its dashboard.\n\n{error}"
-        ));
+        let message = wide(&format!("Phoinex could not open its dashboard.\n\n{error}"));
         let title = wide("Phoinex startup error");
         // SAFETY: the message and title buffers remain alive for the duration of MessageBoxW.
         unsafe {
