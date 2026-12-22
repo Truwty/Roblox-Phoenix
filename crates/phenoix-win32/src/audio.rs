@@ -9,9 +9,8 @@ use thiserror::Error;
 use windows::{
     Win32::{
         Media::Audio::{
-            eMultimedia, eRender, IAudioSessionControl2, IAudioSessionEnumerator,
-            IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
-            MMDeviceEnumerator,
+            IAudioSessionControl2, IAudioSessionEnumerator, IAudioSessionManager2,
+            IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, eMultimedia, eRender,
         },
         System::Com::{
             CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
@@ -75,8 +74,7 @@ pub fn set_roblox_volume_percent(percent: u8) -> Result<usize, AudioBusError> {
     run_on_audio_thread(move || set_volume_on_worker(percent))
 }
 
-fn enumerate_roblox_sessions(
-) -> Result<(ComApartment, IAudioSessionEnumerator), AudioBusError> {
+fn enumerate_roblox_sessions() -> Result<(ComApartment, IAudioSessionEnumerator), AudioBusError> {
     let apartment = ComApartment::initialise()?;
     // SAFETY: COM is initialised on this dedicated worker thread.
     let devices: IMMDeviceEnumerator =

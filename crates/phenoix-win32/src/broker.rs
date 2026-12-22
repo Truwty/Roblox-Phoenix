@@ -27,11 +27,13 @@ use windows_sys::Win32::{
         CloseHandle, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE,
         LPARAM, LocalFree, POINT,
     },
+    Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    },
+    Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES},
     Storage::FileSystem::{
         CreateFileW, FILE_ATTRIBUTE_NORMAL, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
     },
-    Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES},
-    Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1},
     System::{
         Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
@@ -321,8 +323,8 @@ pub fn send_command(command: BrokerCommand) -> Result<BrokerResponse, BrokerErro
 /// OWNER RIGHTS resolves to the owner of this pipe object. The protected DACL deliberately
 /// avoids the broader default named-pipe ACL, which can otherwise grant local read access to
 /// Everyone and anonymous users. PIPE_REJECT_REMOTE_CLIENTS is still applied separately.
-fn create_pipe_security_attributes(
-) -> Result<(SECURITY_ATTRIBUTES, PSECURITY_DESCRIPTOR), BrokerError> {
+fn create_pipe_security_attributes()
+-> Result<(SECURITY_ATTRIBUTES, PSECURITY_DESCRIPTOR), BrokerError> {
     let sddl = wide("D:P(A;;GA;;;SY)(A;;GA;;;OW)");
     let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
 
@@ -336,7 +338,9 @@ fn create_pipe_security_attributes(
         )
     } == 0
     {
-        return Err(last_error("ConvertStringSecurityDescriptorToSecurityDescriptorW"));
+        return Err(last_error(
+            "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+        ));
     }
     if descriptor.is_null() {
         return Err(BrokerError::InvalidResponse);
@@ -355,14 +359,13 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
     while !state.exiting.load(Ordering::Acquire) {
         // Null SECURITY_ATTRIBUTES use the process token's default DACL; PIPE_REJECT_REMOTE_CLIENTS
         // makes this endpoint local-only. The message protocol itself is length-bounded JSON.
-        let (security_attributes, security_descriptor) =
-            match create_pipe_security_attributes() {
-                Ok(value) => value,
-                Err(_) => {
-                    thread::sleep(Duration::from_millis(500));
-                    continue;
-                }
-            };
+        let (security_attributes, security_descriptor) = match create_pipe_security_attributes() {
+            Ok(value) => value,
+            Err(_) => {
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
+        };
         let pipe = unsafe {
             CreateNamedPipeW(
                 name.as_ptr(),
