@@ -154,6 +154,189 @@ pub fn install_archive(
     })
 }
 
+/// Restores a previous installed pack directory after re-validating every path and hash.
+/// The backup must be a direct child of the expected Phenoix-owned pack area and must match
+/// the manifest ID in its generated backup directory name.
+pub fn restore_backup(
+    backup_path: &Path,
+    data_root: &Path,
+    expected_kind: PackKind,
+) -> Result<InstalledPack, PackError> {
+    let data_root = fs::canonicalize(data_root)?;
+    let area = fs::canonicalize(data_root.join(expected_kind.directory()))?;
+    if area.parent() != Some(data_root.as_path()) {
+        return Err(PackError::UnsafePath);
+    }
+
+    let backup_metadata = fs::symlink_metadata(backup_path)?;
+    if backup_metadata.file_type().is_symlink() || !backup_metadata.is_dir() {
+        return Err(PackError::UnsafePath);
+    }
+    let backup = fs::canonicalize(backup_path)?;
+    if backup.parent() != Some(area.as_path()) {
+        return Err(PackError::UnsafePath);
+    }
+
+    let manifest_path = backup.join("manifest.json");
+    let manifest_metadata = fs::symlink_metadata(&manifest_path)?;
+    if manifest_metadata.file_type().is_symlink() || !manifest_metadata.is_file() {
+        return Err(PackError::InvalidManifest);
+    }
+    if manifest_metadata.len() > MAX_MANIFEST_BYTES {
+        return Err(PackError::ManifestTooLarge);
+    }
+
+    let mut manifest_bytes = Vec::with_capacity(manifest_metadata.len() as usize);
+    File::open(&manifest_path)?.read_to_end(&mut manifest_bytes)?;
+    if manifest_bytes.len() as u64 > MAX_MANIFEST_BYTES {
+        return Err(PackError::ManifestTooLarge);
+    }
+    let manifest: PackManifest = serde_json::from_slice(&manifest_bytes)?;
+    validate_manifest(&manifest, expected_kind)?;
+
+    let backup_name = backup
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(PackError::UnsafePath)?;
+    if !backup_name.starts_with(&format!(".backup-{}-", manifest.id)) {
+        return Err(PackError::UnsafePath);
+    }
+
+    let mut expected_paths = manifest
+        .files
+        .iter()
+        .map(|entry| entry.path.clone())
+        .collect::<BTreeSet<_>>();
+    expected_paths.insert("manifest.json".to_owned());
+    let mut observed_paths = BTreeSet::new();
+    let mut entry_count = 0usize;
+    validate_backup_tree(
+        &backup,
+        &backup,
+        &expected_paths,
+        &mut observed_paths,
+        0,
+        &mut entry_count,
+    )?;
+    if observed_paths != expected_paths {
+        return Err(PackError::UnexpectedFile);
+    }
+
+    let mut total_bytes = 0u64;
+    let mut transaction_files = Vec::with_capacity(manifest.files.len() + 1);
+    for entry in &manifest.files {
+        let relative_path = validate_relative_path(&entry.path)?;
+        if entry.size_bytes > MAX_FILE_BYTES {
+            return Err(PackError::FileTooLarge);
+        }
+        total_bytes = total_bytes.saturating_add(entry.size_bytes);
+        if total_bytes > MAX_ARCHIVE_BYTES {
+            return Err(PackError::ArchiveTooLarge);
+        }
+
+        let source = backup.join(&relative_path);
+        let metadata = fs::symlink_metadata(&source)?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(PackError::UnsupportedFile);
+        }
+        if metadata.len() != entry.size_bytes {
+            return Err(PackError::SizeMismatch);
+        }
+        let canonical_source = fs::canonicalize(&source)?;
+        if !canonical_source.starts_with(&backup) {
+            return Err(PackError::UnsafePath);
+        }
+
+        let mut contents = Vec::with_capacity(entry.size_bytes as usize);
+        File::open(&canonical_source)?.read_to_end(&mut contents)?;
+        if contents.len() as u64 != entry.size_bytes {
+            return Err(PackError::SizeMismatch);
+        }
+        let digest = format!("{:x}", Sha256::digest(&contents));
+        if !digest.eq_ignore_ascii_case(&entry.sha256) {
+            return Err(PackError::HashMismatch);
+        }
+        transaction_files.push(TransactionFile::new(
+            relative_path.to_string_lossy().into_owned(),
+            contents,
+        ));
+    }
+
+    transaction_files.push(TransactionFile::new(
+        "manifest.json",
+        serde_json::to_vec_pretty(&manifest)?,
+    ));
+    let installed = install_directory_transactionally(
+        &data_root,
+        expected_kind.directory(),
+        &manifest.id,
+        &transaction_files,
+    )?;
+
+    Ok(InstalledPack {
+        manifest,
+        path: installed.destination,
+        backup_path: installed.backup_path,
+    })
+}
+
+fn validate_backup_tree(
+    root: &Path,
+    directory: &Path,
+    expected_paths: &BTreeSet<String>,
+    observed_paths: &mut BTreeSet<String>,
+    depth: usize,
+    entry_count: &mut usize,
+) -> Result<(), PackError> {
+    if depth > 24 {
+        return Err(PackError::TooManyFiles);
+    }
+
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        *entry_count += 1;
+        if *entry_count > MAX_PACK_FILES * 4 + 16 {
+            return Err(PackError::TooManyFiles);
+        }
+
+        let path = entry.path();
+        let relative = path.strip_prefix(root).map_err(|_| PackError::UnsafePath)?;
+        let relative_text = relative.to_string_lossy().replace('\\', "/");
+        let _ = validate_relative_path(&relative_text)?;
+        let metadata = fs::symlink_metadata(&path)?;
+        if metadata.file_type().is_symlink() {
+            return Err(PackError::UnsupportedFile);
+        }
+
+        let canonical = fs::canonicalize(&path)?;
+        if !canonical.starts_with(root) {
+            return Err(PackError::UnsafePath);
+        }
+
+        if metadata.is_dir() {
+            let prefix = format!("{relative_text}/");
+            if !expected_paths.iter().any(|expected| expected.starts_with(&prefix)) {
+                return Err(PackError::UnexpectedFile);
+            }
+            validate_backup_tree(
+                root,
+                &path,
+                expected_paths,
+                observed_paths,
+                depth + 1,
+                entry_count,
+            )?;
+        } else if metadata.is_file() {
+            if !expected_paths.contains(&relative_text) || !observed_paths.insert(relative_text) {
+                return Err(PackError::UnexpectedFile);
+            }
+        } else {
+            return Err(PackError::UnsupportedFile);
+        }
+    }
+    Ok(())
+}
+
 fn read_and_validate_archive(
     archive_path: &Path,
     expected_kind: PackKind,
@@ -421,6 +604,81 @@ mod tests {
 
         let _ = fs::remove_file(archive);
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn restore_backup_revalidates_and_transactionally_swaps_previous_version() {
+        use std::io::{Cursor, Write};
+        use zip::{ZipWriter, write::SimpleFileOptions};
+
+        fn write_archive(path: &Path, contents: &[u8]) {
+            let manifest = PackManifest {
+                format_version: 1,
+                id: "restore-theme".to_owned(),
+                name: "Restore Theme".to_owned(),
+                version: "1.0.0".to_owned(),
+                kind: PackKind::Theme,
+                files: vec![PackFile {
+                    path: "theme.json".to_owned(),
+                    size_bytes: contents.len() as u64,
+                    sha256: format!("{:x}", Sha256::digest(contents)),
+                }],
+            };
+            let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
+            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
+            writer.write_all(&serde_json::to_vec(&manifest).unwrap()).unwrap();
+            writer.start_file("theme.json", SimpleFileOptions::default()).unwrap();
+            writer.write_all(contents).unwrap();
+            fs::write(path, writer.finish().unwrap().into_inner()).unwrap();
+        }
+
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-restore-{nonce}"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-restore-{nonce}.phenoixpack"));
+        let original = br#"{"accent":"copper"}"#;
+        let replacement = br#"{"accent":"amber"}"#;
+
+        write_archive(&archive, original);
+        install_archive(&archive, &root, PackKind::Theme).expect("install original");
+        write_archive(&archive, replacement);
+        let installed = install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
+        let backup = installed.backup_path.expect("original version backup");
+
+        let restored = restore_backup(&backup, &root, PackKind::Theme).expect("restore original");
+        assert_eq!(
+            fs::read(restored.path.join("theme.json")).expect("read restored theme"),
+            original
+        );
+        let replacement_backup = restored.backup_path.expect("replacement retained as backup");
+        assert_eq!(
+            fs::read(replacement_backup.join("theme.json")).expect("read replacement backup"),
+            replacement
+        );
+
+        let restored_again =
+            restore_backup(&replacement_backup, &root, PackKind::Theme).expect("restore replacement");
+        assert_eq!(
+            fs::read(restored_again.path.join("theme.json")).expect("read replacement"),
+            replacement
+        );
+
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn restore_backup_rejects_a_directory_outside_the_pack_area() {
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-restore-outside-{nonce}"));
+        let outside = std::env::temp_dir().join(format!("phenoix-pack-restore-external-{nonce}"));
+        fs::create_dir_all(root.join("themes")).expect("create pack area");
+        fs::create_dir_all(&outside).expect("create external directory");
+        assert!(matches!(
+            restore_backup(&outside, &root, PackKind::Theme),
+            Err(PackError::UnsafePath)
+        ));
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(outside);
     }
 
     #[test]

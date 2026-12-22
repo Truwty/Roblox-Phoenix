@@ -200,7 +200,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_sha256=true, max_archive_mib=16, max_entries=128, executable payloads=false. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
 
-**Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution and conflict UI are not implemented. Directory installation and interrupted-swap recovery use the durable transaction journal.
+**Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution and conflict UI are not implemented. Directory installation, previous-version restore and interrupted-swap recovery use the durable transaction journal.
 
 **Failure/rollback:** invalid SHA-256, oversized entries, unsupported or executable file types, duplicate paths, ZIP symlinks and path traversal reject the entire archive. Replacing a pack retains the previous directory as a backup. Dependency resolution and conflict activation are not implemented.
 

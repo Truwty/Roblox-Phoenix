@@ -60,7 +60,11 @@ Release CI runs:
 Do not mark Test A or the end-to-end Test C as passed until the actual broker, window worker, Win32 sampler and ZIP exporter exist and the test has run on Windows hardware. Unit tests of helper functions are not a substitute for the soak test.
 
 
-## Test H — Screenshot Vault recursive safety
+## Test H — Pack previous-version restore
+
+Install version A of a test theme/profile, then install version B with the same pack ID. Use **Restore previous pack version** and confirm A is active again. Restore once more and confirm B returns. Corrupt a file in the backup before restoring; the operation must reject it and leave the currently installed version byte-identical. Try a backup path outside the pack area and a symlink/junction; both must be rejected.
+
+## Test I — Screenshot Vault recursive safety
 
 Create a selected screenshot folder containing images at the root and in nested subfolders, plus non-image files. Scan and confirm supported images from subfolders appear while non-images do not. Create a symlink/junction pointing to a folder outside the selected root and confirm its files are not indexed. Create a deep directory tree and confirm scanning stops at depth 5. Add more than 500 images and confirm the UI reports truncation and returns at most 500. Confirm that the original image files are never modified.
 
