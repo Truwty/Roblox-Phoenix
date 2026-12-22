@@ -196,7 +196,7 @@ mod tests {
             Err(IpcError::InvalidFrameLength)
         );
         assert_eq!(
-            decode_frame::<BrokerRequest>(&[4, 0, 0, 0, b'x']),
+            decode_frame::<BrokerRequest>(&[2, 0, 0, 0, b'x']),
             Err(IpcError::InvalidFrameLength)
         );
         let mut oversized = (MAX_FRAME_BYTES as u32 + 1).to_le_bytes().to_vec();
