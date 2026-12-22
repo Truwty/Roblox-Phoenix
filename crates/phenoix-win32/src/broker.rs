@@ -14,7 +14,7 @@ use std::{
         atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use phenoix_ipc::{
@@ -43,7 +43,7 @@ use windows_sys::Win32::{
         LibraryLoader::GetModuleHandleW,
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
-            PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+            PIPE_NOWAIT, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
         },
         Threading::{CreateMutexW, GetCurrentProcessId},
     },
@@ -73,6 +73,9 @@ const COMMAND_OPEN: usize = 1001;
 const COMMAND_EXIT: usize = 1002;
 const ERROR_ALREADY_EXISTS_CODE: u32 = 183;
 const ERROR_PIPE_CONNECTED_CODE: u32 = 535;
+const ERROR_NO_DATA_CODE: u32 = 232;
+const ERROR_PIPE_LISTENING_CODE: u32 = 536;
+const PIPE_CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 const PIPE_BUFFER_BYTES: u32 = 16 * 1024;
 static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(1);
 static BROKER_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -398,7 +401,7 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
             CreateNamedPipeW(
                 name.as_ptr(),
                 PIPE_ACCESS_DUPLEX,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 1,
                 PIPE_BUFFER_BYTES,
                 PIPE_BUFFER_BYTES,
@@ -414,11 +417,9 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
             continue;
         }
 
-        // SAFETY: pipe is an owned server handle with synchronous mode.
-        let connected = unsafe { ConnectNamedPipe(pipe, null_mut()) } != 0
-            || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED_CODE;
+        let connected = connect_pipe_with_timeout(pipe);
         if connected {
-            if let Ok(request) = read_request(pipe) {
+            if let Ok(request) = read_request_with_timeout(pipe) {
                 let mut client_process_id = 0u32;
                 let response =
                     if unsafe { GetNamedPipeClientProcessId(pipe, &mut client_process_id) } != 0 {
@@ -439,6 +440,91 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
         // SAFETY: pipe is the owned server handle returned by CreateNamedPipeW.
         let _ = unsafe { CloseHandle(pipe) };
     }
+}
+
+fn connect_pipe_with_timeout(pipe: HANDLE) -> bool {
+    let deadline = Instant::now() + PIPE_CLIENT_TIMEOUT;
+
+    loop {
+        // PIPE_NOWAIT ensures ConnectNamedPipe never blocks the broker indefinitely.
+        // SAFETY: pipe is an owned server handle returned by CreateNamedPipeW.
+        if unsafe { ConnectNamedPipe(pipe, null_mut()) } != 0 {
+            return true;
+        }
+
+        // SAFETY: GetLastError immediately follows ConnectNamedPipe.
+        let code = unsafe { GetLastError() };
+        if code == ERROR_PIPE_CONNECTED_CODE {
+            return true;
+        }
+        if code != ERROR_PIPE_LISTENING_CODE || Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn read_request_with_timeout(pipe: HANDLE) -> Result<BrokerRequest, BrokerError> {
+    let deadline = Instant::now() + PIPE_CLIENT_TIMEOUT;
+    let mut length_bytes = [0u8; 4];
+    read_exact_with_timeout(pipe, &mut length_bytes, deadline)?;
+
+    let length = u32::from_le_bytes(length_bytes) as usize;
+    if length == 0 || length > MAX_FRAME_BYTES {
+        return Err(BrokerError::InvalidResponse);
+    }
+
+    let mut frame = vec![0u8; length + 4];
+    frame[..4].copy_from_slice(&length_bytes);
+    read_exact_with_timeout(pipe, &mut frame[4..], deadline)?;
+    decode_frame(&frame).map_err(|_| BrokerError::InvalidResponse)
+}
+
+fn read_exact_with_timeout(
+    handle: HANDLE,
+    buffer: &mut [u8],
+    deadline: Instant,
+) -> Result<(), BrokerError> {
+    let mut offset = 0usize;
+    while offset < buffer.len() {
+        let mut read = 0u32;
+        // SAFETY: the remaining slice is writable and its length is passed to ReadFile.
+        if unsafe {
+            ReadFile(
+                handle,
+                buffer[offset..].as_mut_ptr(),
+                (buffer.len() - offset).min(u32::MAX as usize) as u32,
+                &mut read,
+                null_mut(),
+            )
+        } == 0
+        {
+            // SAFETY: GetLastError immediately follows ReadFile.
+            let code = unsafe { GetLastError() };
+            if code == ERROR_NO_DATA_CODE && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(5));
+                continue;
+            }
+            return Err(BrokerError::Windows {
+                operation: "ReadFile(named pipe request)",
+                code,
+            });
+        }
+        if read == 0 {
+            return Err(BrokerError::Io(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "named pipe closed before the request frame was complete",
+            )));
+        }
+        offset += read as usize;
+        if Instant::now() >= deadline && offset < buffer.len() {
+            return Err(BrokerError::Io(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "named pipe request exceeded its five-second deadline",
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn read_request(pipe: HANDLE) -> Result<BrokerRequest, BrokerError> {
