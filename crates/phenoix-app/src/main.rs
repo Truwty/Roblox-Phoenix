@@ -3889,6 +3889,301 @@ impl PhoinexApp {
         }
     }
 
+    fn render_roblox_catalog(&mut self, ui: &mut egui::Ui) {
+        if !self.catalog_requested {
+            self.start_catalog_discovery(ui.ctx().clone(), false);
+        }
+
+        let saved_place_ids = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|profile| profile.place_id)
+            .collect::<Vec<_>>();
+        self.start_saved_place_images(saved_place_ids, ui.ctx().clone());
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 18, 14))
+            .stroke(Stroke::new(1.2, Color32::from_rgb(112, 58, 27)))
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(16.0)
+            .show(ui, |panel| {
+                panel.label(
+                    RichText::new("ROBLOX DISCOVER")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(255, 184, 74)),
+                );
+                panel.add_space(5.0);
+                panel.label(
+                    RichText::new("Explore the real Roblox games catalogue.")
+                        .size(23.0)
+                        .strong()
+                        .color(Color32::from_rgb(248, 241, 229)),
+                );
+                panel.label(
+                    RichText::new("Live public categories, keyword search, player counts and game artwork from Roblox.")
+                        .small()
+                        .color(Color32::from_rgb(185, 163, 140)),
+                );
+                panel.add_space(12.0);
+
+                let mut submit_search = false;
+                let mut show_discover = false;
+                let mut refresh = false;
+                panel.horizontal_wrapped(|bar| {
+                    bar.add_sized(
+                        [330.0, 34.0],
+                        TextEdit::singleline(&mut self.catalog_query)
+                            .hint_text("Search Roblox games…"),
+                    );
+                    if primary_button(bar, "Search Roblox") {
+                        submit_search = true;
+                    }
+                    if bar.button("Discover").clicked() {
+                        show_discover = true;
+                    }
+                    if bar.button("Refresh catalogue").clicked() {
+                        refresh = true;
+                    }
+                });
+
+                if submit_search {
+                    self.start_catalog_search(None, false, ui.ctx().clone());
+                }
+                if show_discover {
+                    self.catalog_is_search = false;
+                    self.catalog_next_page = None;
+                    self.catalog_error = None;
+                    self.catalog_games = self
+                        .catalog_sorts
+                        .get(self.catalog_selected_sort)
+                        .or_else(|| self.catalog_sorts.first())
+                        .map(|sort| sort.games.clone())
+                        .unwrap_or_default();
+                    let games = self.catalog_games.clone();
+                    self.start_catalog_sort_images(games, ui.ctx().clone());
+                }
+                if refresh {
+                    self.catalog_requested = false;
+                    self.start_catalog_discovery(ui.ctx().clone(), true);
+                }
+
+                if !self.catalog_is_search && !self.catalog_sorts.is_empty() {
+                    panel.add_space(10.0);
+                    panel.label(
+                        RichText::new("DISCOVER CATEGORIES")
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(246, 179, 69)),
+                    );
+                    let mut requested_sort = None;
+                    panel.horizontal_wrapped(|tabs| {
+                        for (index, sort) in self.catalog_sorts.iter().enumerate() {
+                            let selected = index == self.catalog_selected_sort;
+                            let button = egui::Button::new(
+                                RichText::new(&sort.display_name)
+                                    .strong()
+                                    .color(if selected {
+                                        Color32::from_rgb(255, 198, 105)
+                                    } else {
+                                        Color32::from_rgb(205, 185, 164)
+                                    }),
+                            )
+                            .fill(if selected {
+                                Color32::from_rgb(68, 39, 21)
+                            } else {
+                                Color32::from_rgb(31, 24, 20)
+                            })
+                            .stroke(Stroke::new(
+                                1.0,
+                                if selected {
+                                    Color32::from_rgb(207, 112, 43)
+                                } else {
+                                    Color32::from_rgb(64, 44, 31)
+                                },
+                            ))
+                            .corner_radius(egui::CornerRadius::same(7));
+                            if tabs.add(button).clicked() {
+                                requested_sort = Some(index);
+                            }
+                        }
+                    });
+                    if let Some(index) = requested_sort {
+                        self.catalog_selected_sort = index;
+                        self.catalog_games = self.catalog_sorts[index].games.clone();
+                        self.catalog_error = None;
+                        let games = self.catalog_games.clone();
+                        self.start_catalog_sort_images(games, ui.ctx().clone());
+                    }
+                } else if self.catalog_is_search {
+                    panel.add_space(10.0);
+                    panel.label(
+                        RichText::new(format!("SEARCH RESULTS · {}", self.catalog_query.trim()))
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(246, 179, 69)),
+                    );
+                }
+
+                if self.catalog_loading {
+                    panel.add_space(10.0);
+                    panel.horizontal(|loading| {
+                        loading.add(egui::Spinner::new());
+                        loading.label(
+                            RichText::new("Loading live results from Roblox…")
+                                .small()
+                                .color(Color32::from_rgb(185, 163, 140)),
+                        );
+                    });
+                }
+
+                if let Some(error) = &self.catalog_error {
+                    panel.add_space(9.0);
+                    panel.colored_label(Color32::LIGHT_RED, error);
+                }
+
+                panel.add_space(12.0);
+                panel.horizontal(|heading| {
+                    heading.label(
+                        RichText::new(format!("EXPERIENCES · {}", self.catalog_games.len()))
+                            .small()
+                            .strong()
+                            .color(Color32::from_rgb(246, 179, 69)),
+                    );
+                    if self.catalog_is_search {
+                        heading.label(
+                            RichText::new("Roblox search results")
+                                .small()
+                                .color(Color32::from_rgb(169, 151, 132)),
+                        );
+                    } else if let Some(sort) = self.catalog_sorts.get(self.catalog_selected_sort) {
+                        heading.label(
+                            RichText::new(&sort.display_name)
+                                .small()
+                                .color(Color32::from_rgb(169, 151, 132)),
+                        );
+                    }
+                });
+            });
+
+        if self.catalog_games.is_empty() {
+            if !self.catalog_loading && self.catalog_error.is_none() {
+                ui.add_space(8.0);
+                empty_panel(
+                    ui,
+                    "No catalogue results yet",
+                    "Search for an experience or refresh Roblox Discover to load current categories.",
+                );
+            }
+            return;
+        }
+
+        ui.add_space(10.0);
+        let games = self.catalog_games.clone();
+        ui.horizontal_wrapped(|cards| {
+            for game in games {
+                let image = self.catalog_images.get(&game.universe_id).cloned();
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(23, 19, 17))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                    .corner_radius(egui::CornerRadius::same(11))
+                    .inner_margin(11.0)
+                    .show(cards, |card| {
+                        card.set_min_width(250.0);
+                        card.set_max_width(286.0);
+                        card.set_min_height(170.0);
+                        card.horizontal(|body| {
+                            if let Some(texture) = image {
+                                body.add(egui::Image::new((
+                                    texture.id(),
+                                    egui::vec2(86.0, 86.0),
+                                )));
+                            } else {
+                                body.allocate_ui_with_layout(
+                                    egui::vec2(86.0, 86.0),
+                                    egui::Layout::top_down(Align::Center),
+                                    |placeholder| {
+                                        placeholder.label(
+                                            RichText::new("ROBLOX")
+                                                .small()
+                                                .strong()
+                                                .color(Color32::from_rgb(205, 146, 69)),
+                                        );
+                                        placeholder.label(
+                                            RichText::new("Artwork loading")
+                                                .small()
+                                                .color(Color32::from_rgb(133, 116, 100)),
+                                        );
+                                    },
+                                );
+                            }
+
+                            body.vertical(|details| {
+                                details.set_min_width(145.0);
+                                details.label(
+                                    RichText::new(&game.name)
+                                        .strong()
+                                        .color(Color32::from_rgb(248, 241, 229)),
+                                );
+                                if !game.creator_name.is_empty() {
+                                    details.label(
+                                        RichText::new(format!("by {}", game.creator_name))
+                                            .small()
+                                            .color(Color32::from_rgb(169, 151, 132)),
+                                    );
+                                }
+                                details.label(
+                                    RichText::new(format!("{} playing", game.player_count))
+                                        .small()
+                                        .color(Color32::from_rgb(246, 179, 69)),
+                                );
+                                if game.is_sponsored {
+                                    details.label(
+                                        RichText::new("SPONSORED")
+                                            .small()
+                                            .strong()
+                                            .color(Color32::from_rgb(237, 111, 38)),
+                                    );
+                                }
+                                details.add_space(5.0);
+                                if primary_button(details, "Play") {
+                                    self.place_id = game.root_place_id.to_string();
+                                    self.launch_place();
+                                }
+                                if details.small_button("Save to library").clicked() {
+                                    self.save_catalog_game(&game);
+                                }
+                            });
+                        });
+                        card.hyperlink_to(
+                            "Open on Roblox",
+                            format!("https://www.roblox.com/games/{}", game.root_place_id),
+                        );
+                    });
+                cards.add_space(7.0);
+            }
+        });
+
+        if self.catalog_is_search {
+            if let Some(token) = self.catalog_next_page.clone() {
+                ui.add_space(8.0);
+                if primary_button(ui, "Load more Roblox results") {
+                    self.start_catalog_search(Some(token), true, ui.ctx().clone());
+                }
+            }
+        }
+
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new("Game details and artwork are supplied by Roblox. Phoinex opens the official Roblox experience page or launch flow.")
+                .small()
+                .color(Color32::from_rgb(133, 116, 100)),
+        );
+    }
+
     fn render_profiles(&mut self, ui: &mut egui::Ui) {
         let profiles = self
             .launch_profiles
@@ -4012,6 +4307,9 @@ impl PhoinexApp {
                 self.selected_game_id = None;
             }
         }
+
+        self.render_roblox_catalog(ui);
+        ui.add_space(22.0);
 
         ui.horizontal(|heading| {
             heading.vertical(|copy| {
@@ -4234,6 +4532,7 @@ impl PhoinexApp {
 impl eframe::App for PhoinexApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.collect_network_probe();
+        self.collect_catalog_messages(ui.ctx());
         if self.brand_texture.is_none() {
             if let Ok(decoded) =
                 image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
