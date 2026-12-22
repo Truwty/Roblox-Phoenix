@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" role="img" aria-labelledby="title desc">
 <title id="title">ROBLOX PHOINEX — Version 1.0.2</title><desc id="desc">Dark charcoal product banner with an orange and crimson phoenix symbol and version 1.0 launch messaging.</desc>
 <defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F0D0C"/><stop offset="1" stop-color="#211713"/></linearGradient>
-  <radialGradient id="glow"><stop stop-color="#FF7A1A" stop-opacity=".28"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></radialGradient>
-  <linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9A38"/><stop offset=".6" stop-color="#FF7A1A"/><stop offset="1" stop-color="#D9381E"/></linearGradient>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A0909"/><stop offset="1" stop-color="#211713"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#F6B345" stop-opacity=".28"/><stop offset="1" stop-color="#F6B345" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9A38"/><stop offset=".6" stop-color="#F6B345"/><stop offset="1" stop-color="#C43827"/></linearGradient>
 </defs>
 <rect width="1600" height="560" rx="28" fill="url(#bg)"/>
 <ellipse cx="1270" cy="265" rx="475" ry="420" fill="url(#glow)"/>
 <g opacity=".12" stroke="#C8AA91" stroke-width="1"><path d="M0 80H1600M0 160H1600M0 240H1600M0 320H1600M0 400H1600M0 480H1600"/><path d="M80 0V560M160 0V560M240 0V560M320 0V560M400 0V560M480 0V560M560 0V560M640 0V560M720 0V560M800 0V560M880 0V560M960 0V560M1040 0V560M1120 0V560M1200 0V560M1280 0V560M1360 0V560M1440 0V560M1520 0V560"/></g>
-<rect x="76" y="73" width="5" height="416" rx="2" fill="#FF7A1A"/>
+<rect x="76" y="73" width="5" height="416" rx="2" fill="#F6B345"/>
 <text x="120" y="132" fill="#B9A89A" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="6">UNOFFICIAL WINDOWS COMPANION</text>
-<text x="112" y="265" fill="#F5EFE6" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">ROBLOX</text>
-<text x="112" y="365" fill="#FF7A1A" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">PHOINEX</text>
+<text x="112" y="265" fill="#F8F1E5" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">ROBLOX</text>
+<text x="112" y="365" fill="#F6B345" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">PHOINEX</text>
 <text x="120" y="427" fill="#D8C9BC" font-family="Segoe UI,Arial,sans-serif" font-size="27">Your setup. Your tools. One native desktop companion.</text>
-<text x="120" y="481" fill="#A58F7F" font-family="Consolas,monospace" font-size="17" letter-spacing="3">RUST  ·  WINDOWS X64  ·  VERSION 1.0.2</text>
+<text x="120" y="481" fill="#A99584" font-family="Consolas,monospace" font-size="17" letter-spacing="3">RUST  ·  WINDOWS X64  ·  VERSION 1.0.2</text>
 <g transform="translate(1010 42) scale(.88)"><path fill="url(#ember)" d="M245 420C202 377 137 344 56 342c47-40 86-60 148-62C130 245 77 181 49 87c92 42 163 94 211 157 48-63 119-115 211-157-28 94-81 158-155 193 62 2 101 22 148 62-81 2-146 35-189 78-5-51-10-83-19-112-9 29-14 61-19 112z"/><path fill="#FFF1DD" d="M256 198c-27 34-39 72-35 112l35 50 35-50c4-40-8-78-35-112z"/></g>
-<rect x="1280" y="56" width="220" height="42" rx="21" fill="#2C1B13" stroke="#FF7A1A"/><text x="1390" y="83" fill="#FF7A1A" font-family="Consolas,monospace" font-size="15" text-anchor="middle" letter-spacing="2">RELEASE 1.0.2</text>
+<rect x="1280" y="56" width="220" height="42" rx="21" fill="#2C1B13" stroke="#F6B345"/><text x="1390" y="83" fill="#F6B345" font-family="Consolas,monospace" font-size="15" text-anchor="middle" letter-spacing="2">RELEASE 1.0.2</text>
 </svg>
