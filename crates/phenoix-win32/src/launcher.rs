@@ -25,11 +25,18 @@ pub enum UriLaunchError {
 }
 
 fn is_supported_uri(uri: &str) -> bool {
-    uri.starts_with("roblox-player:1+")
-        || uri.starts_with("roblox://placeId=")
-        || uri.starts_with("roblox://experiences/start?")
+    if uri == "roblox-player:1+launchmode:app"
         || uri.starts_with("https://www.roblox.com/")
         || uri == "ms-settings:apps-volume"
+    {
+        return true;
+    }
+
+    uri.strip_prefix("roblox://placeId=").is_some_and(|value| {
+        !value.is_empty()
+            && value.bytes().all(|byte| byte.is_ascii_digit())
+            && value.parse::<u64>().is_ok_and(|place_id| place_id > 0)
+    })
 }
 
 fn to_wide(value: &OsStr) -> Vec<u16> {
