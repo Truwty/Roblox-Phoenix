@@ -1,3 +1,5 @@
+use thiserror::Error;
+
 /// Top-level launch orchestration state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchState {
@@ -32,4 +34,168 @@ pub enum UpdateState {
     Healthy,
     RolledBack,
     Failed(String),
+}
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+#[error("illegal state transition")]
+pub struct InvalidTransition {
+    pub machine: &'static str,
+    pub from: String,
+    pub to: String,
+}
+
+/// Launch state machine with an explicit transition allowlist.
+pub struct LaunchStateMachine {
+    state: LaunchState,
+}
+
+impl Default for LaunchStateMachine {
+    fn default() -> Self {
+        Self { state: LaunchState::Idle }
+    }
+}
+
+impl LaunchStateMachine {
+    pub fn state(&self) -> &LaunchState {
+        &self.state
+    }
+
+    pub fn transition(&mut self, next: LaunchState) -> Result<(), InvalidTransition> {
+        use LaunchState::*;
+        let legal = matches!(
+            (&self.state, &next),
+            (Idle, ValidatingAccount)
+                | (ValidatingAccount, ResolvingModpack)
+                | (ValidatingAccount, RevertingPhenoixChanges)
+                | (ResolvingModpack, PreparingCompanions)
+                | (ResolvingModpack, RevertingPhenoixChanges)
+                | (PreparingCompanions, SpawningOfficialClient)
+                | (PreparingCompanions, RevertingPhenoixChanges)
+                | (SpawningOfficialClient, Monitoring)
+                | (SpawningOfficialClient, RevertingPhenoixChanges)
+                | (Monitoring, RevertingPhenoixChanges)
+                | (RevertingPhenoixChanges, Idle)
+                | (RevertingPhenoixChanges, Failed(_))
+                | (Failed(_), Idle)
+        );
+        if legal {
+            self.state = next;
+            Ok(())
+        } else {
+            Err(InvalidTransition {
+                machine: "launch",
+                from: format!("{:?}", self.state),
+                to: format!("{next:?}"),
+            })
+        }
+    }
+}
+
+/// Account-switch state machine. It never reads or writes Roblox authentication state.
+pub struct AccountSwitchStateMachine {
+    state: AccountSwitchState,
+}
+
+impl AccountSwitchStateMachine {
+    pub fn new(active: uuid::Uuid) -> Self {
+        Self { state: AccountSwitchState::Active(active) }
+    }
+
+    pub fn state(&self) -> &AccountSwitchState {
+        &self.state
+    }
+
+    pub fn transition(&mut self, next: AccountSwitchState) -> Result<(), InvalidTransition> {
+        use AccountSwitchState::*;
+        let legal = matches!(
+            (&self.state, &next),
+            (Active(_), GuardingCheck { .. })
+                | (GuardingCheck { .. }, LoadingMetadata { .. })
+                | (GuardingCheck { from: a, .. }, Active(b)) if a == b
+        ) || matches!(
+            (&self.state, &next),
+            (LoadingMetadata { .. }, AwaitingOfficialSignIn { .. })
+                | (AwaitingOfficialSignIn { .. }, Active(_))
+                | (LoadingMetadata { .. }, Active(_))
+        );
+        if legal {
+            self.state = next;
+            Ok(())
+        } else {
+            Err(InvalidTransition {
+                machine: "account_switch",
+                from: format!("{:?}", self.state),
+                to: format!("{next:?}"),
+            })
+        }
+    }
+}
+
+/// Update state machine. A successful swap is not accepted until the new process is healthy.
+#[derive(Default)]
+pub struct UpdateStateMachine {
+    state: UpdateState,
+}
+
+impl UpdateStateMachine {
+    pub fn state(&self) -> &UpdateState {
+        &self.state
+    }
+
+    pub fn transition(&mut self, next: UpdateState) -> Result<(), InvalidTransition> {
+        use UpdateState::*;
+        let legal = matches!(
+            (&self.state, &next),
+            (Current, Checking)
+                | (Checking, Current)
+                | (Checking, Downloading)
+                | (Checking, Failed(_))
+                | (Downloading, Verifying)
+                | (Downloading, Failed(_))
+                | (Verifying, Staged)
+                | (Verifying, Failed(_))
+                | (Staged, Swapping)
+                | (Staged, Current)
+                | (Swapping, Healthy)
+                | (Swapping, RolledBack)
+                | (Swapping, Failed(_))
+                | (Healthy, Current)
+                | (RolledBack, Current)
+                | (Failed(_), Current)
+        );
+        if legal {
+            self.state = next;
+            Ok(())
+        } else {
+            Err(InvalidTransition {
+                machine: "update",
+                from: format!("{:?}", self.state),
+                to: format!("{next:?}"),
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_rejects_skipping_validation() {
+        let mut machine = LaunchStateMachine::default();
+        assert!(machine.transition(LaunchState::Monitoring).is_err());
+        assert_eq!(machine.state(), &LaunchState::Idle);
+    }
+
+    #[test]
+    fn update_requires_health_after_swap() {
+        let mut machine = UpdateStateMachine::default();
+        machine.transition(UpdateState::Checking).expect("check");
+        machine.transition(UpdateState::Downloading).expect("download");
+        machine.transition(UpdateState::Verifying).expect("verify");
+        machine.transition(UpdateState::Staged).expect("stage");
+        machine.transition(UpdateState::Swapping).expect("swap");
+        assert!(machine.transition(UpdateState::Current).is_err());
+        machine.transition(UpdateState::Healthy).expect("healthy");
+    }
 }
