@@ -40,7 +40,7 @@ The goal is simple: a sharp, low-overhead desktop tool that respects the game, t
 
 ## 🖥️ Screens
 
-The images below are **design preview renders** showing the intended visual direction and information hierarchy. They are not screenshots of a released build. The actual interface is being implemented against the same charcoal-and-copper design system.
+The images below are **design preview renders** showing the interface direction and information hierarchy. They are not captures of the live executable. The desktop app now has working navigation and core launch/profile screens; the previews will be replaced with real captures as the UI stabilises.
 
 <p align="center">
   <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phenoix dashboard interface direction preview" />
@@ -52,7 +52,7 @@ The images below are **design preview renders** showing the intended visual dire
 
 ## ⚙️ Features
 
-Phenoix has 12 built-in feature modules planned. The table deliberately distinguishes a written specification from working runtime code.
+Phenoix has 12 built-in feature modules. The table deliberately distinguishes a written specification from working runtime code — a module is not marked complete just because its schema or design exists.
 
 | Feature | Purpose | Current implementation status |
 |---|---|---|
@@ -63,13 +63,26 @@ Phenoix has 12 built-in feature modules planned. The table deliberately distingu
 | Screenshot Effects | Non-destructive effects on exported screenshots | Specification |
 | Input Guard | Opt-in Windows-key suppression while the game is foreground | Specification |
 | Activity Sanitiser | Privacy-filtered Discord Rich Presence | Specification |
-| Screenshot Vault | Watch, organise and manage user-selected captures | Specification |
-| Network Helper | On-demand public endpoint diagnostics and bookmarks | Specification |
-| Crash Forensics | Secret-redacted, opt-in diagnostic exports | Partial foundation |
+| Screenshot Vault | Open and organise a user-selected screenshot folder | Basic folder support |
+| Network Helper | TCP checks against three fixed Roblox HTTPS endpoints | Implemented |
+| Crash Forensics | Opt-in, redacted diagnostics ZIP export | Implemented (basic) |
 | RAM Parker | Conservative external Windows process controls | Specification |
 | Modpack Profiles | Signed, data-only packs and dependency resolution | Specification |
 
-See [MOD_CATALOG.md](MOD_CATALOG.md) for the detailed tier, configuration schema, execution boundaries, failure handling and expected resource impact of every module.
+See [MOD_CATALOG.md](MOD_CATALOG.md) for each module's tier, configuration schema, execution boundaries, failure handling and expected resource impact. The other nine modules remain specifications and are not exposed as working toggles.
+
+
+## ✅ What works in the current executable
+
+The first usable core is in place:
+
+- **Local account profiles:** add, select and remove profiles; metadata is stored in a versioned JSON file under the current user's local application data. These are labels, not Roblox login sessions.
+- **Official Roblox launch:** open the installed Roblox client through its registered Windows URI handler, or send a numeric public place ID through Roblox's official deep link.
+- **Network Helper:** test TCP connectivity to `www.roblox.com`, `apis.roblox.com` and `setup.rbxcdn.com` on port 443. It does not scan ports or discover hosts.
+- **Crash Forensics:** create an opt-in ZIP with application and platform metadata. The current export is intentionally small and does not collect memory dumps.
+- **Screenshot folder access:** create and open a user-selected folder. Continuous watching, indexing and screenshot effects are not implemented yet.
+
+The selected local account profile does **not** switch Roblox credentials. Sign in or switch accounts inside the official Roblox app. The module list displays remaining work as planned rather than pretending it is active.
 
 ## 🛡️ Security-first by design
 
@@ -124,7 +137,7 @@ The intended executable output is:
 target/x86_64-pc-windows-msvc/release/RobloxPhenoix.exe
 ```
 
-The project is still in active development. A successful source build is not the same thing as a completed launcher or a signed release. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
+The project is still in active development. The core launcher now builds and has working profile and launch actions, but most feature modules, the broker/tray, updater and release verification are not complete. A successful source build is not the same thing as a signed public release. See [BUILDING.md](BUILDING.md) for signing, hashes and release requirements.
 
 ## 🗂️ Repository map
 
@@ -156,8 +169,13 @@ schemas/mods/          12 JSON Schema 2020-12 feature configs
 - [x] Create the 12 closed JSON configuration schemas
 - [x] Define account, feature and launch/update state contracts
 - [x] Add the initial egui shell and visual design system
-- [x] Add the DPAPI adapter foundation and redacted ZIP exporter
-- [x] Publish the security model and implementation catalogue
+- [x] Persist local account profile metadata and active selection
+- [x] Launch the official Roblox client and numeric public place IDs through registered URI handlers
+- [x] Add fixed-endpoint Roblox connectivity checks
+- [x] Add an opt-in redacted diagnostics ZIP export
+- [x] Add user-selected screenshot-folder creation and access
+- [x] Add the DPAPI adapter foundation and security model
+- [x] Publish the 12-module implementation catalogue
 - [ ] Complete Windows broker, tray icon, single-instance mutex and SID-scoped IPC
 - [ ] Complete the durable transaction journal and startup recovery
 - [ ] Implement the 12 external / launcher-managed feature runtimes

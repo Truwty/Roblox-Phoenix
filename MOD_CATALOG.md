@@ -1,6 +1,6 @@
 # Built-in feature catalogue
 
-All 12 features are statically compiled. Each has a JSON Schema 2020-12 file in schemas/mods/. The schemas are closed objects (additionalProperties=false), have explicit defaults, and are validated before use.
+All 12 features are statically registered. Each has a JSON Schema 2020-12 file in schemas/mods/. The schemas are closed objects (additionalProperties=false) with explicit defaults. Runtime schema validation is not yet wired into every feature; only the basic Network Helper and Crash Forensics actions are currently implemented, with basic screenshot-folder access.
 
 Capability tiers:
 - launcher_managed: documented launch orchestration and Phenoix-owned data only.
