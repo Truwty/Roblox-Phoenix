@@ -13,6 +13,7 @@ use url::Url;
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 pub const MAX_EXECUTABLE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_RELEASE_NOTES_BYTES: usize = 8 * 1024;
+pub const MAX_REDIRECTS: u32 = 5;
 
 const ALLOWED_RELEASE_HOSTS: &[&str] = &[
     "github.com",
@@ -37,6 +38,16 @@ pub enum UpdateError {
     ExecutableTooLarge,
     #[error("downloaded executable size or SHA-256 does not match the signed manifest")]
     PayloadMismatch,
+    #[error("release download failed")]
+    DownloadFailure,
+    #[error("release download redirect is malformed or outside the allowlist")]
+    UnsafeRedirect,
+    #[error("release download exceeded the redirect limit")]
+    RedirectLimit,
+    #[error("staging destination already exists or is not a file path")]
+    InvalidDestination,
+    #[error("could not create or write the staging file")]
+    FilesystemFailure,
 }
 
 #[derive(Debug, Deserialize)]
@@ -126,9 +137,192 @@ pub fn verify_executable_payload(
 
 /// Computes the lowercase SHA-256 hex digest of an executable payload.
 pub fn sha256_hex(payload: &[u8]) -> String {
+    digest_hex(&Sha256::digest(payload))
+}
+
+/// Downloads a signed release executable to a new staging file.
+///
+/// Signature validation is repeated here so this entry point cannot accidentally be called
+/// with a manifest deserialized from an untrusted source. Redirects are followed manually,
+/// and every hop must remain HTTPS on the fixed GitHub release-host allowlist.
+pub fn download_signed_executable(
+    raw_manifest: &[u8],
+    signature_bytes: &[u8; 64],
+    public_key_bytes: &[u8; 32],
+    current_version: &Version,
+    current_os_build: u32,
+    destination: &std::path::Path,
+) -> Result<std::path::PathBuf, UpdateError> {
+    let manifest = verify_and_parse_manifest(
+        raw_manifest,
+        signature_bytes,
+        public_key_bytes,
+        current_version,
+        current_os_build,
+    )?;
+    download_verified_payload(&manifest, destination)
+}
+
+fn download_verified_payload(
+    manifest: &UpdateManifest,
+    destination: &std::path::Path,
+) -> Result<std::path::PathBuf, UpdateError> {
+    use std::{
+        fs::{self, OpenOptions},
+        io::{Read, Write},
+        time::Duration,
+    };
+    use ureq::Agent;
+
+    if !is_allowed_release_url(&manifest.download_url) {
+        return Err(UpdateError::InvalidManifest);
+    }
+    if manifest.exe_size == 0 || manifest.exe_size > MAX_EXECUTABLE_BYTES {
+        return Err(UpdateError::ExecutableTooLarge);
+    }
+
+    let file_name = destination
+        .file_name()
+        .filter(|name| !name.is_empty())
+        .ok_or(UpdateError::InvalidDestination)?;
+    let requested_parent = destination.parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    fs::create_dir_all(requested_parent).map_err(|_| UpdateError::FilesystemFailure)?;
+    let parent = fs::canonicalize(requested_parent).map_err(|_| UpdateError::FilesystemFailure)?;
+    let target = parent.join(file_name);
+    let part = parent.join(format!("{}.phenoix-download.part", file_name.to_string_lossy()));
+
+    if fs::symlink_metadata(&target).is_ok() || fs::symlink_metadata(&part).is_ok() {
+        return Err(UpdateError::InvalidDestination);
+    }
+
+    let result = (|| {
+        let config = Agent::config_builder()
+            .https_only(true)
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .user_agent("RobloxPhenoix-Updater/0.1.0")
+            .timeout_global(Some(Duration::from_secs(600)))
+            .timeout_connect(Some(Duration::from_secs(20)))
+            .build();
+        let agent = Agent::new_with_config(config);
+        let final_response = request_release_payload(&agent, &manifest.download_url)?;
+
+        if let Some(content_length) = final_response.body().content_length() {
+            if content_length > MAX_EXECUTABLE_BYTES {
+                return Err(UpdateError::ExecutableTooLarge);
+            }
+            if content_length != manifest.exe_size {
+                return Err(UpdateError::PayloadMismatch);
+            }
+        }
+
+        let body_limit = usize::try_from(manifest.exe_size)
+            .map_err(|_| UpdateError::ExecutableTooLarge)?
+            .checked_add(1)
+            .ok_or(UpdateError::ExecutableTooLarge)?;
+        let (_, body) = final_response.into_parts();
+        let mut reader = body.into_with_config().limit(body_limit).reader();
+
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&part)
+            .map_err(|_| UpdateError::FilesystemFailure)?;
+        let mut hasher = Sha256::new();
+        let mut total = 0u64;
+        let mut buffer = [0u8; 64 * 1024];
+
+        loop {
+            let read = reader
+                .read(&mut buffer)
+                .map_err(|_| UpdateError::DownloadFailure)?;
+            if read == 0 {
+                break;
+            }
+            total = total
+                .checked_add(read as u64)
+                .ok_or(UpdateError::ExecutableTooLarge)?;
+            if total > manifest.exe_size || total > MAX_EXECUTABLE_BYTES {
+                return Err(UpdateError::ExecutableTooLarge);
+            }
+            output
+                .write_all(&buffer[..read])
+                .map_err(|_| UpdateError::FilesystemFailure)?;
+            hasher.update(&buffer[..read]);
+        }
+
+        if total != manifest.exe_size {
+            return Err(UpdateError::PayloadMismatch);
+        }
+        if digest_hex(hasher.finalize().as_slice()) != manifest.exe_sha256 {
+            return Err(UpdateError::PayloadMismatch);
+        }
+
+        output.sync_all().map_err(|_| UpdateError::FilesystemFailure)?;
+        drop(output);
+        fs::rename(&part, &target).map_err(|_| UpdateError::FilesystemFailure)?;
+        Ok(target.clone())
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    result
+}
+
+fn request_release_payload(
+    agent: &ureq::Agent,
+    starting_url: &Url,
+) -> Result<ureq::http::Response<ureq::Body>, UpdateError> {
+    let mut current = starting_url.clone();
+
+    for redirects_followed in 0..=MAX_REDIRECTS {
+        if !is_allowed_release_url(&current) {
+            return Err(UpdateError::UnsafeRedirect);
+        }
+
+        let response = agent
+            .get(current.as_str())
+            .call()
+            .map_err(|_| UpdateError::DownloadFailure)?;
+        let status = response.status().as_u16();
+
+        if is_redirect_status(status) {
+            if redirects_followed == MAX_REDIRECTS {
+                return Err(UpdateError::RedirectLimit);
+            }
+            let location = response
+                .headers()
+                .get("Location")
+                .and_then(|value| value.to_str().ok())
+                .ok_or(UpdateError::UnsafeRedirect)?;
+            current = current
+                .join(location)
+                .map_err(|_| UpdateError::UnsafeRedirect)?;
+            if !is_allowed_release_url(&current) {
+                return Err(UpdateError::UnsafeRedirect);
+            }
+            continue;
+        }
+
+        if status != 200 {
+            return Err(UpdateError::DownloadFailure);
+        }
+        return Ok(response);
+    }
+
+    Err(UpdateError::RedirectLimit)
+}
+
+fn is_redirect_status(status: u16) -> bool {
+    matches!(status, 301 | 302 | 303 | 307 | 308)
+}
+
+fn digest_hex(digest: &[u8]) -> String {
     use std::fmt::Write as _;
-    let digest = Sha256::digest(payload);
-    let mut output = String::with_capacity(64);
+    let mut output = String::with_capacity(digest.len() * 2);
     for byte in digest {
         let _ = write!(&mut output, "{byte:02x}");
     }
@@ -182,6 +376,35 @@ mod tests {
         let raw = serde_json::to_vec(&json).unwrap();
         let signature = key.sign(&raw).to_bytes();
         (raw, signature, key.verifying_key().to_bytes())
+    }
+
+    #[test]
+    fn accepts_only_supported_redirect_statuses() {
+        assert!(is_redirect_status(301));
+        assert!(is_redirect_status(302));
+        assert!(is_redirect_status(303));
+        assert!(is_redirect_status(307));
+        assert!(is_redirect_status(308));
+        assert!(!is_redirect_status(200));
+        assert!(!is_redirect_status(404));
+    }
+
+    #[test]
+    fn redirect_targets_are_resolved_then_revalidated_against_the_allowlist() {
+        let current = Url::parse(
+            "https://github.com/Truwty/Roblox-Phoenix/releases/download/v0.2.0/app.exe",
+        )
+        .unwrap();
+        let safe = current
+            .join("https://release-assets.githubusercontent.com/download/app")
+            .unwrap();
+        assert!(is_allowed_release_url(&safe));
+
+        let unsafe_target = current.join("https://example.evil/app.exe").unwrap();
+        assert!(!is_allowed_release_url(&unsafe_target));
+
+        let relative = current.join("../redirected.exe").unwrap();
+        assert!(is_allowed_release_url(&relative));
     }
 
     #[test]

@@ -285,7 +285,7 @@ Remaining hardening: replace the inherited default DACL with an explicit current
 
 The phenoix-update crate verifies the Ed25519 signature over the exact raw manifest bytes, then validates manifest size, SemVer upgrade, minimum Windows build, executable size, lowercase SHA-256, release-note bounds and HTTPS GitHub release-host allowlist. It also exposes exact payload-size/hash verification.
 
-Not yet enabled: no production public key is pinned, no protected private signing key or release secret is configured, and there is no network downloader or running-EXE rollback swapper. Automatic updates must remain disabled until those parts are implemented and tested.
+Not yet enabled: no production public key is pinned, no protected private signing key or release secret is configured, and there is no running-EXE rollback swapper. The download path now manually checks every HTTPS redirect, streams only to a new staging file, enforces the signed size/hash and refuses pre-existing destination paths. Automatic updates must remain disabled until the key and rollback swapper are implemented and tested.
 
 ### Manifest
 
