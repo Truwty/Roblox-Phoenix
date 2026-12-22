@@ -2,6 +2,8 @@
 
 //! Built-in features are statically registered. Imported packs cannot add executable code.
 
+pub mod schemas;
+
 use phenoix_core::{ModDescriptor, ModTier};
 
 pub static BUILT_INS: [ModDescriptor; 12] = [
