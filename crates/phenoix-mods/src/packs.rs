@@ -816,7 +816,7 @@ mod tests {
         let installed =
             install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
         let backup = installed.backup_path.expect("original backup");
-        fs::write(backup.join("theme.json"), b"tampered").expect("tamper backup");
+        fs::write(backup.join("theme.json"), br#"{"accent":"hacked"}"#).expect("tamper backup");
 
         assert!(matches!(
             restore_backup(&backup, &root, PackKind::Theme),
