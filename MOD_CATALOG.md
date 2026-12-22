@@ -11,11 +11,11 @@ The sections below describe target capability and safety boundaries. They are no
 | Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
 | Phenoix Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
-| Audio Bus | Source implements active official Roblox Player Core Audio session read/set; Windows compile and live mixer-isolation test remain pending. |
+| Audio Bus | Active official Roblox Player Core Audio session read/set compiles and passes Windows CI; live mixer-isolation test remains pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
-| Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; no events are recorded or stored. Windows build and live focus-loss/cleanup checks remain pending. |
-| Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; no OAuth token, URL or server/private-server link support. Windows build/live Discord test pending. |
-| Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; skips symlinks and external targets. |
+| Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; Windows CI passes. Live focus-loss/cleanup checks remain pending. |
+| Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; Windows CI passes. Live Discord handshake/clear test pending. |
+| Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; canonicalises paths, skips symlinks and external targets; workspace tests pass. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
 | RAM Parker | Explicit session-only below-normal priority for exact Roblox Player image; restores on normal close and preserves later manual changes. No memory access. Forced termination may require a manual reset. |
@@ -128,7 +128,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Current runtime:** the Modules page connects to the local Discord IPC named pipe using the user's own public Discord Application ID. Basic Rich Presence uses the documented `SET_ACTIVITY` flow and explicitly sets activity type Playing. It does not request an OAuth token or Discord credentials. The activity label is user-supplied; place ID and account username are included only when their individual toggles allow it and the privacy mode does not mask them. URL-like/private-server-like text is rejected; no server/private-server URL or query string is collected, serialised or transmitted. The IPC session is cleared on disable or UI close.
 
-**Verification pending:** Windows x64 build and live Discord desktop handshake/clear test.
+**Verification pending:** live Discord desktop handshake/clear test; the Windows x64 workspace test build passes.
 
 **Failure/rollback:** if Discord is unavailable, show disconnected state and retry only on user action or a bounded backoff. Invalid IPC frames are discarded. Clearing presence is attempted on shutdown.
 

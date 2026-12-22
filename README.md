@@ -59,11 +59,11 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Frame Pacer | Local JSON settings can be saved; no FPS cap or ETW telemetry is active. | Settings only |
 | Phenoix Asset Packs | Imports hash-checked, data-only archives with a durable install journal; interrupted swaps roll back on next start and previous versions are retained as backups. Packs are unsigned. | Transactional importer |
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
-| Audio Bus | Reads/adjusts the official Roblox Player Core Audio session. Other apps and master volume remain untouched. | Source implemented; Windows CI pending |
+| Audio Bus | Reads/adjusts the official Roblox Player Core Audio session. Other apps and master volume remain untouched. | Windows x64 CI passed; live mixer test pending |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
 | Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Windows CI passed; live focus test pending |
-| Activity Sanitiser | Local Discord Rich Presence via Discord IPC; public Application ID, no OAuth token, no server-link support. | Source implemented; Windows CI pending |
-| Screenshot Vault | Recursively indexes up to 500 images in the selected folder (depth 5); skips symlinks and external targets. | Source implemented; Windows CI pending |
+| Activity Sanitiser | Local Discord Rich Presence via Discord IPC; public Application ID, no OAuth token, no server-link support. | Windows x64 CI passed; live Discord test pending |
+| Screenshot Vault | Recursively indexes up to 500 images in the selected folder (depth 5); skips symlinks and external targets. | Windows workspace tests passed; live folder test pending |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
 | RAM Parker | Explicitly lowers the exact Roblox Player process to below-normal priority; restores the original value on normal close and leaves later manual changes untouched. | Basic priority control |
@@ -196,7 +196,7 @@ The Windows x64 Actions artifact includes a portable ZIP. Extract the full archi
 - [x] Publish the 12-module implementation catalogue
 - [ ] Verify the broker/tray, protected mutex/pipe ACL, UI-worker nonce handshake and live broker lifecycle on Windows
 - [x] Complete the durable transaction journal and startup recovery
-- [ ] Implement remaining external runtimes (ETW telemetry); Input Guard and Activity Sanitiser source are implemented and awaiting Windows verification
+- [ ] Implement remaining external runtimes (ETW telemetry); Input Guard and Activity Sanitiser pass Windows CI, with live focus/Discord checks outstanding
 - [ ] Pin the official update public key and implement/test the same-image rollback swapper; HTTPS staging download is implemented
 - [ ] Pass the 50-cycle Windows memory soak
 - [ ] Pass clean Windows 10 and Windows 11 release verification
