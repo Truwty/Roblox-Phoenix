@@ -1,8 +1,10 @@
 # Verification suite
 
-## Release 1.0.2 verification status
+## Release 1.1.0 verification status
 
 Windows CI can validate formatting, workspace tests, the release build and portable packaging. It cannot prove behaviour on a physical desktop with Roblox and Discord running.
+
+The 1.1.0 interface update adds a compact navigation rail, breadcrumb/search header, two-column Launchpad, saved-experience cards and a local game-detail view. Manual visual acceptance should cover 1180×760, 1440×900 and 1920×1080 window sizes, collapsed/expanded navigation, empty and populated libraries, long game names, keyboard focus, hover states and scrolling. Confirm that every launch still uses the official Roblox launch broker and game-page links open the official Roblox website.
 
 | Area | Automated coverage | Still requires a real Windows session |
 |---|---|---|
