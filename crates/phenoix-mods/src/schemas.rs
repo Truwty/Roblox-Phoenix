@@ -262,6 +262,18 @@ fn validate_safety_invariants(
             return invalid(&format!("$.{key}"));
         }
     }
+    if feature_id == "presence_sanitiser" {
+        let application_id = config
+            .get("application_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !application_id.is_empty()
+            && (!(17..=20).contains(&application_id.len())
+                || !application_id.bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            return invalid("$.application_id");
+        }
+    }
     if feature_id == "screenshot_effects"
         && config.get("preserve_original") == Some(&Value::Bool(false))
     {
@@ -295,6 +307,22 @@ mod tests {
             let defaults = default_config(feature_id).expect("defaults exist");
             validate_config(feature_id, &defaults).expect("schema defaults validate");
         }
+    }
+
+    #[test]
+    fn presence_application_id_is_optional_but_numeric_when_set() {
+        let mut config = default_config("presence_sanitiser").expect("defaults");
+        assert_eq!(config["application_id"].as_str(), Some(""));
+        validate_config("presence_sanitiser", &config).expect("empty optional ID");
+
+        config["application_id"] = Value::String("12345678901234567".to_owned());
+        validate_config("presence_sanitiser", &config).expect("valid numeric ID");
+
+        config["application_id"] = Value::String("1234567890123456x".to_owned());
+        assert!(validate_config("presence_sanitiser", &config).is_err());
+
+        config["application_id"] = Value::String("1234567890123456".to_owned());
+        assert!(validate_config("presence_sanitiser", &config).is_err());
     }
 
     #[test]

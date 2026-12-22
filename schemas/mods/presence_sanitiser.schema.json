@@ -9,7 +9,6 @@
     "application_id": {
       "type": "string",
       "maxLength": 20,
-      "pattern": "^([0-9]{17,20})?$",
       "default": ""
     },
     "place_name": {
