@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Truwty/Roblox-Phoenix/blob/main/schemas/mods/frame_pacer.schema.json",
+  "title": "Frame Pacer configuration",
+  "description": "Advisory target and read-only external presentation telemetry. Does not write Roblox settings or FFlags.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "preset",
+        "custom",
+        "uncapped"
+      ],
+      "default": "preset"
+    },
+    "target_fps": {
+      "type": "integer",
+      "enum": [
+        60,
+        120,
+        144,
+        165,
+        240
+      ],
+      "default": 120
+    },
+    "custom_fps": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 500,
+      "default": 144
+    },
+    "vsync_hint": {
+      "type": "string",
+      "enum": [
+        "follow_game_setting",
+        "on",
+        "off",
+        "unknown"
+      ],
+      "default": "follow_game_setting"
+    },
+    "telemetry": {
+      "type": "boolean",
+      "default": true
+    },
+    "spike_multiplier": {
+      "type": "number",
+      "minimum": 1.25,
+      "maximum": 5,
+      "default": 2
+    },
+    "sample_window_frames": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 600,
+      "default": 120
+    }
+  },
+  "required": [
+    "enabled",
+    "mode",
+    "target_fps",
+    "custom_fps",
+    "vsync_hint",
+    "telemetry",
+    "spike_multiplier",
+    "sample_window_frames"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "custom"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "custom_fps": {
+            "minimum": 30,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "custom_fps"
+        ]
+      }
+    }
+  ]
+}
