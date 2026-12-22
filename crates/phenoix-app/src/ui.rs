@@ -59,9 +59,9 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
 
 pub fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(25, 25, 23))
+        .fill(Color32::from_rgb(24, 20, 18))
         .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(7))
+        .corner_radius(egui::CornerRadius::same(8))
         .inner_margin(12.0)
         .show(ui, |ui| {
             ui.set_min_width(190.0);
@@ -87,9 +87,9 @@ pub fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
 
 pub fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(25, 25, 23))
+        .fill(Color32::from_rgb(24, 20, 18))
         .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(6))
+        .corner_radius(egui::CornerRadius::same(8))
         .inner_margin(10.0)
         .show(ui, |ui| {
             ui.label(
@@ -108,9 +108,9 @@ pub fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
 
 pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
     egui::Frame::new()
-        .fill(Color32::from_rgb(25, 25, 23))
+        .fill(Color32::from_rgb(24, 20, 18))
         .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
-        .corner_radius(egui::CornerRadius::same(7))
+        .corner_radius(egui::CornerRadius::same(8))
         .inner_margin(16.0)
         .show(ui, |ui| {
             ui.label(RichText::new(title).strong());
