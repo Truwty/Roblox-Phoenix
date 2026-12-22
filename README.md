@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.1.0-FF7A1A?style=flat-square" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/version-1.1.0-F6B345?style=flat-square" alt="Version 1.1.0" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF7A1A?style=flat-square" alt="MIT licence" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F6B345?style=flat-square" alt="MIT licence" /></a>
 </p>
 
 <p align="center">
