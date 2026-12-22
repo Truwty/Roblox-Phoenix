@@ -1,0 +1,397 @@
+#![forbid(unsafe_code)]
+
+//! Safe, data-only Phenoix pack importer.
+//! Archives are never executed, and extracted paths are confined to Phenoix-owned storage.
+
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeSet,
+    fs::{self, File},
+    io::Read,
+    path::{Component, Path, PathBuf},
+};
+use thiserror::Error;
+use uuid::Uuid;
+use zip::ZipArchive;
+
+pub const MAX_ARCHIVE_BYTES: u64 = 16 * 1024 * 1024;
+pub const MAX_PACK_FILES: usize = 128;
+pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PackKind {
+    Theme,
+    Profile,
+}
+
+impl PackKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Theme => "Phenoix theme",
+            Self::Profile => "Modpack profile",
+        }
+    }
+
+    const fn directory(self) -> &'static str {
+        match self {
+            Self::Theme => "themes",
+            Self::Profile => "modpacks",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackFile {
+    pub path: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackManifest {
+    pub format_version: u32,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub kind: PackKind,
+    pub files: Vec<PackFile>,
+}
+
+#[derive(Debug, Clone)]
+pub struct InstalledPack {
+    pub manifest: PackManifest,
+    pub path: PathBuf,
+    pub backup_path: Option<PathBuf>,
+}
+
+#[derive(Debug, Error)]
+pub enum PackError {
+    #[error("pack archive could not be read or written")]
+    Io(#[from] std::io::Error),
+    #[error("pack archive is not a valid ZIP file")]
+    Zip(#[from] zip::result::ZipError),
+    #[error("pack manifest is malformed")]
+    Json(#[from] serde_json::Error),
+    #[error("pack archive exceeds the 16 MiB import limit")]
+    ArchiveTooLarge,
+    #[error("pack manifest exceeds the 64 KiB import limit")]
+    ManifestTooLarge,
+    #[error("pack file exceeds the 4 MiB per-file limit")]
+    FileTooLarge,
+    #[error("pack has too many files")]
+    TooManyFiles,
+    #[error("pack manifest is invalid")]
+    InvalidManifest,
+    #[error("pack contains a path traversal or unsupported path")]
+    UnsafePath,
+    #[error("pack contains an unsupported or executable file type")]
+    UnsupportedFile,
+    #[error("pack archive contains unlisted files")]
+    UnexpectedFile,
+    #[error("pack file size does not match its manifest")]
+    SizeMismatch,
+    #[error("pack SHA-256 verification failed")]
+    HashMismatch,
+    #[error("pack contains no files")]
+    EmptyPack,
+}
+
+struct ValidatedFile {
+    relative_path: PathBuf,
+    contents: Vec<u8>,
+}
+
+/// Validates and installs a data-only archive under the Phenoix data directory.
+/// data_root must be the application's own data directory, never a Roblox directory.
+pub fn install_archive(
+    archive_path: &Path,
+    data_root: &Path,
+    expected_kind: PackKind,
+) -> Result<InstalledPack, PackError> {
+    let metadata = fs::metadata(archive_path)?;
+    if !metadata.is_file() {
+        return Err(PackError::InvalidManifest);
+    }
+    if metadata.len() > MAX_ARCHIVE_BYTES {
+        return Err(PackError::ArchiveTooLarge);
+    }
+
+    let (manifest, files) = read_and_validate_archive(archive_path, expected_kind)?;
+    let pack_root = data_root.join(expected_kind.directory());
+    fs::create_dir_all(&pack_root)?;
+
+    let staging = pack_root.join(format!(".stage-{}", Uuid::now_v7()));
+    fs::create_dir(&staging)?;
+    let stage_result = (|| -> Result<(), PackError> {
+        for file in files {
+            let destination = staging.join(&file.relative_path);
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(destination, file.contents)?;
+        }
+        fs::write(
+            staging.join("manifest.json"),
+            serde_json::to_vec_pretty(&manifest)?,
+        )?;
+        Ok(())
+    })();
+
+    if let Err(error) = stage_result {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+
+    let destination = pack_root.join(&manifest.id);
+    let backup = if destination.exists() {
+        let backup = pack_root.join(format!(".backup-{}-{}", manifest.id, Uuid::now_v7()));
+        if let Err(error) = fs::rename(&destination, &backup) {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(PackError::Io(error));
+        }
+        Some(backup)
+    } else {
+        None
+    };
+
+    if let Err(error) = fs::rename(&staging, &destination) {
+        if let Some(backup_path) = &backup {
+            let _ = fs::rename(backup_path, &destination);
+        }
+        let _ = fs::remove_dir_all(&staging);
+        return Err(PackError::Io(error));
+    }
+
+    Ok(InstalledPack {
+        manifest,
+        path: destination,
+        backup_path: backup,
+    })
+}
+
+fn read_and_validate_archive(
+    archive_path: &Path,
+    expected_kind: PackKind,
+) -> Result<(PackManifest, Vec<ValidatedFile>), PackError> {
+    let file = File::open(archive_path)?;
+    let mut archive = ZipArchive::new(file)?;
+
+    let manifest_bytes = {
+        let mut file = archive.by_name("manifest.json")?;
+        if file.size() > MAX_MANIFEST_BYTES {
+            return Err(PackError::ManifestTooLarge);
+        }
+        let mut bytes = Vec::with_capacity(file.size() as usize);
+        file.read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err(PackError::ManifestTooLarge);
+        }
+        bytes
+    };
+    let manifest: PackManifest = serde_json::from_slice(&manifest_bytes)?;
+    validate_manifest(&manifest, expected_kind)?;
+
+    let expected_paths: BTreeSet<String> = manifest
+        .files
+        .iter()
+        .map(|entry| entry.path.clone())
+        .chain(std::iter::once("manifest.json".to_owned()))
+        .collect();
+    for name in archive.file_names() {
+        if name.ends_with('/') {
+            continue;
+        }
+        if !expected_paths.contains(name) {
+            return Err(PackError::UnexpectedFile);
+        }
+    }
+
+    let mut total_bytes = 0u64;
+    let mut output = Vec::with_capacity(manifest.files.len());
+    for entry in &manifest.files {
+        let relative_path = validate_relative_path(&entry.path)?;
+        if entry.size_bytes > MAX_FILE_BYTES {
+            return Err(PackError::FileTooLarge);
+        }
+        total_bytes = total_bytes.saturating_add(entry.size_bytes);
+        if total_bytes > MAX_ARCHIVE_BYTES {
+            return Err(PackError::ArchiveTooLarge);
+        }
+
+        let mut file = archive.by_name(&entry.path)?;
+        if !file.is_file() || file.is_dir() {
+            return Err(PackError::UnsupportedFile);
+        }
+        if file.size() != entry.size_bytes {
+            return Err(PackError::SizeMismatch);
+        }
+        let mut contents = Vec::with_capacity(entry.size_bytes as usize);
+        file.read_to_end(&mut contents)?;
+        if contents.len() as u64 != entry.size_bytes {
+            return Err(PackError::SizeMismatch);
+        }
+        let digest = format!("{:x}", Sha256::digest(&contents));
+        if !digest.eq_ignore_ascii_case(&entry.sha256) {
+            return Err(PackError::HashMismatch);
+        }
+        output.push(ValidatedFile {
+            relative_path,
+            contents,
+        });
+    }
+
+    Ok((manifest, output))
+}
+
+fn validate_manifest(
+    manifest: &PackManifest,
+    expected_kind: PackKind,
+) -> Result<(), PackError> {
+    let valid_id = (2..=64).contains(&manifest.id.len())
+        && manifest
+            .id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_');
+    let valid_name = (2..=64).contains(&manifest.name.chars().count())
+        && !manifest.name.chars().any(char::is_control);
+    if manifest.format_version != 1
+        || manifest.kind != expected_kind
+        || !valid_id
+        || !valid_name
+        || Version::parse(&manifest.version).is_err()
+        || manifest.files.is_empty()
+        || manifest.files.len() > MAX_PACK_FILES
+    {
+        return Err(PackError::InvalidManifest);
+    }
+
+    let mut paths = BTreeSet::new();
+    for file in &manifest.files {
+        let _ = validate_relative_path(&file.path)?;
+        if !valid_sha256(&file.sha256) {
+            return Err(PackError::InvalidManifest);
+        }
+        if !paths.insert(file.path.to_ascii_lowercase()) {
+            return Err(PackError::InvalidManifest);
+        }
+        let extension = Path::new(&file.path)
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if is_executable_extension(&extension) {
+            return Err(PackError::UnsupportedFile);
+        }
+        match expected_kind {
+            PackKind::Theme
+                if !matches!(
+                    extension.as_str(),
+                    "json" | "svg" | "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif"
+                ) =>
+            {
+                return Err(PackError::UnsupportedFile);
+            }
+            PackKind::Profile if extension != "json" => {
+                return Err(PackError::UnsupportedFile);
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_relative_path(value: &str) -> Result<PathBuf, PackError> {
+    if value.is_empty()
+        || value.len() > 240
+        || value.starts_with('/')
+        || value.contains('\\')
+        || value.contains(':')
+        || value.chars().any(char::is_control)
+    {
+        return Err(PackError::UnsafePath);
+    }
+    let path = Path::new(value);
+    if path.is_absolute()
+        || path
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)))
+    {
+        return Err(PackError::UnsafePath);
+    }
+    Ok(path.to_path_buf())
+}
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn is_executable_extension(extension: &str) -> bool {
+    matches!(
+        extension,
+        "exe" | "dll" | "sys" | "bat" | "cmd" | "ps1" | "msi" | "com" | "scr" | "vbs"
+            | "js" | "jar" | "py" | "sh"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_traversal_absolute_and_windows_drive_paths() {
+        assert!(validate_relative_path("../outside.txt").is_err());
+        assert!(validate_relative_path("/rooted/file.json").is_err());
+        assert!(validate_relative_path("C:/Windows/file.json").is_err());
+        assert!(validate_relative_path("dir\\file.json").is_err());
+        assert!(validate_relative_path("safe/nested/file.json").is_ok());
+    }
+
+    #[test]
+    fn rejects_executable_and_wrong_kind_files() {
+        let mut manifest = PackManifest {
+            format_version: 1,
+            id: "night-theme".to_owned(),
+            name: "Night Theme".to_owned(),
+            version: "1.0.0".to_owned(),
+            kind: PackKind::Theme,
+            files: vec![PackFile {
+                path: "payload.dll".to_owned(),
+                size_bytes: 10,
+                sha256: "0".repeat(64),
+            }],
+        };
+        assert!(matches!(
+            validate_manifest(&manifest, PackKind::Theme),
+            Err(PackError::UnsupportedFile)
+        ));
+        manifest.files[0].path = "profile.json".to_owned();
+        assert!(validate_manifest(&manifest, PackKind::Theme).is_ok());
+        assert!(validate_manifest(&manifest, PackKind::Profile).is_ok());
+    }
+
+    #[test]
+    fn manifest_requires_semver_and_safe_id() {
+        let manifest = PackManifest {
+            format_version: 1,
+            id: "../bad".to_owned(),
+            name: "Bad pack".to_owned(),
+            version: "not-semver".to_owned(),
+            kind: PackKind::Profile,
+            files: vec![PackFile {
+                path: "profile.json".to_owned(),
+                size_bytes: 2,
+                sha256: "0".repeat(64),
+            }],
+        };
+        assert!(matches!(
+            validate_manifest(&manifest, PackKind::Profile),
+            Err(PackError::InvalidManifest)
+        ));
+    }
+}

@@ -4,6 +4,7 @@
 
 pub mod fflag;
 pub mod network;
+pub mod packs;
 pub mod schemas;
 pub mod screenshot_effects;
 
