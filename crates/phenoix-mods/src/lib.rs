@@ -28,3 +28,38 @@ pub fn built_in_features() -> &'static [ModDescriptor] {
 pub fn find_feature(id: &str) -> Option<&'static ModDescriptor> {
     BUILT_INS.iter().find(|item| item.id == id)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_builtin_features_have_a_valid_embedded_schema() {
+        assert_eq!(BUILT_INS.len(), schemas::embedded_schemas().len());
+        for descriptor in BUILT_INS {
+            let bytes = schemas::embedded_schemas()
+                .iter()
+                .find(|(id, _)| *id == descriptor.id)
+                .map(|(_, bytes)| *bytes)
+                .expect("schema exists for every built-in descriptor");
+            let schema: serde_json::Value =
+                serde_json::from_slice(bytes).expect("schema must be valid JSON");
+            assert_eq!(
+                schema.get("$schema").and_then(serde_json::Value::as_str),
+                Some("https://json-schema.org/draft/2020-12/schema")
+            );
+            assert_eq!(
+                schema.get("additionalProperties").and_then(serde_json::Value::as_bool),
+                Some(false)
+            );
+        }
+    }
+
+    #[test]
+    fn every_feature_id_is_unique() {
+        for (index, descriptor) in BUILT_INS.iter().enumerate() {
+            assert!(!BUILT_INS[index + 1..].iter().any(|other| other.id == descriptor.id));
+        }
+    }
+}
