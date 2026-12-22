@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.0 — native Windows companion" />
+  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.1 — native Windows companion" />
 </p>
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.1.0-F6B345?style=flat-square" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/version-1.1.1-F6B345?style=flat-square" alt="Version 1.1.1" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F6B345?style=flat-square" alt="MIT licence" /></a>
@@ -34,22 +34,22 @@
 
 **ROBLOX PHOINEX** is an independent, native Windows companion launcher written in Rust. It puts the parts of your Roblox desktop setup that can be safely managed outside the game into one focused app: local account labels, saved public experiences, read-only process telemetry, Windows audio controls, user-selected screenshots, configuration tools and diagnostics.
 
-Phoinex does not replace Roblox. Roblox authentication, game execution, catalogue browsing and messaging remain with Roblox's official client and website.
+Phoinex does not replace Roblox. Authentication, game execution and messaging remain with Roblox's official client and website. Games discovery reads public Roblox Discover and search data; artwork is loaded from Roblox's public thumbnail service.
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
-## 🚀 Download Phoinex 1.1.0
+## 🚀 Download Phoinex 1.1.1
 
 The current public release includes a portable Windows x64 ZIP and a standalone executable.
 
-1. Open the [Phoinex v1.1.0 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.1.0).
+1. Open the [Phoinex v1.1.1 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.1.1).
 2. Download **RobloxPhoinex-windows-x64.zip** for the complete portable folder, or **RobloxPhoinex.exe** for a standalone run.
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**.
 
 The portable ZIP includes the executable, README, licence, security/build notes, artwork, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
 
-[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.0/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.0/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.0/SHA256SUMS.txt)
+[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.1/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.1/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.1/SHA256SUMS.txt)
 
 [View all releases](https://github.com/Truwty/Roblox-Phoenix/releases)
 
@@ -74,12 +74,14 @@ The following are **Phoinex interface concept renders** for the Lunar-inspired d
 ### Launchpad and navigation
 
 - **Launchpad** — open the official Roblox client, open Roblox in your browser, and continue from saved public experiences. The Continue Playing list puts recently launched saved experiences first.
-- **Games** — create, select, launch and remove named public place-ID shortcuts. Private-server access codes are not accepted.
+- **Games** — browse Roblox's live public Discover categories, search the public experience catalogue, view Roblox-supplied player counts and official game icons, and save experiences to a local launch library. Category and keyword-search results come from Roblox; this is not a locally invented or third-party game list. Private-server access codes are not accepted.
+
+Roblox does not expose a single public endpoint that dumps every experience in one request. Phoinex loads the public Discover chart categories and follows their available pages; keyword search uses Roblox's paginated public search results. Hidden, private or otherwise non-public experiences are not included, and search results depend on the query and Roblox's current catalogue response.
 - **Players** — store local username, display-name and public numeric User ID labels. Selecting a label changes Phoinex's local preference only; it does not sign in to Roblox or switch the identity authenticated in the official client.
 - **Communities** — quick links to the two Phoinex support servers and official Roblox Communities, plus persistent custom bookmarks for approved public Discord, Yapin and Roblox Communities links.
-- **Marketplace** — opens the official Roblox Marketplace / Creator Store externally. Phoinex does not reproduce catalogue discovery.
+- **Marketplace** — opens the official Roblox Marketplace / Creator Store externally. This is separate from the Games experience-discovery catalogue.
 - **Chat** — opens the official Roblox messaging destination externally. Phoinex does not read, send or automate messages.
-- **Local search** — searches your saved Phoinex account labels, saved experience names/place IDs and local tool/page names. It does not search Roblox's global player base or catalogue.
+- **Local search** — searches your saved Phoinex account labels, saved experience names/place IDs and local tool/page names. Global experience search is provided separately by the Games section through Roblox's public search endpoint.
 - **Expandable navigation rail** — compact icon rail which expands on hover, with the main destinations separated from the built-in tools.
 - **Quick Actions** — shortcuts between Phoinex pages and local actions. It does not simulate Roblox keypresses, macros or gameplay input.
 
@@ -121,7 +123,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex 1.1.0 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, saved-game cards and a focused game-detail view. The logo is a custom vector mark and the application icon is bundled locally; no remote image or font download is required at runtime.
+Phoinex 1.1.1 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; no Roblox account or cookie is needed for those read-only requests.
 
 | Token | Value |
 |---|---|
@@ -139,7 +141,7 @@ Phoinex is designed to stay outside the Roblox client boundary:
 
 - No injection, DLL loading, manual mapping, process-memory read/write, client patching or code modification.
 - No Roblox installation file replacement or client asset patching.
-- No Roblox password, browser cookie, .ROBLOSECURITY cookie, OAuth token or game-session credential collection.
+- No Roblox password, browser cookie, .ROBLOSECURITY cookie, OAuth token or game-session credential collection. Public catalogue requests are unauthenticated and read-only.
 - No private-server code or JobId extraction.
 - No automated gameplay, click simulation, keypress loops, trades, chat or social actions.
 - No second Roblox game client is created by the companion.

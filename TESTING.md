@@ -1,10 +1,16 @@
 # Verification suite
 
-## Release 1.1.0 verification status
+## Release verification status
+
+### 1.1.0 baseline
 
 Windows CI can validate formatting, workspace tests, the release build and portable packaging. It cannot prove behaviour on a physical desktop with Roblox and Discord running.
 
 The 1.1.0 interface update adds a compact navigation rail, breadcrumb/search header, two-column Launchpad, saved-experience cards and a local game-detail view. Manual visual acceptance should cover 1180×760, 1440×900 and 1920×1080 window sizes, collapsed/expanded navigation, empty and populated libraries, long game names, keyboard focus, hover states and scrolling. Confirm that every launch still uses the official Roblox launch broker and game-page links open the official Roblox website.
+
+### 1.1.1 live Roblox catalogue
+
+The 1.1.1 catalogue update adds public Roblox Discover categories, get-sort-content category loading, Omni Search with page tokens, official game/place icon downloads and a local image cache. A live-network acceptance pass must verify Discover loads without a Roblox login, changing category replaces results, search and pagination return real Roblox experiences, official thumbnails render, cached icons display after restart, and launching/saving still uses public root place IDs. Test an offline start and a Roblox rate-limit/API error; Phoinex must keep the UI responsive and show an error rather than freezing. These network checks are manual and are not covered by a green offline CI run.
 
 | Area | Automated coverage | Still requires a real Windows session |
 |---|---|---|
