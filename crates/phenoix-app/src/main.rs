@@ -802,7 +802,7 @@ impl PhoinexApp {
                     context.request_repaint();
 
                     if !games.is_empty() {
-                        let images = roblox_catalog::download_game_icons(&games, 80);
+                        let images = roblox_catalog::download_game_icons(&games, 120);
                         let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                         context.request_repaint();
                     }
@@ -907,6 +907,7 @@ impl PhoinexApp {
         };
         if !append {
             self.catalog_next_page = None;
+            self.catalog_games.clear();
         }
         let sender = self.catalog_sender.clone();
 
@@ -932,7 +933,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&games, 36);
+                    let images = roblox_catalog::download_game_icons(&games, 50);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                     context.request_repaint();
                 }
@@ -4437,9 +4438,13 @@ impl PhoinexApp {
                                                 .color(Color32::from_rgb(205, 146, 69)),
                                         );
                                         placeholder.label(
-                                            RichText::new("Artwork loading")
-                                                .small()
-                                                .color(Color32::from_rgb(133, 116, 100)),
+                                            RichText::new(if self.catalog_loading {
+                                                "Artwork loading"
+                                            } else {
+                                                "Official artwork unavailable"
+                                            })
+                                            .small()
+                                            .color(Color32::from_rgb(133, 116, 100)),
                                         );
                                     },
                                 );
