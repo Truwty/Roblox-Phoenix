@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 thiserror.workspace = true
 zeroize.workspace = true
+uuid.workspace = true
 phenoix-core = { path = "../phenoix-core" }
 phenoix-win32 = { path = "../phenoix-win32" }
 
