@@ -630,6 +630,69 @@ impl PhoinexApp {
     }
 
 
+    fn load_cached_catalog_images(&mut self, context: &egui::Context) {
+        const MAX_CACHED_IMAGE_BYTES: u64 = 2 * 1024 * 1024;
+        let cache_dir = self.data_dir.join("catalog-cache");
+        let catalog_ids = self
+            .catalog_games
+            .iter()
+            .map(|game| game.universe_id)
+            .collect::<Vec<_>>();
+        let place_ids = self
+            .launch_profiles
+            .as_ref()
+            .map(LaunchProfileStore::list)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|profile| profile.place_id)
+            .collect::<Vec<_>>();
+
+        for (id, prefix, target) in catalog_ids
+            .into_iter()
+            .map(|id| (id, "universe", false))
+            .chain(place_ids.into_iter().map(|id| (id, "place", true)))
+        {
+            let already_loaded = if target {
+                self.saved_game_images.contains_key(&id)
+            } else {
+                self.catalog_images.contains_key(&id)
+            };
+            if already_loaded {
+                continue;
+            }
+
+            let path = cache_dir.join(format!("{prefix}-{id}.png"));
+            let Ok(metadata) = fs::metadata(&path) else {
+                continue;
+            };
+            if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_CACHED_IMAGE_BYTES {
+                continue;
+            }
+            let Ok(bytes) = fs::read(&path) else {
+                continue;
+            };
+            let Ok(decoded) = image::load_from_memory(&bytes) else {
+                continue;
+            };
+            let rgba = decoded.to_rgba8();
+            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+            let color_image = egui::ColorImage::from_rgba_unmultiplied(
+                dimensions,
+                rgba.as_raw(),
+            );
+            let texture = context.load_texture(
+                format!("roblox-{prefix}-icon-{id}"),
+                color_image,
+                egui::TextureOptions::LINEAR,
+            );
+            if target {
+                self.saved_game_images.insert(id, texture);
+            } else {
+                self.catalog_images.insert(id, texture);
+            }
+        }
+    }
+
     fn start_catalog_discovery(&mut self, context: egui::Context, force: bool) {
         if self.catalog_loading {
             return;
@@ -918,7 +981,13 @@ impl PhoinexApp {
                     }
                 },
                 Ok(CatalogWorkerMessage::GameImages(images)) => {
+                    let cache_dir = self.data_dir.join("catalog-cache");
+                    let _ = fs::create_dir_all(&cache_dir);
                     for image in images {
+                        if image.bytes.len() <= 2 * 1024 * 1024 {
+                            let path = cache_dir.join(format!("universe-{}.png", image.target_id));
+                            let _ = fs::write(path, &image.bytes);
+                        }
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
@@ -936,7 +1005,13 @@ impl PhoinexApp {
                     }
                 }
                 Ok(CatalogWorkerMessage::SavedPlaceImages(images)) => {
+                    let cache_dir = self.data_dir.join("catalog-cache");
+                    let _ = fs::create_dir_all(&cache_dir);
                     for image in images {
+                        if image.bytes.len() <= 2 * 1024 * 1024 {
+                            let path = cache_dir.join(format!("place-{}.png", image.target_id));
+                            let _ = fs::write(path, &image.bytes);
+                        }
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
@@ -2543,7 +2618,8 @@ impl PhoinexApp {
         let game_count = saved_games.len().to_string();
         let hero_logo = self.brand_texture.clone();
         let discovery_context = ui.ctx().clone();
-        self.start_catalog_discovery(discovery_context, false);
+        self.start_catalog_discovery(discovery_context.clone(), false);
+        self.load_cached_catalog_images(&discovery_context);
         self.start_saved_place_images(
             saved_games.iter().map(|game| game.place_id).collect(),
             ui.ctx().clone(),
@@ -4079,6 +4155,7 @@ impl PhoinexApp {
 
     fn render_roblox_catalog(&mut self, ui: &mut egui::Ui) {
         let context = ui.ctx().clone();
+        self.load_cached_catalog_images(&context);
         if !self.catalog_requested {
             self.start_catalog_discovery(context.clone(), false);
         }
