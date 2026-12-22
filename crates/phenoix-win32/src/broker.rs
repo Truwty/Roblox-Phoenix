@@ -42,7 +42,7 @@ use windows_sys::Win32::{
         },
         LibraryLoader::GetModuleHandleW,
         Pipes::{
-            ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
+            ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE,
             PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
         },
         Threading::{CreateMutexW, GetCurrentProcessId},
@@ -103,7 +103,12 @@ struct FindWindowContext {
 }
 
 fn take_worker_nonce(expected: &mut Option<String>, provided: &str) -> bool {
-    expected.take().is_some_and(|value| value == provided)
+    if expected.as_deref() == Some(provided) {
+        expected.take();
+        true
+    } else {
+        false
+    }
 }
 
 fn wide(value: &str) -> Vec<u16> {
@@ -283,8 +288,8 @@ pub fn send_command(command: BrokerCommand) -> Result<BrokerResponse, BrokerErro
     let mut handle = INVALID_HANDLE_VALUE;
 
     for attempt in 0..30 {
-        // SAFETY: pipe_name is NUL-terminated. Null security attributes use the caller's token;
-        // the broker's server rejects remote clients and applies its default DACL.
+        // SAFETY: pipe_name is NUL-terminated. The server applies the protected owner/SYSTEM DACL
+        // and rejects remote clients; this client only connects to the local pipe instance.
         handle = unsafe {
             CreateFileW(
                 pipe_name.as_ptr(),
@@ -412,7 +417,17 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
             || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED_CODE;
         if connected {
             if let Ok(request) = read_request(pipe) {
-                let response = handle_request(&state, request);
+                let mut client_process_id = 0u32;
+                let response = if unsafe {
+                    GetNamedPipeClientProcessId(pipe, &mut client_process_id)
+                } != 0 {
+                    handle_request(&state, request, client_process_id)
+                } else {
+                    BrokerResponse::failure(
+                        request.request_id,
+                        "Could not identify the local IPC client process.",
+                    )
+                };
                 if let Ok(frame) = encode_frame(&response) {
                     let _ = write_all(pipe, &frame);
                 }
@@ -493,7 +508,11 @@ fn read_exact(handle: HANDLE, buffer: &mut [u8]) -> Result<(), BrokerError> {
     Ok(())
 }
 
-fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse {
+fn handle_request(
+    state: &BrokerState,
+    request: BrokerRequest,
+    client_process_id: u32,
+) -> BrokerResponse {
     if request.version != PROTOCOL_VERSION {
         return BrokerResponse::failure(request.request_id, "Unsupported broker protocol version.");
     }
@@ -519,7 +538,7 @@ fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse
             (false, "Place ID must be greater than zero.".to_owned())
         }
         BrokerCommand::WorkerHello { nonce } => {
-            if state.accept_worker_nonce(&nonce) {
+            if state.accept_worker_nonce(&nonce, client_process_id) {
                 (true, "Phenoix UI worker authenticated.".to_owned())
             } else {
                 (false, "Phenoix UI worker authentication failed.".to_owned())
@@ -590,10 +609,22 @@ impl BrokerState {
         }
     }
 
-    fn accept_worker_nonce(&self, nonce: &str) -> bool {
-        if nonce.is_empty() || nonce.len() > 64 {
+    fn accept_worker_nonce(&self, nonce: &str, client_process_id: u32) -> bool {
+        if nonce.is_empty() || nonce.len() > 64 || client_process_id == 0 {
             return false;
         }
+
+        let Ok(mut worker) = self.worker.lock() else {
+            return false;
+        };
+        let Some(child) = worker.as_mut() else {
+            return false;
+        };
+        if child.id() != client_process_id || child.try_wait().ok().flatten().is_some() {
+            return false;
+        }
+        drop(worker);
+
         let Ok(mut expected) = self.worker_nonce.lock() else {
             return false;
         };
@@ -771,5 +802,31 @@ unsafe extern "system" fn window_proc(
             // SAFETY: unhandled messages are delegated to the normal Win32 procedure.
             unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
         }
+    }
+}
+
+
+#[cfg(test)]
+mod broker_security_tests {
+    use super::take_worker_nonce;
+
+    #[test]
+    fn worker_nonce_mismatch_does_not_consume_expected_value() {
+        let mut expected = Some("one-time-secret".to_owned());
+
+        assert!(!take_worker_nonce(&mut expected, "attacker-guess"));
+        assert_eq!(expected.as_deref(), Some("one-time-secret"));
+
+        assert!(take_worker_nonce(&mut expected, "one-time-secret"));
+        assert!(expected.is_none());
+    }
+
+    #[test]
+    fn worker_nonce_is_consumed_after_exact_match() {
+        let mut expected = Some("valid-worker-nonce".to_owned());
+
+        assert!(take_worker_nonce(&mut expected, "valid-worker-nonce"));
+        assert!(!take_worker_nonce(&mut expected, "valid-worker-nonce"));
+        assert!(expected.is_none());
     }
 }
