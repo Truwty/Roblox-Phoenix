@@ -86,3 +86,8 @@ Diagnostics are opt-in and redacted before writing output. HWIDs are not collect
 ## Security reporting
 
 Report vulnerabilities privately to the repository owner rather than publishing a working exploit or bypass. Do not include Roblox credentials, private server codes or real user logs in an issue. Maintainers should rotate compromised update keys and publish a signed revocation/replacement release if a signing key is exposed.
+
+
+### Discord Rich Presence
+
+The optional Activity Sanitiser communicates only with the local Discord desktop IPC named pipe. It uses the user's own public Discord Application ID for basic SET_ACTIVITY, requests no OAuth token or Discord credentials, and sends only user-approved activity text and fields. URL-like and private-server-like text is rejected. No Roblox server/private-server link or query parameter is collected or transmitted.

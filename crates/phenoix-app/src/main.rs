@@ -112,6 +112,22 @@ struct PhenoixApp {
     audio_error: Option<String>,
     #[cfg(windows)]
     input_guard: Option<phenoix_win32::input_guard::InputGuardSession>,
+    #[cfg(windows)]
+    presence_app_id: String,
+    #[cfg(windows)]
+    presence_place_label: String,
+    #[cfg(windows)]
+    presence_show_place_name: bool,
+    #[cfg(windows)]
+    presence_show_place_id: bool,
+    #[cfg(windows)]
+    presence_show_username: bool,
+    #[cfg(windows)]
+    presence_privacy: String,
+    #[cfg(windows)]
+    presence_session: Option<phenoix_win32::presence::DiscordPresenceSession>,
+    #[cfg(windows)]
+    presence_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -149,6 +165,11 @@ impl PhenoixApp {
                 Err(error) => (None, Some(error.to_string())),
             };
         let default_screenshot_dir = dirs_pictures().join("Roblox Phenoix");
+        #[cfg(windows)]
+        let presence_app_id = fs::read_to_string(data_dir.join("discord-application-id.txt"))
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .unwrap_or_default();
         let screenshot_dir = fs::read_to_string(data_dir.join("screenshot-directory.txt"))
             .ok()
             .map(|path| path.trim().to_owned())
@@ -206,6 +227,22 @@ impl PhenoixApp {
             audio_error: None,
             #[cfg(windows)]
             input_guard: None,
+            #[cfg(windows)]
+            presence_app_id,
+            #[cfg(windows)]
+            presence_place_label: String::new(),
+            #[cfg(windows)]
+            presence_show_place_name: true,
+            #[cfg(windows)]
+            presence_show_place_id: false,
+            #[cfg(windows)]
+            presence_show_username: false,
+            #[cfg(windows)]
+            presence_privacy: "full".to_owned(),
+            #[cfg(windows)]
+            presence_session: None,
+            #[cfg(windows)]
+            presence_error: None,
         }
     }
 
@@ -1284,8 +1321,8 @@ impl PhenoixApp {
             ),
             (
                 "Activity Sanitiser",
-                "Privacy-filtered external Discord presence.",
-                "Planned",
+                "Local Discord Rich Presence with privacy filtering; server links never emitted.",
+                "Source implemented",
             ),
             (
                 "Screenshot Vault",
@@ -1638,6 +1675,94 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("ACTIVITY SANITISER")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
+                ui.label(
+                    RichText::new("Uses Discord's local desktop IPC. It never reads Discord credentials and never sends server or private-server links.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                #[cfg(windows)]
+                {
+                    ui.horizontal(|ui| {
+                        ui.label("Discord Application ID");
+                        ui.add_sized(
+                            [260.0, 30.0],
+                            TextEdit::singleline(&mut self.presence_app_id)
+                                .hint_text("17–20 digits"),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Activity label");
+                        ui.add_sized(
+                            [260.0, 30.0],
+                            TextEdit::singleline(&mut self.presence_place_label)
+                                .hint_text("Optional experience name"),
+                        );
+                    });
+                    egui::ComboBox::from_id_salt("presence-privacy")
+                        .selected_text(match self.presence_privacy.as_str() {
+                            "full" => "Full (no links collected)",
+                            "hide_place_id" => "Hide place ID",
+                            "hidden" => "Hidden",
+                            _ => "Hide server links",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.presence_privacy, "full".to_owned(), "Full (server links are never sent)");
+                            ui.selectable_value(&mut self.presence_privacy, "hide_place_id".to_owned(), "Hide place ID");
+                            ui.selectable_value(&mut self.presence_privacy, "hidden".to_owned(), "Hidden");
+                        });
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.presence_show_place_name, "Show place name");
+                        ui.checkbox(&mut self.presence_show_place_id, "Show place ID");
+                        ui.checkbox(&mut self.presence_show_username, "Show account username");
+                    });
+                    ui.horizontal(|ui| {
+                        if primary_button(ui, "Set Discord Presence") {
+                            self.set_discord_presence();
+                        }
+                        if ui.button("Clear Presence").clicked() {
+                            self.clear_discord_presence();
+                        }
+                    });
+                    ui.label(
+                        RichText::new(if self.presence_session.is_some() {
+                            "CONNECTED · local Discord IPC"
+                        } else {
+                            "DISCONNECTED · no IPC session held"
+                        })
+                        .small()
+                        .color(if self.presence_session.is_some() {
+                            Color32::from_rgb(133, 176, 137)
+                        } else {
+                            Color32::from_rgb(163, 159, 149)
+                        }),
+                    );
+                    if let Some(error) = &self.presence_error {
+                        ui.colored_label(Color32::LIGHT_RED, error);
+                    }
+                    ui.hyperlink_to("Create your Discord application ID", "https://discord.com/developers/applications");
+                }
+                #[cfg(not(windows))]
+                ui.label(
+                    RichText::new("Available in Windows builds only.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+            });
+
     }
 
     #[cfg(windows)]
@@ -1660,6 +1785,90 @@ impl PhenoixApp {
                 );
             }
             Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
+        }
+    }
+
+    #[cfg(windows)]
+    fn set_discord_presence(&mut self) {
+        if self.presence_privacy == "hidden" {
+            self.clear_discord_presence();
+            self.set_status("Presence privacy is set to Hidden; Discord activity was cleared.", false);
+            return;
+        }
+
+        let app_id = self.presence_app_id.trim().to_owned();
+        if !phenoix_win32::presence::is_valid_application_id(&app_id) {
+            self.presence_error = Some("Enter the 17–20 digit Application ID from your own Discord developer application.".to_owned());
+            self.set_status("Discord Application ID is invalid.", true);
+            return;
+        }
+
+        if self.presence_session.as_ref().is_some_and(|session| session.application_id() != app_id) {
+            self.presence_session = None;
+        }
+
+        if self.presence_session.is_none() {
+            match phenoix_win32::presence::DiscordPresenceSession::connect(&app_id) {
+                Ok(session) => self.presence_session = Some(session),
+                Err(error) => {
+                    self.presence_error = Some(error.to_string());
+                    self.set_status(format!("Could not connect to Discord: {error}"), true);
+                    return;
+                }
+            }
+        }
+
+        let details = if self.presence_show_place_name && !self.presence_place_label.trim().is_empty() {
+            format!("Playing {}", self.presence_place_label.trim())
+        } else {
+            "Playing Roblox".to_owned()
+        };
+
+        let mut state_parts = Vec::new();
+        if self.presence_show_place_id && self.presence_privacy != "hide_place_id" {
+            if let Some(place_id) = self
+                .place_id
+                .trim()
+                .parse::<u64>()
+                .ok()
+                .filter(|place_id| *place_id > 0)
+            {
+                state_parts.push(format!("Experience ID: {place_id}"));
+            }
+        }
+        if self.presence_show_username && !self.username.trim().is_empty() {
+            state_parts.push(format!("Account: {}", self.username.trim()));
+        }
+        let state = (!state_parts.is_empty()).then(|| state_parts.join(" · "));
+
+        let result = self
+            .presence_session
+            .as_mut()
+            .ok_or_else(|| "Discord session disappeared.".to_owned())
+            .and_then(|session| session.set_activity(&details, state.as_deref()).map_err(|error| error.to_string()));
+
+        match result {
+            Ok(()) => {
+                self.presence_error = None;
+                let _ = fs::write(self.data_dir.join("discord-application-id.txt"), &app_id);
+                self.set_status("Discord Rich Presence updated. Server/private-server links are never sent.", false);
+            }
+            Err(error) => {
+                self.presence_session = None;
+                self.presence_error = Some(error.clone());
+                self.set_status(format!("Could not update Discord presence: {error}"), true);
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn clear_discord_presence(&mut self) {
+        if let Some(mut session) = self.presence_session.take() {
+            if let Err(error) = session.clear_activity() {
+                self.presence_error = Some(error.to_string());
+            } else {
+                self.presence_error = None;
+            }
         }
     }
 

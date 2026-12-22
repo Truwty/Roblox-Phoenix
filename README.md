@@ -61,8 +61,8 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
 | Audio Bus | Reads/adjusts the official Roblox Player Core Audio session. Other apps and master volume remain untouched. | Source implemented; Windows CI pending |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
-| Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Source implemented; Windows CI pending |
-| Activity Sanitiser | No Discord RPC integration is active. | Planned |
+| Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Windows CI passed; live focus test pending |
+| Activity Sanitiser | Local Discord Rich Presence via Discord IPC; public Application ID, no OAuth token, no server-link support. | Source implemented; Windows CI pending |
 | Screenshot Vault | Lists up to 500 images in one user-selected folder. | Basic gallery |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
@@ -88,6 +88,7 @@ The current app has usable local-first tools:
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
 - **Audio Bus:** read and adjust the official Roblox Player's active Windows audio session. Other applications and the system master volume are left untouched; Windows still owns the session.
 - **Input Guard:** optionally block only the left/right Windows keys while the official Roblox Player is foreground. The hook is removed when disabled or the UI closes; no other key events are logged or stored.
+- **Activity Sanitiser:** uses your own public Discord Application ID with Discord desktop's local Rich Presence IPC. It sends only the activity label and explicitly selected place ID/account username, requests no OAuth token, and rejects URL/private-server-like text. Server/private-server links are never collected or transmitted.
 - **RAM Parker:** optionally lower the official Roblox Player process to below-normal priority for the current session. The previous value is restored on normal Phenoix close; forced termination may require a manual reset in Task Manager.
 
 The app does not read Roblox passwords, cookies, tokens or private-server codes.
@@ -195,7 +196,7 @@ The Windows x64 Actions artifact includes a portable ZIP. Extract the full archi
 - [x] Publish the 12-module implementation catalogue
 - [ ] Verify the broker/tray, protected mutex/pipe ACL, UI-worker nonce handshake and live broker lifecycle on Windows
 - [x] Complete the durable transaction journal and startup recovery
-- [ ] Implement remaining external runtimes (ETW telemetry and Discord presence); Input Guard source is implemented and awaiting Windows verification
+- [ ] Implement remaining external runtimes (ETW telemetry); Input Guard and Activity Sanitiser source are implemented and awaiting Windows verification
 - [ ] Pin the official update public key and implement/test the same-image rollback swapper; HTTPS staging download is implemented
 - [ ] Pass the 50-cycle Windows memory soak
 - [ ] Pass clean Windows 10 and Windows 11 release verification

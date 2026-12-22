@@ -16,6 +16,8 @@ pub mod input_guard;
 #[cfg(windows)]
 pub mod launcher;
 #[cfg(windows)]
+pub mod presence;
+#[cfg(windows)]
 pub mod process;
 
 #[cfg(windows)]

@@ -58,3 +58,8 @@ Release CI runs:
 - IPC size, ACL and invalid-state tests.
 
 Do not mark Test A or the end-to-end Test C as passed until the actual broker, window worker, Win32 sampler and ZIP exporter exist and the test has run on Windows hardware. Unit tests of helper functions are not a substitute for the soak test.
+
+
+## Test G — Discord Presence Sanitiser
+
+On Windows, start the official Discord desktop app and create or select a Discord developer application. Enter its numeric Application ID in Activity Sanitiser, connect, and confirm the Rich Presence appears. Try all three privacy modes: Hidden must clear activity; Hide place ID must omit the ID even when its toggle is on; Full must still never emit any URL or private-server query. Confirm username is absent unless explicitly enabled. Close Phenoix while connected and confirm the RPC activity is cleared. Then close Discord and verify Phenoix reports a disconnected/error state without hanging the UI.

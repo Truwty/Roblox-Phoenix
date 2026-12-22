@@ -316,6 +316,10 @@ The example host is not a real download endpoint. Production metadata must use t
 
 Install to a per-user writable location. If deliberately installed in a protected directory, fail safely and request elevation; never weaken ACLs. Rename is atomic only within one volume, so copy to an adjacent target-directory staging file first. A local administrator can replace binaries/reset local anti-rollback state; this is not hardware-backed anti-rollback.
 
+## 11a. Discord Activity Sanitiser
+
+The optional Presence feature uses Discord desktop's local IPC named pipe and basic Rich Presence `SET_ACTIVITY` command with explicit Playing type and the user's own public Application ID. It does not request Discord OAuth scopes, access tokens or cookies. The activity is limited to a user-provided label and explicitly opted-in place ID/account username; URL/private-server-like text is rejected, and the schema contains no server-link field. Discord desktop must be running. This is a local companion integration, not a Discord bot or account automation.
+
 ## 12. Data layout
 
 Default root: %LOCALAPPDATA%\RobloxPhenoix\

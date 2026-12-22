@@ -14,7 +14,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Audio Bus | Source implements active official Roblox Player Core Audio session read/set; Windows compile and live mixer-isolation test remain pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
 | Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; no events are recorded or stored. Windows build and live focus-loss/cleanup checks remain pending. |
-| Activity Sanitiser | Not implemented. |
+| Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; no OAuth token, URL or server/private-server link support. Windows build/live Discord test pending. |
 | Screenshot Vault | One-level selected-folder image index, capped at 500 files. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
 | Crash Forensics | Basic opt-in redacted diagnostics ZIP. |
@@ -124,9 +124,11 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Tier:** external_companion.
 
-**Config:** schemas/mods/presence_sanitiser.schema.json. Defaults: enabled=false, privacy="hide_server_link", show_place_name=true, show_place_id=false, show_account_username=false. Privacy modes: full, hide_server_link, hide_place_id, hidden.
+**Config:** schemas/mods/presence_sanitiser.schema.json. Defaults: enabled=false, privacy="full", show_place_name=true, show_place_id=false, show_account_username=false. Privacy modes: full, hide_place_id, hidden. Server/private-server links are never supported.
 
-**Execution:** connect to the local Discord IPC endpoint using documented Rich Presence transport; build activity from user-approved display fields; apply redaction before serialisation; never include server-link query values or user names when masked; disconnect on disable or Discord exit. Any place details are supplied by the user or public game URL, not recovered from memory.
+**Current runtime:** the Modules page connects to the local Discord IPC named pipe using the user's own public Discord Application ID. Basic Rich Presence uses the documented `SET_ACTIVITY` flow and explicitly sets activity type Playing. It does not request an OAuth token or Discord credentials. The activity label is user-supplied; place ID and account username are included only when their individual toggles allow it and the privacy mode does not mask them. URL-like/private-server-like text is rejected; no server/private-server URL or query string is collected, serialised or transmitted. The IPC session is cleared on disable or UI close.
+
+**Verification pending:** Windows x64 build and live Discord desktop handshake/clear test.
 
 **Failure/rollback:** if Discord is unavailable, show disconnected state and retry only on user action or a bounded backoff. Invalid IPC frames are discarded. Clearing presence is attempted on shutdown.
 
