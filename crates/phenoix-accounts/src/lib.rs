@@ -640,11 +640,12 @@ impl ConfigProfileStore {
             return Err(ConfigProfileError::ConfigTooLarge);
         }
 
-        let mut resolved = self.document.base.get(feature_id)
-            .cloned()
-            .unwrap_or(base_defaults);
+        let mut resolved = base_defaults;
+        if let Some(stored_base) = self.document.base.get(feature_id) {
+            merge_json(&mut resolved, stored_base.clone());
+        }
         if scope == ConfigScope::Base {
-            resolved = override_config.clone();
+            merge_json(&mut resolved, override_config.clone());
         }
 
         if scope == ConfigScope::Account && account_id.is_none() {
@@ -705,20 +706,26 @@ impl ConfigProfileStore {
         }
 
         let previous = self.document.clone();
-        if scope != ConfigScope::Base {
-            self.document.base.entry(feature_id.to_owned()).or_insert(base_defaults);
+        let mut complete_base = base_defaults;
+        if let Some(stored_base) = self.document.base.get(feature_id) {
+            merge_json(&mut complete_base, stored_base.clone());
         }
-        match scope {
-            ConfigScope::Base => {
-                self.document.base.insert(feature_id.to_owned(), config);
-            }
-            ConfigScope::Account => {
-                self.document.accounts.entry(account_id.expect("validated above"))
-                    .or_default().insert(feature_id.to_owned(), config);
-            }
-            ConfigScope::Game => {
-                self.document.games.entry(place_id.expect("validated above").to_string())
-                    .or_default().insert(feature_id.to_owned(), config);
+
+        if scope == ConfigScope::Base {
+            merge_json(&mut complete_base, config);
+            self.document.base.insert(feature_id.to_owned(), complete_base);
+        } else {
+            self.document.base.insert(feature_id.to_owned(), complete_base);
+            match scope {
+                ConfigScope::Account => {
+                    self.document.accounts.entry(account_id.expect("validated above"))
+                        .or_default().insert(feature_id.to_owned(), config);
+                }
+                ConfigScope::Game => {
+                    self.document.games.entry(place_id.expect("validated above").to_string())
+                        .or_default().insert(feature_id.to_owned(), config);
+                }
+                ConfigScope::Base => unreachable!("handled above"),
             }
         }
 
@@ -938,6 +945,49 @@ mod tests {
         assert_eq!(
             store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
             serde_json::json!({})
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn candidate_resolution_fills_missing_base_defaults_before_overlays() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        store.save(
+            ConfigScope::Base,
+            None,
+            None,
+            "frame_pacer",
+            serde_json::json!({"target":120}),
+        ).expect("legacy partial base");
+        let account = Uuid::now_v7();
+        let candidate = store.resolve_with_defaults_override(
+            ConfigScope::Account,
+            Some(account),
+            None,
+            "frame_pacer",
+            serde_json::json!({"enabled":false,"target":60}),
+            serde_json::json!({"target":144}),
+        ).expect("candidate");
+        assert_eq!(candidate, serde_json::json!({"enabled":false,"target":144}));
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn base_save_merges_schema_defaults_with_user_values() {
+        let path = temp_file();
+        let mut store = ConfigProfileStore::open(&path).expect("open");
+        store.save_layer_with_defaults(
+            ConfigScope::Base,
+            None,
+            None,
+            "frame_pacer",
+            serde_json::json!({"enabled":false,"target":60}),
+            serde_json::json!({"target":144}),
+        ).expect("base save");
+        assert_eq!(
+            store.get_layer(ConfigScope::Base, None, None, "frame_pacer").expect("base"),
+            serde_json::json!({"enabled":false,"target":144})
         );
         let _ = fs::remove_file(path);
     }
