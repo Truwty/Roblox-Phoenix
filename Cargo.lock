@@ -1677,6 +1677,7 @@ version = "0.1.0"
 dependencies = [
  "phenoix-core",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -1686,8 +1687,14 @@ name = "phenoix-app"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "phenoix-accounts",
+ "phenoix-core",
+ "phenoix-diag",
+ "phenoix-mods",
  "phenoix-ui",
+ "phenoix-win32",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
