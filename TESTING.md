@@ -1,5 +1,22 @@
 # Verification suite
 
+## Release 1.0.2 verification status
+
+Windows CI can validate formatting, workspace tests, the release build and portable packaging. It cannot prove behaviour on a physical desktop with Roblox and Discord running.
+
+| Area | Automated coverage | Still requires a real Windows session |
+|---|---|---|
+| Recent launch history | Legacy-file compatibility and ordering unit tests | Launch two saved places and confirm Continue Playing updates after successful broker launch and restart |
+| Community bookmarks | URL allow-list, persistence and deletion unit tests | Add supported Discord/Yapin/Roblox links, restart, open and remove bookmarks |
+| Configuration share codes | Bounded encode/decode and malformed-code tests | Transfer code to another install, load into editor, save and verify schema validation |
+| Process monitor and HUD | Compile plus process identity/metric helper tests | Compare values with Task Manager, test second display, focus and independent HUD close |
+| Roblox audio | Windows compilation and API-level tests | Verify only Roblox's Core Audio session changes; other apps and master volume remain untouched |
+| Input Guard / RAM Parker | Unit/static coverage for identity and cleanup policy | Test focus transitions, restore behaviour and normal shutdown |
+| Memory / broker lifecycle | Transaction and helper tests | Run the 50-cycle soak and crash-recovery sequence on physical hardware |
+
+Do not mark a live desktop test passed from a green GitHub Actions run alone. Record Windows version, Phoinex build, Roblox build and actual result for each manual test.
+
+
 The repository currently has unit coverage for local storage, data-pack validation, journal recovery, priority target matching and diagnostics redaction. The Windows live-process transition, broker/UI lifecycle and 50-cycle memory soak remain separate acceptance tests; a green unit-test run alone does not make this production-ready.
 
 ## Test A — 50-cycle memory soak
@@ -45,6 +62,21 @@ Feed synthetic values through the redaction pipeline:
 - bearer/access token marker and private-server link code.
 
 Export a ZIP. Inspect every entry's name and decompressed bytes, then scan the ZIP byte stream as an additional check where stored entries are used. Assert that no synthetic value appears in the in-memory log buffer, manifest, ZIP filenames or ZIP contents. Do not use real user credentials or real HWIDs.
+
+## Test K — Community bookmarks and recent launch ordering
+
+- Add a Discord invite, Yapin invite and Roblox Communities URL; restart Phoinex and confirm all bookmarks persist.
+- Confirm HTTP, arbitrary hosts, URL credentials, custom ports, query strings, fragments and Roblox game/private-server URLs are rejected.
+- Open each saved link and confirm it is passed to the default browser; remove one and restart to confirm deletion persists.
+- Launch two saved public experiences through the official broker. Confirm the last successful launch sorts first in Continue Playing after the UI refreshes and after restart.
+- Open a legacy launch-profiles.json without the new last-launched field; confirm it loads and never-launched entries remain ordered by creation time.
+
+## Test L — Feature configuration share codes
+
+- Generate a code for a known feature from a valid JSON object; confirm it contains only the feature ID and JSON, with no account identifiers.
+- Load the code into a second Phoinex install. Confirm feature ID and JSON populate the editor without automatically saving.
+- Save the imported layer and confirm embedded schema validation accepts valid settings and rejects invalid fields or values.
+- Reject malformed base64url, unknown feature IDs, unsupported format versions, non-object JSON and payloads above 64 KiB.
 
 ## Unit tests and static checks
 

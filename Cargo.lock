@@ -1770,9 +1770,10 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phenoix-accounts"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "phenoix-core",
+ "url",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1781,8 +1782,9 @@ dependencies = [
 
 [[package]]
 name = "phenoix-app"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
+ "base64",
  "eframe",
  "image",
  "phenoix-accounts",
@@ -1799,7 +1801,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1810,7 +1812,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-diag"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "thiserror 2.0.21",
  "zip",
@@ -1818,7 +1820,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-ipc"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1828,7 +1830,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-launch"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1838,7 +1840,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-mods"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "image",
  "phenoix-core",
@@ -1854,14 +1856,14 @@ dependencies = [
 
 [[package]]
 name = "phenoix-ui"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "egui",
 ]
 
 [[package]]
 name = "phenoix-update"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "ed25519-dalek",
  "semver",
@@ -1875,7 +1877,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-vault"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "phenoix-win32",
  "thiserror 2.0.21",
@@ -1885,7 +1887,7 @@ dependencies = [
 
 [[package]]
 name = "phenoix-win32"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "phenoix-ipc",
  "serde_json",

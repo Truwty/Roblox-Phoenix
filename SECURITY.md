@@ -46,7 +46,7 @@ Out of scope:
 
 ## Account and vault rules
 
-Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phoinex does not claim that a local profile selection proves the currently signed-in Roblox identity.
+Community bookmarks accept only HTTPS Discord invite, Yapin invite and Roblox Communities destinations. URL credentials, custom ports, query strings, fragments, arbitrary hosts and Roblox game/private-server URLs are rejected. Feature configuration share codes contain one feature ID and JSON object only; they exclude account identifiers and are loaded into the editor for schema validation before saving. Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phoinex does not claim that a local profile selection proves the currently signed-in Roblox identity.
 
 The vault uses current-user DPAPI with product/version-specific optional entropy. Private-server bookmark URLs are encrypted at rest. Plaintext is wrapped in Zeroizing<Vec<u8>> and Debug always returns a fixed redacted string. Do not use machine-scope DPAPI. A DPAPI failure must not fall back to plaintext.
 

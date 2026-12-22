@@ -12,6 +12,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use thiserror::Error;
+use url::Url;
 use uuid::Uuid;
 
 const DOCUMENT_VERSION: u32 = 1;
@@ -224,6 +225,9 @@ pub struct LaunchProfile {
     pub name: String,
     pub place_id: u64,
     pub created_at_unix: i64,
+    /// Last successful launch (Unix seconds); zero for older, never-launched entries.
+    #[serde(default)]
+    pub last_launched_at_unix: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -301,8 +305,36 @@ impl LaunchProfileStore {
             .and_then(|id| self.document.profiles.get(&id))
     }
 
+    /// Shortcuts ordered by last successful launch, then creation time.
     pub fn list(&self) -> Vec<LaunchProfile> {
-        self.document.profiles.values().cloned().collect()
+        let mut profiles = self.document.profiles.values().cloned().collect::<Vec<_>>();
+        profiles.sort_by_key(|profile| {
+            std::cmp::Reverse((
+                profile.last_launched_at_unix > 0,
+                profile.last_launched_at_unix,
+                profile.created_at_unix,
+            ))
+        });
+        profiles
+    }
+
+    /// Record a launch after the official launcher broker accepts the request.
+    pub fn mark_launched(&mut self, id: Uuid) -> Result<(), LaunchProfileError> {
+        let Some(profile) = self.document.profiles.get_mut(&id) else {
+            return Err(LaunchProfileError::NotFound);
+        };
+        let previous = profile.last_launched_at_unix;
+        profile.last_launched_at_unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
+        if let Err(error) = self.persist() {
+            if let Some(profile) = self.document.profiles.get_mut(&id) {
+                profile.last_launched_at_unix = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     pub fn add_profile(&mut self, name: &str, place_id: u64) -> Result<Uuid, LaunchProfileError> {
@@ -330,6 +362,7 @@ impl LaunchProfileStore {
             name: name.to_owned(),
             place_id,
             created_at_unix,
+            last_launched_at_unix: 0,
         };
         let id = profile.id;
         self.document.profiles.insert(id, profile);
@@ -407,6 +440,196 @@ impl LaunchProfileStore {
     }
 }
 
+/// A locally saved public Discord, Yapin or Roblox Communities destination.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommunityBookmark {
+    pub id: Uuid,
+    pub name: String,
+    pub url: String,
+    pub created_at_unix: i64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommunityBookmarkDocument {
+    version: u32,
+    bookmarks: BTreeMap<Uuid, CommunityBookmark>,
+}
+impl Default for CommunityBookmarkDocument {
+    fn default() -> Self {
+        Self {
+            version: DOCUMENT_VERSION,
+            bookmarks: BTreeMap::new(),
+        }
+    }
+}
+#[derive(Debug, Error)]
+pub enum CommunityBookmarkError {
+    #[error("community bookmark already exists")]
+    Duplicate,
+    #[error("community bookmark was not found")]
+    NotFound,
+    #[error("name or supported HTTPS community URL is invalid")]
+    InvalidBookmark,
+    #[error("community bookmark document version {0} is not supported")]
+    UnsupportedVersion(u32),
+    #[error("community bookmark data could not be read or written")]
+    Io(#[from] std::io::Error),
+    #[error("community bookmark data is malformed")]
+    Json(#[from] serde_json::Error),
+}
+/// Persistent public-community shortcuts; arbitrary sites and private-server URLs are rejected.
+pub struct CommunityBookmarkStore {
+    path: PathBuf,
+    document: CommunityBookmarkDocument,
+}
+impl CommunityBookmarkStore {
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, CommunityBookmarkError> {
+        let path = path.into();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let backup = path.with_extension("json.bak");
+        if !path.exists() && backup.exists() {
+            fs::rename(&backup, &path)?;
+        }
+        let document = if path.exists() {
+            let bytes = fs::read(&path)?;
+            let document: CommunityBookmarkDocument = serde_json::from_slice(&bytes)?;
+            if document.version != DOCUMENT_VERSION {
+                return Err(CommunityBookmarkError::UnsupportedVersion(document.version));
+            }
+            document
+        } else {
+            CommunityBookmarkDocument::default()
+        };
+        Ok(Self { path, document })
+    }
+    pub fn list(&self) -> Vec<CommunityBookmark> {
+        let mut values = self
+            .document
+            .bookmarks
+            .values()
+            .cloned()
+            .collect::<Vec<_>>();
+        values.sort_by_key(|item| std::cmp::Reverse(item.created_at_unix));
+        values
+    }
+    pub fn add(&mut self, name: &str, raw_url: &str) -> Result<Uuid, CommunityBookmarkError> {
+        let name = name.trim();
+        if !(2..=40).contains(&name.chars().count()) || name.chars().any(char::is_control) {
+            return Err(CommunityBookmarkError::InvalidBookmark);
+        }
+        let url = validate_community_bookmark_url(raw_url)?;
+        if self.document.bookmarks.values().any(|item| item.url == url) {
+            return Err(CommunityBookmarkError::Duplicate);
+        }
+        let item = CommunityBookmark {
+            id: Uuid::now_v7(),
+            name: name.to_owned(),
+            url,
+            created_at_unix: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs() as i64,
+        };
+        let id = item.id;
+        self.document.bookmarks.insert(id, item);
+        if let Err(error) = self.persist() {
+            self.document.bookmarks.remove(&id);
+            return Err(error);
+        }
+        Ok(id)
+    }
+    pub fn remove(&mut self, id: Uuid) -> Result<CommunityBookmark, CommunityBookmarkError> {
+        let item = self
+            .document
+            .bookmarks
+            .remove(&id)
+            .ok_or(CommunityBookmarkError::NotFound)?;
+        if let Err(error) = self.persist() {
+            self.document.bookmarks.insert(id, item.clone());
+            return Err(error);
+        }
+        Ok(item)
+    }
+    fn persist(&mut self) -> Result<(), CommunityBookmarkError> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let bytes = serde_json::to_vec_pretty(&self.document)?;
+        let temporary = self.path.with_extension(format!("{}.tmp", Uuid::now_v7()));
+        let backup = self.path.with_extension("json.bak");
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+            let _ = fs::remove_file(&temporary);
+            return Err(CommunityBookmarkError::Io(error));
+        }
+        drop(file);
+        let had_previous = self.path.exists();
+        if had_previous {
+            let _ = fs::remove_file(&backup);
+            fs::rename(&self.path, &backup)?;
+        }
+        if let Err(error) = fs::rename(&temporary, &self.path) {
+            if had_previous {
+                let _ = fs::rename(&backup, &self.path);
+            }
+            let _ = fs::remove_file(&temporary);
+            return Err(CommunityBookmarkError::Io(error));
+        }
+        if had_previous {
+            let _ = fs::remove_file(backup);
+        }
+        Ok(())
+    }
+}
+fn validate_community_bookmark_url(raw_url: &str) -> Result<String, CommunityBookmarkError> {
+    let raw_url = raw_url.trim();
+    if raw_url.is_empty()
+        || raw_url.len() > 2048
+        || raw_url.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(CommunityBookmarkError::InvalidBookmark);
+    }
+    let parsed = Url::parse(raw_url).map_err(|_| CommunityBookmarkError::InvalidBookmark)?;
+    if parsed.scheme() != "https"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(CommunityBookmarkError::InvalidBookmark);
+    }
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let segments = parsed
+        .path_segments()
+        .map(|parts| parts.collect::<Vec<_>>())
+        .unwrap_or_default();
+    let valid = match host.as_str() {
+        "discord.gg" => segments.len() == 1 && !segments[0].is_empty(),
+        "discord.com" | "www.discord.com" => {
+            (segments.len() == 2 && segments[0] == "invite" && !segments[1].is_empty())
+                || (segments.len() == 2 && segments[0] == "servers" && !segments[1].is_empty())
+        }
+        "yapin.gg" | "www.yapin.gg" => {
+            segments.len() == 2 && segments[0] == "invite" && !segments[1].is_empty()
+        }
+        "roblox.com" | "www.roblox.com" => {
+            segments.first() == Some(&"communities")
+                && (segments.len() == 1 || (segments.len() == 2 && !segments[1].is_empty()))
+        }
+        _ => false,
+    };
+    if !valid {
+        return Err(CommunityBookmarkError::InvalidBookmark);
+    }
+    Ok(parsed.to_string())
+}
 /// Configuration scope for a Phenoix feature profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1268,5 +1491,89 @@ mod tests {
         store.remove(first).expect("remove first");
         assert_eq!(store.active_profile_id(), Some(second));
         let _ = fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod recent_launch_and_community_bookmark_tests {
+    use super::*;
+    fn temp(label: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("phenoix-{label}-{}.json", Uuid::now_v7()))
+    }
+    #[test]
+    fn legacy_launch_profiles_load_without_timestamp() {
+        let path = temp("legacy");
+        let id = Uuid::now_v7();
+        let mut profiles = serde_json::Map::new();
+        profiles.insert(
+            id.to_string(),
+            serde_json::json!({"id":id,"name":"Legacy","place_id":3,"created_at_unix":10}),
+        );
+        let doc = serde_json::json!({"version":DOCUMENT_VERSION,"profiles":profiles,"active_profile_id":id});
+        fs::write(&path, serde_json::to_vec(&doc).unwrap()).unwrap();
+        let store = LaunchProfileStore::open(&path).unwrap();
+        assert_eq!(store.list()[0].last_launched_at_unix, 0);
+        let _ = fs::remove_file(path);
+    }
+    #[test]
+    fn recent_launches_sort_before_unplayed() {
+        let path = temp("recent");
+        let mut store = LaunchProfileStore::open(&path).unwrap();
+        let unplayed = store.add_profile("Unplayed", 3).unwrap();
+        let old = store.add_profile("Old played", 4).unwrap();
+        let recent = store.add_profile("Recent", 5).unwrap();
+        store
+            .document
+            .profiles
+            .get_mut(&old)
+            .unwrap()
+            .last_launched_at_unix = 100;
+        store
+            .document
+            .profiles
+            .get_mut(&recent)
+            .unwrap()
+            .last_launched_at_unix = 200;
+        let list = store.list();
+        assert_eq!(list[0].id, recent);
+        assert_eq!(list[1].id, old);
+        assert_eq!(list[2].id, unplayed);
+        let _ = fs::remove_file(path);
+    }
+    #[test]
+    fn community_bookmarks_persist_remove_and_block_private_server_urls() {
+        let path = temp("community");
+        let mut store = CommunityBookmarkStore::open(&path).unwrap();
+        let id = store
+            .add("My Discord", "https://discord.gg/example")
+            .unwrap();
+        assert!(
+            store
+                .add(
+                    "Private server",
+                    "https://www.roblox.com/games/123?privateServerLinkCode=secret"
+                )
+                .is_err()
+        );
+        assert!(
+            store
+                .add("Not secure", "http://discord.gg/example")
+                .is_err()
+        );
+        drop(store);
+        let mut reopened = CommunityBookmarkStore::open(&path).unwrap();
+        assert_eq!(reopened.list().len(), 1);
+        reopened.remove(id).unwrap();
+        assert!(reopened.list().is_empty());
+        let _ = fs::remove_file(path);
+    }
+    #[test]
+    fn only_supported_public_community_urls_are_accepted() {
+        assert!(validate_community_bookmark_url("https://yapin.gg/invite/SNZR").is_ok());
+        assert!(validate_community_bookmark_url("https://www.roblox.com/communities").is_ok());
+        assert!(validate_community_bookmark_url("https://discord.com/invite/example").is_ok());
+        assert!(validate_community_bookmark_url("https://example.com/community").is_err());
+        assert!(validate_community_bookmark_url("https://user:pass@discord.gg/example").is_err());
+        assert!(validate_community_bookmark_url("https://discord.gg/example?track=1").is_err());
     }
 }
