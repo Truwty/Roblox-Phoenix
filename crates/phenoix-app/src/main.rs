@@ -694,11 +694,7 @@ impl PhoinexApp {
         }
     }
 
-    fn persist_catalog_image_cache(
-        &self,
-        prefix: &str,
-        images: &[roblox_catalog::CatalogImage],
-    ) {
+    fn persist_catalog_image_cache(&self, prefix: &str, images: &[roblox_catalog::CatalogImage]) {
         const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
         const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -1096,10 +1092,8 @@ impl PhoinexApp {
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
-                            let color_image = egui::ColorImage::from_rgba_unmultiplied(
-                                dimensions,
-                                rgba.as_raw(),
-                            );
+                            let color_image =
+                                egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
                             let texture = context.load_texture(
                                 format!("roblox-saved-place-icon-{}", image.target_id),
                                 color_image,
