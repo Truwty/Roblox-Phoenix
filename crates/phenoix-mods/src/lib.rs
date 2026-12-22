@@ -2,6 +2,7 @@
 
 //! Built-in features are statically registered. Imported packs cannot add executable code.
 
+pub mod fflag;
 pub mod network;
 pub mod schemas;
 pub mod screenshot_effects;
