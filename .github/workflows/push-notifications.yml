@@ -78,14 +78,29 @@ jobs:
                   },
                   method="POST",
               )
-              try:
-                  with urllib.request.urlopen(request, timeout=15) as response:
-                      return response.status
-              except urllib.error.HTTPError as error:
-                  return error.code
-              except Exception as error:
-                  print(f"{label}: transport error ({type(error).__name__})")
-                  return None
+              retryable_statuses = {429, 500, 502, 503, 504}
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(request, timeout=15) as response:
+                          return response.status
+                  except urllib.error.HTTPError as error:
+                      status = error.code
+                      if status not in retryable_statuses or attempt == 2:
+                          return status
+                      retry_after = error.headers.get("Retry-After", "")
+                      try:
+                          delay = min(max(float(retry_after), 0.5), 10.0)
+                      except (TypeError, ValueError):
+                          delay = float(2 ** attempt)
+                      print(f"{label}: transient HTTP {status}; retry {attempt + 2}/3")
+                      time.sleep(delay)
+                  except Exception as error:
+                      if attempt == 2:
+                          print(f"{label}: transport error ({type(error).__name__})")
+                          return None
+                      print(f"{label}: transient transport error; retry {attempt + 2}/3")
+                      time.sleep(float(2 ** attempt))
+              return None
 
           results = []
           endpoints = [
