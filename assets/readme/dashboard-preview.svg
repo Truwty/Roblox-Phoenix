@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 860" role="img" aria-labelledby="title">
+<title id="title">Phenoix dashboard interface direction preview</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#11110F"/><stop offset="1" stop-color="#24201B"/></linearGradient></defs>
+<rect width="1440" height="860" rx="24" fill="url(#bg)"/>
+<rect x="48" y="40" width="1344" height="780" rx="14" fill="#11110F" stroke="#48443D" stroke-width="2"/>
+<path d="M50 55a15 15 0 0 1 15-15h1310a15 15 0 0 1 15 15v52H50z" fill="#181816"/>
+<path d="M48 108H1392" stroke="#3C3933"/>
+<g fill="#E9E7E1" font-family="Segoe UI,Arial,sans-serif"><text x="91" y="82" font-size="20" font-weight="700">ROBLOX PHENOIX</text><text x="1164" y="80" font-size="12" font-family="Consolas" fill="#9A978E">INTERFACE PREVIEW</text></g>
+<rect x="72" y="132" width="220" height="650" rx="8" fill="#181816" stroke="#34332F"/>
+<text x="96" y="173" fill="#9A978E" font-family="Consolas" font-size="13">WORKSPACE</text>
+<g font-family="Segoe UI,Arial,sans-serif" font-size="19">
+  <rect x="87" y="192" width="190" height="46" rx="5" fill="#2B211A" stroke="#C47C3D"/><text x="111" y="221" fill="#D08B4D" font-weight="700">Library</text>
+  <text x="111" y="281" fill="#D0CDC5">Accounts</text><text x="111" y="333" fill="#D0CDC5">Mods</text><text x="111" y="385" fill="#D0CDC5">Profiles</text><text x="111" y="437" fill="#D0CDC5">Diagnostics</text><text x="111" y="489" fill="#D0CDC5">Settings</text>
+</g>
+<text x="332" y="180" fill="#E9E7E1" font-family="Segoe UI,Arial,sans-serif" font-size="36" font-weight="700">Feature library</text>
+<text x="334" y="218" fill="#9A978E" font-family="Segoe UI,Arial,sans-serif" font-size="17">External Windows tools and Phenoix-owned data only.</text>
+<rect x="332" y="250" width="1030" height="95" rx="7" fill="#181816" stroke="#34332F"/>
+<text x="357" y="282" fill="#9A978E" font-family="Consolas" font-size="13">BUILT-IN FEATURES</text><text x="357" y="324" fill="#D08B4D" font-family="Consolas" font-size="32" font-weight="700">12</text><text x="411" y="322" fill="#E9E7E1" font-family="Segoe UI,Arial,sans-serif" font-size="17">statically compiled feature modules</text><text x="1152" y="314" fill="#789477" font-family="Consolas" font-size="13">SAFE BY DESIGN</text>
+<g font-family="Segoe UI,Arial,sans-serif">
+  <g><rect x="332" y="373" width="500" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="332" y="391" width="4" height="72" fill="#C47C3D"/><text x="358" y="414" fill="#E9E7E1" font-size="20" font-weight="700">Frame Pacer</text><text x="358" y="449" fill="#9A978E" font-size="14">Read-only frame-time telemetry</text></g>
+  <g><rect x="855" y="373" width="507" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="855" y="391" width="4" height="72" fill="#C47C3D"/><text x="881" y="414" fill="#E9E7E1" font-size="20" font-weight="700">Phenoix Asset Packs</text><text x="881" y="449" fill="#9A978E" font-size="14">Themes for Phenoix and user media</text></g>
+  <g><rect x="332" y="511" width="500" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="332" y="529" width="4" height="72" fill="#C47C3D"/><text x="358" y="552" fill="#E9E7E1" font-size="20" font-weight="700">Read-only FFlag Catalogue</text><text x="358" y="587" fill="#9A978E" font-size="14">Compare snapshots; no client writes</text></g>
+  <g><rect x="855" y="511" width="507" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="855" y="529" width="4" height="72" fill="#C47C3D"/><text x="881" y="552" fill="#E9E7E1" font-size="20" font-weight="700">Audio Bus</text><text x="881" y="587" fill="#9A978E" font-size="14">Windows Core Audio session controls</text></g>
+  <g><rect x="332" y="649" width="500" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="332" y="667" width="4" height="72" fill="#C47C3D"/><text x="358" y="690" fill="#E9E7E1" font-size="20" font-weight="700">Screenshot Vault</text><text x="358" y="725" fill="#9A978E" font-size="14">User-selected screenshots and clips</text></g>
+  <g><rect x="855" y="649" width="507" height="112" rx="7" fill="#181816" stroke="#34332F"/><rect x="855" y="667" width="4" height="72" fill="#C47C3D"/><text x="881" y="690" fill="#E9E7E1" font-size="20" font-weight="700">Crash Forensics</text><text x="881" y="725" fill="#9A978E" font-size="14">Redacted, opt-in diagnostics</text></g>
+</g>
+<path d="M332 784H1362" stroke="#34332F"/><text x="333" y="805" fill="#9A978E" font-family="Consolas" font-size="12">PREVIEW RENDER — NOT A CAPTURE OF A RELEASE BUILD</text>
+</svg>
