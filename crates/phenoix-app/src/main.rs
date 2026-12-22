@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
 use phenoix_accounts::AccountStore;
 use phenoix_core::AccountProfile;
-use phenoix_diag::export::{build_redacted_zip, ExportText};
+use phenoix_diag::export::{ExportText, build_redacted_zip};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -97,7 +97,10 @@ impl PhenoixApp {
     }
 
     fn profiles(&self) -> Vec<AccountProfile> {
-        self.accounts.as_ref().map(AccountStore::list).unwrap_or_default()
+        self.accounts
+            .as_ref()
+            .map(AccountStore::list)
+            .unwrap_or_default()
     }
 
     fn active_profile(&self) -> Option<AccountProfile> {
@@ -113,7 +116,10 @@ impl PhenoixApp {
             }
         };
         let Some(store) = self.accounts.as_mut() else {
-            self.set_status("Account storage is unavailable. Check the data-folder permissions.", true);
+            self.set_status(
+                "Account storage is unavailable. Check the data-folder permissions.",
+                true,
+            );
             return;
         };
         match store.add_profile(&self.username, &self.display_name, user_id) {
@@ -121,7 +127,10 @@ impl PhenoixApp {
                 self.username.clear();
                 self.display_name.clear();
                 self.user_id.clear();
-                self.set_status("Profile saved. Roblox credentials have not been accessed.", false);
+                self.set_status(
+                    "Profile saved. Roblox credentials have not been accessed.",
+                    false,
+                );
             }
             Err(error) => self.set_status(error.to_string(), true),
         }
@@ -129,7 +138,10 @@ impl PhenoixApp {
 
     fn activate_account(&mut self, id: uuid::Uuid) {
         match self.accounts.as_mut().map(|store| store.set_active(id)) {
-            Some(Ok(())) => self.set_status("Local profile selected. Sign-in still happens in Roblox.", false),
+            Some(Ok(())) => self.set_status(
+                "Local profile selected. Sign-in still happens in Roblox.",
+                false,
+            ),
             Some(Err(error)) => self.set_status(error.to_string(), true),
             None => self.set_status("Account storage is unavailable.", true),
         }
@@ -150,7 +162,10 @@ impl PhenoixApp {
             Err(error) => self.set_status(format!("Could not open Roblox: {error}"), true),
         }
         #[cfg(not(windows))]
-        self.set_status("The official Roblox launcher is supported on Windows builds.", true);
+        self.set_status(
+            "The official Roblox launcher is supported on Windows builds.",
+            true,
+        );
     }
 
     fn launch_place(&mut self) {
@@ -163,8 +178,14 @@ impl PhenoixApp {
         };
         #[cfg(windows)]
         match phenoix_win32::launcher::open_place(id) {
-            Ok(()) => self.set_status(format!("Sent place {id} to Roblox's official URI handler."), false),
-            Err(error) => self.set_status(format!("Could not open that Roblox experience: {error}"), true),
+            Ok(()) => self.set_status(
+                format!("Sent place {id} to Roblox's official URI handler."),
+                false,
+            ),
+            Err(error) => self.set_status(
+                format!("Could not open that Roblox experience: {error}"),
+                true,
+            ),
         }
         #[cfg(not(windows))]
         self.set_status("Experience launching is supported on Windows builds.", true);
@@ -189,7 +210,9 @@ impl PhenoixApp {
         {
             match Command::new("explorer.exe").arg(path).spawn() {
                 Ok(_) => self.set_status("Opened folder in File Explorer.", false),
-                Err(error) => self.set_status(format!("Could not open File Explorer: {error}"), true),
+                Err(error) => {
+                    self.set_status(format!("Could not open File Explorer: {error}"), true)
+                }
             }
         }
         #[cfg(not(windows))]
@@ -197,9 +220,13 @@ impl PhenoixApp {
     }
 
     fn export_diagnostics(&mut self) {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
         let profile_count = self.profiles().len();
-        let active = self.active_profile()
+        let active = self
+            .active_profile()
             .map(|p| format!("{} ({})", p.display_name, p.user_id))
             .unwrap_or_else(|| "None".to_owned());
         let report = format!(
@@ -216,31 +243,53 @@ impl PhenoixApp {
             Ok(bytes) => {
                 let output_dir = self.data_dir.join("diagnostics");
                 if let Err(error) = fs::create_dir_all(&output_dir) {
-                    self.set_status(format!("Could not create diagnostics folder: {error}"), true);
+                    self.set_status(
+                        format!("Could not create diagnostics folder: {error}"),
+                        true,
+                    );
                     return;
                 }
                 let path = output_dir.join(format!("phenoix-diagnostics-{now}.zip"));
                 match fs::write(&path, bytes) {
                     Ok(()) => {
                         self.last_export = Some(path);
-                        self.set_status("Redacted diagnostics archive created. Review it before sharing.", false);
+                        self.set_status(
+                            "Redacted diagnostics archive created. Review it before sharing.",
+                            false,
+                        );
                     }
-                    Err(error) => self.set_status(format!("Could not write diagnostics archive: {error}"), true),
+                    Err(error) => self.set_status(
+                        format!("Could not write diagnostics archive: {error}"),
+                        true,
+                    ),
                 }
             }
-            Err(error) => self.set_status(format!("Could not create diagnostics archive: {error}"), true),
+            Err(error) => self.set_status(
+                format!("Could not create diagnostics archive: {error}"),
+                true,
+            ),
         }
     }
 
     fn render_home(&mut self, ui: &mut egui::Ui) {
         let active = self.active_profile();
-        ui.label(RichText::new("Your Roblox setup, in one place.").size(24.0).strong().color(Color32::from_rgb(237, 233, 225)));
+        ui.label(
+            RichText::new("Your Roblox setup, in one place.")
+                .size(24.0)
+                .strong()
+                .color(Color32::from_rgb(237, 233, 225)),
+        );
         ui.add_space(4.0);
         ui.label(RichText::new("A native companion launcher. Your account labels stay local; Roblox authentication stays official.").color(Color32::from_rgb(163, 159, 149)));
         ui.add_space(22.0);
 
         ui.horizontal(|ui| {
-            metric_card(ui, "LOCAL PROFILES", &self.profiles().len().to_string(), "Metadata only");
+            metric_card(
+                ui,
+                "LOCAL PROFILES",
+                &self.profiles().len().to_string(),
+                "Metadata only",
+            );
             metric_card(ui, "FEATURE MODULES", "12", "Registry and schemas");
             metric_card(ui, "CLIENT ACCESS", "OFFICIAL", "Roblox URI handler");
         });
@@ -293,57 +342,105 @@ impl PhenoixApp {
         ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(163, 159, 149)));
         ui.add_space(16.0);
 
-        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("ADD A PROFILE").small().strong().color(Color32::from_rgb(196, 124, 61)));
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label("Username");
-                    ui.add_sized([220.0, 34.0], TextEdit::singleline(&mut self.username).hint_text("Roblox username"));
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(16.0)
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("ADD A PROFILE")
+                        .small()
+                        .strong()
+                        .color(Color32::from_rgb(196, 124, 61)),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label("Username");
+                        ui.add_sized(
+                            [220.0, 34.0],
+                            TextEdit::singleline(&mut self.username).hint_text("Roblox username"),
+                        );
+                    });
+                    ui.vertical(|ui| {
+                        ui.label("Display name");
+                        ui.add_sized(
+                            [220.0, 34.0],
+                            TextEdit::singleline(&mut self.display_name).hint_text("Display name"),
+                        );
+                    });
+                    ui.vertical(|ui| {
+                        ui.label("User ID");
+                        ui.add_sized(
+                            [180.0, 34.0],
+                            TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"),
+                        );
+                    });
                 });
-                ui.vertical(|ui| {
-                    ui.label("Display name");
-                    ui.add_sized([220.0, 34.0], TextEdit::singleline(&mut self.display_name).hint_text("Display name"));
-                });
-                ui.vertical(|ui| {
-                    ui.label("User ID");
-                    ui.add_sized([180.0, 34.0], TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"));
-                });
+                ui.add_space(10.0);
+                if primary_button(ui, "Save local profile") {
+                    self.add_account();
+                }
             });
-            ui.add_space(10.0);
-            if primary_button(ui, "Save local profile") {
-                self.add_account();
-            }
-        });
 
         ui.add_space(18.0);
-        ui.label(RichText::new("SAVED PROFILES").small().strong().color(Color32::from_rgb(163, 159, 149)));
+        ui.label(
+            RichText::new("SAVED PROFILES")
+                .small()
+                .strong()
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
         ui.add_space(8.0);
 
         let profiles = self.profiles();
-        let active_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let active_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
         if profiles.is_empty() {
-            empty_panel(ui, "No profiles saved yet", "Add a profile above. Phenoix only stores the values you enter.");
+            empty_panel(
+                ui,
+                "No profiles saved yet",
+                "Add a profile above. Phenoix only stores the values you enter.",
+            );
         }
         for profile in profiles {
-            egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(7)).inner_margin(12.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(&profile.display_name).strong().size(16.0));
-                        ui.label(RichText::new(format!("@{} · ID {}", profile.username, profile.user_id)).small().color(Color32::from_rgb(163, 159, 149)));
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Delete").clicked() {
-                            self.remove_account(profile.id);
-                        }
-                        if active_id == Some(profile.id) {
-                            ui.label(RichText::new("SELECTED").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                        } else if ui.button("Select").clicked() {
-                            self.activate_account(profile.id);
-                        }
+            egui::Frame::new()
+                .fill(Color32::from_rgb(25, 25, 23))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .corner_radius(egui::CornerRadius::same(7))
+                .inner_margin(12.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(&profile.display_name).strong().size(16.0));
+                            ui.label(
+                                RichText::new(format!(
+                                    "@{} · ID {}",
+                                    profile.username, profile.user_id
+                                ))
+                                .small()
+                                .color(Color32::from_rgb(163, 159, 149)),
+                            );
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.button("Delete").clicked() {
+                                self.remove_account(profile.id);
+                            }
+                            if active_id == Some(profile.id) {
+                                ui.label(
+                                    RichText::new("SELECTED")
+                                        .small()
+                                        .strong()
+                                        .color(Color32::from_rgb(196, 124, 61)),
+                                );
+                            } else if ui.button("Select").clicked() {
+                                self.activate_account(profile.id);
+                            }
+                        });
                     });
                 });
-            });
             ui.add_space(6.0);
         }
     }
@@ -353,33 +450,98 @@ impl PhenoixApp {
         ui.label(RichText::new("The registry and JSON configuration schemas are embedded. Only modules marked implemented below have runtime actions today.").color(Color32::from_rgb(163, 159, 149)));
         ui.add_space(16.0);
         let features = [
-            ("Frame Pacer", "Read-only frame-time telemetry and advisory presets.", "Planned"),
-            ("Phenoix Asset Packs", "Themes and media owned by Phenoix or the user.", "Planned"),
-            ("FFlag Catalogue", "Read-only snapshot comparison. No client writes.", "Planned"),
-            ("Audio Bus", "Windows Core Audio controls for the Roblox session.", "Planned"),
-            ("Screenshot Effects", "Non-destructive effects on exported screenshots.", "Planned"),
-            ("Input Guard", "Foreground-scoped Windows-key suppression.", "Planned"),
-            ("Activity Sanitiser", "Privacy-filtered external Discord presence.", "Planned"),
-            ("Screenshot Vault", "Open and organise a user-selected screenshot folder.", "Basic folder support"),
-            ("Network Helper", "Connection checks against Roblox service endpoints.", "Implemented"),
-            ("Crash Forensics", "Opt-in redacted diagnostics archive.", "Implemented"),
-            ("RAM Parker", "Conservative external Windows priority controls.", "Planned"),
-            ("Modpack Profiles", "Data-only packs with path and signature checks.", "Planned"),
+            (
+                "Frame Pacer",
+                "Read-only frame-time telemetry and advisory presets.",
+                "Planned",
+            ),
+            (
+                "Phenoix Asset Packs",
+                "Themes and media owned by Phenoix or the user.",
+                "Planned",
+            ),
+            (
+                "FFlag Catalogue",
+                "Read-only snapshot comparison. No client writes.",
+                "Planned",
+            ),
+            (
+                "Audio Bus",
+                "Windows Core Audio controls for the Roblox session.",
+                "Planned",
+            ),
+            (
+                "Screenshot Effects",
+                "Non-destructive effects on exported screenshots.",
+                "Planned",
+            ),
+            (
+                "Input Guard",
+                "Foreground-scoped Windows-key suppression.",
+                "Planned",
+            ),
+            (
+                "Activity Sanitiser",
+                "Privacy-filtered external Discord presence.",
+                "Planned",
+            ),
+            (
+                "Screenshot Vault",
+                "Open and organise a user-selected screenshot folder.",
+                "Basic folder support",
+            ),
+            (
+                "Network Helper",
+                "Connection checks against Roblox service endpoints.",
+                "Implemented",
+            ),
+            (
+                "Crash Forensics",
+                "Opt-in redacted diagnostics archive.",
+                "Implemented",
+            ),
+            (
+                "RAM Parker",
+                "Conservative external Windows priority controls.",
+                "Planned",
+            ),
+            (
+                "Modpack Profiles",
+                "Data-only packs with path and signature checks.",
+                "Planned",
+            ),
         ];
         for (index, (name, description, state)) in features.into_iter().enumerate() {
-            egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(7)).inner_margin(12.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{:02}", index + 1)).monospace().color(Color32::from_rgb(196, 124, 61)));
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(name).strong());
-                        ui.label(RichText::new(description).small().color(Color32::from_rgb(163, 159, 149)));
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let color = if state == "Implemented" { Color32::from_rgb(133, 176, 137) } else { Color32::from_rgb(196, 124, 61) };
-                        ui.label(RichText::new(state).small().color(color));
+            egui::Frame::new()
+                .fill(Color32::from_rgb(25, 25, 23))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .corner_radius(egui::CornerRadius::same(7))
+                .inner_margin(12.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{:02}", index + 1))
+                                .monospace()
+                                .color(Color32::from_rgb(196, 124, 61)),
+                        );
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(name).strong());
+                            ui.label(
+                                RichText::new(description)
+                                    .small()
+                                    .color(Color32::from_rgb(163, 159, 149)),
+                            );
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let color = if state == "Implemented" {
+                                Color32::from_rgb(133, 176, 137)
+                            } else {
+                                Color32::from_rgb(196, 124, 61)
+                            };
+                            ui.label(RichText::new(state).small().color(color));
+                        });
                     });
                 });
-            });
             ui.add_space(6.0);
         }
         egui::Frame::new()
@@ -423,7 +585,11 @@ impl PhenoixApp {
         info_tile(ui, "ACCOUNT", "Selected local profile");
         info_tile(ui, "GAME", "Per-experience overrides");
         ui.add_space(12.0);
-        empty_panel(ui, "Profile editor is not yet wired", "Schema definitions are in the repository; the visual inheritance model is a foundation, not a completed profile editor.");
+        empty_panel(
+            ui,
+            "Profile editor is not yet wired",
+            "Schema definitions are in the repository; the visual inheritance model is a foundation, not a completed profile editor.",
+        );
     }
 
     fn render_diagnostics(&mut self, ui: &mut egui::Ui) {
@@ -448,7 +614,10 @@ impl PhenoixApp {
 
     fn render_settings(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Settings").size(24.0).strong());
-        ui.label(RichText::new("Local storage and quick access.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(
+            RichText::new("Local storage and quick access.")
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
         ui.add_space(16.0);
         egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
             ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(196, 124, 61)));
@@ -484,51 +653,85 @@ impl eframe::App for PhenoixApp {
         let copper = Color32::from_rgb(196, 124, 61);
         ui.ctx().set_visuals(egui::Visuals::dark());
 
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg).inner_margin(18.0)).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("PHENOIX").strong().size(19.0).color(text));
-                ui.label(RichText::new("NATIVE WINDOWS COMPANION").small().color(muted));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("v".to_owned() + env!("CARGO_PKG_VERSION")).monospace().small().color(muted));
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(bg).inner_margin(18.0))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("PHENOIX").strong().size(19.0).color(text));
+                    ui.label(
+                        RichText::new("NATIVE WINDOWS COMPANION")
+                            .small()
+                            .color(muted),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            RichText::new("v".to_owned() + env!("CARGO_PKG_VERSION"))
+                                .monospace()
+                                .small()
+                                .color(muted),
+                        );
+                    });
                 });
-            });
-            ui.add_space(12.0);
-            ui.separator();
-            ui.add_space(12.0);
-            ui.horizontal_wrapped(|ui| {
-                for (section, label) in Section::ALL {
-                    let selected = self.section == section;
-                    let response = ui.add(egui::Button::new(RichText::new(label).color(if selected { copper } else { text })).fill(if selected { elevated } else { panel }).stroke(Stroke::new(1.0, if selected { copper } else { border })).corner_radius(egui::CornerRadius::same(5)));
-                    if response.clicked() {
-                        self.section = section;
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(12.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (section, label) in Section::ALL {
+                        let selected = self.section == section;
+                        let response = ui.add(
+                            egui::Button::new(RichText::new(label).color(if selected {
+                                copper
+                            } else {
+                                text
+                            }))
+                            .fill(if selected { elevated } else { panel })
+                            .stroke(Stroke::new(1.0, if selected { copper } else { border }))
+                            .corner_radius(egui::CornerRadius::same(5)),
+                        );
+                        if response.clicked() {
+                            self.section = section;
+                        }
                     }
-                }
-            });
-            ui.add_space(22.0);
-            ui.label(RichText::new(self.section.title()).size(22.0).strong().color(text));
-            ui.add_space(12.0);
+                });
+                ui.add_space(22.0);
+                ui.label(
+                    RichText::new(self.section.title())
+                        .size(22.0)
+                        .strong()
+                        .color(text),
+                );
+                ui.add_space(12.0);
 
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                match self.section {
-                    Section::Home => self.render_home(ui),
-                    Section::Accounts => self.render_accounts(ui),
-                    Section::Modules => self.render_modules(ui),
-                    Section::Profiles => self.render_profiles(ui),
-                    Section::Diagnostics => self.render_diagnostics(ui),
-                    Section::Settings => self.render_settings(ui),
-                }
-            });
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.section {
+                        Section::Home => self.render_home(ui),
+                        Section::Accounts => self.render_accounts(ui),
+                        Section::Modules => self.render_modules(ui),
+                        Section::Profiles => self.render_profiles(ui),
+                        Section::Diagnostics => self.render_diagnostics(ui),
+                        Section::Settings => self.render_settings(ui),
+                    });
 
-            ui.add_space(10.0);
-            ui.separator();
-            ui.horizontal(|ui| {
-                let status_color = if self.status_is_error { Color32::LIGHT_RED } else { Color32::from_rgb(133, 176, 137) };
-                ui.label(RichText::new(&self.status).small().color(status_color));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("NO INJECTION · NO CLIENT PATCHES").monospace().small().color(muted));
+                ui.add_space(10.0);
+                ui.separator();
+                ui.horizontal(|ui| {
+                    let status_color = if self.status_is_error {
+                        Color32::LIGHT_RED
+                    } else {
+                        Color32::from_rgb(133, 176, 137)
+                    };
+                    ui.label(RichText::new(&self.status).small().color(status_color));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            RichText::new("NO INJECTION · NO CLIENT PATCHES")
+                                .monospace()
+                                .small()
+                                .color(muted),
+                        );
+                    });
                 });
             });
-        });
     }
 }
 
@@ -554,34 +757,87 @@ fn dirs_pictures() -> PathBuf {
 }
 
 fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
-    ui.add(egui::Button::new(RichText::new(label).strong().color(Color32::from_rgb(17, 17, 15))).fill(Color32::from_rgb(196, 124, 61)).corner_radius(egui::CornerRadius::same(5))).clicked()
+    ui.add(
+        egui::Button::new(
+            RichText::new(label)
+                .strong()
+                .color(Color32::from_rgb(17, 17, 15)),
+        )
+        .fill(Color32::from_rgb(196, 124, 61))
+        .corner_radius(egui::CornerRadius::same(5)),
+    )
+    .clicked()
 }
 
 fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
-    egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(7)).inner_margin(12.0).show(ui, |ui| {
-        ui.set_min_width(190.0);
-        ui.label(RichText::new(title).small().strong().color(Color32::from_rgb(163, 159, 149)));
-        ui.label(RichText::new(value).size(23.0).strong().color(Color32::from_rgb(237, 233, 225)));
-        ui.label(RichText::new(caption).small().color(Color32::from_rgb(163, 159, 149)));
-    });
+    egui::Frame::new()
+        .fill(Color32::from_rgb(25, 25, 23))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .corner_radius(egui::CornerRadius::same(7))
+        .inner_margin(12.0)
+        .show(ui, |ui| {
+            ui.set_min_width(190.0);
+            ui.label(
+                RichText::new(title)
+                    .small()
+                    .strong()
+                    .color(Color32::from_rgb(163, 159, 149)),
+            );
+            ui.label(
+                RichText::new(value)
+                    .size(23.0)
+                    .strong()
+                    .color(Color32::from_rgb(237, 233, 225)),
+            );
+            ui.label(
+                RichText::new(caption)
+                    .small()
+                    .color(Color32::from_rgb(163, 159, 149)),
+            );
+        });
 }
 
 fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
-    egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(6)).inner_margin(10.0).show(ui, |ui| {
-        ui.label(RichText::new(title).strong().small().color(Color32::from_rgb(196, 124, 61)));
-        ui.label(RichText::new(caption).small().color(Color32::from_rgb(163, 159, 149)));
-    });
+    egui::Frame::new()
+        .fill(Color32::from_rgb(25, 25, 23))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .corner_radius(egui::CornerRadius::same(6))
+        .inner_margin(10.0)
+        .show(ui, |ui| {
+            ui.label(
+                RichText::new(title)
+                    .strong()
+                    .small()
+                    .color(Color32::from_rgb(196, 124, 61)),
+            );
+            ui.label(
+                RichText::new(caption)
+                    .small()
+                    .color(Color32::from_rgb(163, 159, 149)),
+            );
+        });
 }
 
 fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
-    egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(7)).inner_margin(16.0).show(ui, |ui| {
-        ui.label(RichText::new(title).strong());
-        ui.label(RichText::new(description).small().color(Color32::from_rgb(163, 159, 149)));
-    });
+    egui::Frame::new()
+        .fill(Color32::from_rgb(25, 25, 23))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .corner_radius(egui::CornerRadius::same(7))
+        .inner_margin(16.0)
+        .show(ui, |ui| {
+            ui.label(RichText::new(title).strong());
+            ui.label(
+                RichText::new(description)
+                    .small()
+                    .color(Color32::from_rgb(163, 159, 149)),
+            );
+        });
 }
 
 fn main() -> eframe::Result<()> {
-    let _ = tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env()).try_init();
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::from_default_env())
+        .try_init();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Roblox Phenoix")

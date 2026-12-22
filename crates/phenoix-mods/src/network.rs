@@ -8,11 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub const ROBLOX_ENDPOINTS: [&str; 3] = [
-    "www.roblox.com",
-    "apis.roblox.com",
-    "setup.rbxcdn.com",
-];
+pub const ROBLOX_ENDPOINTS: [&str; 3] = ["www.roblox.com", "apis.roblox.com", "setup.rbxcdn.com"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProbeStatus {
@@ -74,11 +70,10 @@ mod tests {
 
     #[test]
     fn helper_uses_only_the_allowlisted_https_services() {
-        assert_eq!(ROBLOX_ENDPOINTS, [
-            "www.roblox.com",
-            "apis.roblox.com",
-            "setup.rbxcdn.com",
-        ]);
+        assert_eq!(
+            ROBLOX_ENDPOINTS,
+            ["www.roblox.com", "apis.roblox.com", "setup.rbxcdn.com",]
+        );
         assert!(ROBLOX_ENDPOINTS.iter().all(|host| !host.contains('*')));
     }
 }

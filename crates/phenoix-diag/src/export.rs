@@ -26,14 +26,12 @@ pub fn build_redacted_zip(
 ) -> Result<Vec<u8>, ExportError> {
     let cursor = Cursor::new(Vec::new());
     let mut archive = zip::ZipWriter::new(cursor);
-    let options = SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
 
     for (index, file) in files.iter().enumerate() {
         let name = format!("diagnostic_{index:03}.txt");
-        let redacted = crate::redact_patterns(
-            &crate::redact_known_secrets(file.contents, known_secrets),
-        );
+        let redacted =
+            crate::redact_patterns(&crate::redact_known_secrets(file.contents, known_secrets));
         archive.start_file(name, options)?;
         archive.write_all(redacted.as_bytes())?;
     }
@@ -60,7 +58,8 @@ mod tests {
         let bytes = build_redacted_zip(
             &[ExportText { contents: &body }],
             &[cookie, user_path, hwid, token],
-        ).expect("build export");
+        )
+        .expect("build export");
 
         for secret in [cookie, user_path, hwid, token] {
             assert!(!String::from_utf8_lossy(&bytes).contains(secret));
@@ -69,7 +68,11 @@ mod tests {
         let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("open archive");
         assert_eq!(archive.len(), 1);
         let mut entry = String::new();
-        archive.by_index(0).expect("entry").read_to_string(&mut entry).expect("read entry");
+        archive
+            .by_index(0)
+            .expect("entry")
+            .read_to_string(&mut entry)
+            .expect("read entry");
         for secret in [cookie, user_path, hwid, token] {
             assert!(!entry.contains(secret));
         }

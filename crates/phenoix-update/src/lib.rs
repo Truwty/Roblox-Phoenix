@@ -36,9 +36,11 @@ pub fn verify_manifest_signature(
     signature_bytes: &[u8; 64],
     public_key_bytes: &[u8; 32],
 ) -> Result<(), UpdateError> {
-    let key = VerifyingKey::from_bytes(public_key_bytes).map_err(|_| UpdateError::InvalidSignature)?;
+    let key =
+        VerifyingKey::from_bytes(public_key_bytes).map_err(|_| UpdateError::InvalidSignature)?;
     let signature = Signature::from_bytes(signature_bytes);
-    key.verify_strict(raw_manifest, &signature).map_err(|_| UpdateError::InvalidSignature)
+    key.verify_strict(raw_manifest, &signature)
+        .map_err(|_| UpdateError::InvalidSignature)
 }
 
 /// Computes the lowercase SHA-256 hex digest of an executable payload.

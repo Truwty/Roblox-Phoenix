@@ -42,11 +42,17 @@ pub struct ModDescriptor {
 #[derive(Debug, Error)]
 pub enum ModError {
     #[error("invalid configuration for {mod_id}: {reason}")]
-    InvalidConfig { mod_id: &'static str, reason: &'static str },
+    InvalidConfig {
+        mod_id: &'static str,
+        reason: &'static str,
+    },
     #[error("feature {mod_id} is not permitted in this environment")]
     TierDenied { mod_id: &'static str },
     #[error("feature {mod_id} conflicts with {other}")]
-    Conflict { mod_id: &'static str, other: &'static str },
+    Conflict {
+        mod_id: &'static str,
+        other: &'static str,
+    },
     #[error("feature {mod_id} could not prepare its Phenoix-owned resources")]
     PreparationFailed { mod_id: &'static str },
 }
@@ -54,8 +60,13 @@ pub enum ModError {
 /// A reversible operation may affect Phenoix-owned data only, never Roblox client files.
 #[derive(Debug, Clone)]
 pub enum UndoRecord {
-    RestoreFile { destination: std::path::PathBuf, backup: std::path::PathBuf },
-    RemoveCreatedFile { path: std::path::PathBuf },
+    RestoreFile {
+        destination: std::path::PathBuf,
+        backup: std::path::PathBuf,
+    },
+    RemoveCreatedFile {
+        path: std::path::PathBuf,
+    },
 }
 
 /// Receives rollback records from features while a launch transaction is being prepared.

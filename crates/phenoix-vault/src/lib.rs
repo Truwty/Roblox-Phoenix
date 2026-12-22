@@ -4,8 +4,8 @@
 //! private-server bookmark links, never Roblox login cookies or session tokens.
 
 use std::fmt;
-use zeroize::Zeroizing;
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 #[derive(Debug, Error)]
 pub enum VaultError {
@@ -71,7 +71,9 @@ impl DpapiFileVault {
     fn file_path(&self, id: &str) -> Result<std::path::PathBuf, VaultError> {
         let safe = !id.is_empty()
             && id.len() <= 96
-            && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
         if !safe {
             return Err(VaultError::InvalidId);
         }
@@ -85,13 +87,17 @@ impl SecretVault for DpapiFileVault {
         use std::io::Write as _;
 
         let destination = self.file_path(id)?;
-        let encrypted = phenoix_win32::dpapi::protect_current_user(secret.expose())
-            .map_err(|error| VaultError::Dpapi {
-                api: error.api,
-                code: error.win32_code,
+        let encrypted =
+            phenoix_win32::dpapi::protect_current_user(secret.expose()).map_err(|error| {
+                VaultError::Dpapi {
+                    api: error.api,
+                    code: error.win32_code,
+                }
             })?;
 
-        let temporary = self.root.join(format!("{}.{}.tmp", id, uuid::Uuid::now_v7()));
+        let temporary = self
+            .root
+            .join(format!("{}.{}.tmp", id, uuid::Uuid::now_v7()));
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -120,10 +126,12 @@ impl SecretVault for DpapiFileVault {
         }
         let mut encrypted = Vec::with_capacity(length as usize);
         file.read_to_end(&mut encrypted)?;
-        let plaintext = phenoix_win32::dpapi::unprotect_current_user(&encrypted)
-            .map_err(|error| VaultError::Dpapi {
-                api: error.api,
-                code: error.win32_code,
+        let plaintext =
+            phenoix_win32::dpapi::unprotect_current_user(&encrypted).map_err(|error| {
+                VaultError::Dpapi {
+                    api: error.api,
+                    code: error.win32_code,
+                }
             })?;
         Ok(SecretBox::new(plaintext))
     }

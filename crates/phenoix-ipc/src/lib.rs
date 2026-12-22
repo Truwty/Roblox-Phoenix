@@ -28,7 +28,8 @@ pub fn parse_phenoix_uri(input: &str) -> Result<PhenoixCommand, IpcError> {
     match url.host_str() {
         Some("focus") => Ok(PhenoixCommand::Focus),
         Some("launch") => {
-            let place_id = url.query_pairs()
+            let place_id = url
+                .query_pairs()
                 .find(|(key, _)| key == "place_id")
                 .and_then(|(_, value)| value.parse::<u64>().ok())
                 .filter(|value| *value > 0)

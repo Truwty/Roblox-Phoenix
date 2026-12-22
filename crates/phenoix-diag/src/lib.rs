@@ -17,7 +17,12 @@ pub fn redact_known_secrets(input: &str, secrets: &[&str]) -> String {
 /// paths and identifiers as exact values because those cannot be reliably guessed.
 pub fn redact_patterns(input: &str) -> String {
     let mut output = input.to_owned();
-    for marker in ["ROBLOSECURITY=", "Authorization: Bearer ", "access_token=", "refresh_token="] {
+    for marker in [
+        "ROBLOSECURITY=",
+        "Authorization: Bearer ",
+        "access_token=",
+        "refresh_token=",
+    ] {
         output = redact_value_after_marker(&output, marker);
     }
     output
@@ -31,7 +36,8 @@ fn redact_value_after_marker(input: &str, marker: &str) -> String {
         output.push_str(&remaining[..split]);
         output.push_str("[REDACTED]");
         remaining = &remaining[split..];
-        let end = remaining.find(|c: char| c.is_whitespace() || c == '"' || c == ',' || c == ';')
+        let end = remaining
+            .find(|c: char| c.is_whitespace() || c == '"' || c == ',' || c == ';')
             .unwrap_or(remaining.len());
         remaining = &remaining[end..];
     }
@@ -53,7 +59,8 @@ mod tests {
 
     #[test]
     fn token_patterns_are_removed() {
-        let output = redact_patterns("Authorization: Bearer synthetic-token access_token=another-token");
+        let output =
+            redact_patterns("Authorization: Bearer synthetic-token access_token=another-token");
         assert!(!output.contains("synthetic-token"));
         assert!(!output.contains("another-token"));
     }

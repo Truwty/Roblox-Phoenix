@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{GetLastError, LocalFree};
 use windows_sys::Win32::Security::Cryptography::{
-    CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+    CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
 };
 
 const ENTROPY: &[u8] = b"RobloxPhenoix::Vault::v1";
@@ -94,10 +94,7 @@ pub fn unprotect_current_user(ciphertext: &[u8]) -> Result<Vec<u8>, DpapiError> 
 }
 
 /// Encrypts bytes with current-user DPAPI and caller-supplied purpose entropy.
-pub fn protect_with_entropy(
-    plaintext: &[u8],
-    entropy: &[u8],
-) -> Result<Vec<u8>, DpapiError> {
+pub fn protect_with_entropy(plaintext: &[u8], entropy: &[u8]) -> Result<Vec<u8>, DpapiError> {
     let input = input_blob(plaintext, "CryptProtectData")?;
     let entropy_blob = input_blob(entropy, "CryptProtectData")?;
     let mut output = OutputBlob::empty();
@@ -127,10 +124,7 @@ pub fn protect_with_entropy(
 }
 
 /// Decrypts current-user DPAPI data with the matching purpose entropy.
-pub fn unprotect_with_entropy(
-    ciphertext: &[u8],
-    entropy: &[u8],
-) -> Result<Vec<u8>, DpapiError> {
+pub fn unprotect_with_entropy(ciphertext: &[u8], entropy: &[u8]) -> Result<Vec<u8>, DpapiError> {
     let input = input_blob(ciphertext, "CryptUnprotectData")?;
     let entropy_blob = input_blob(entropy, "CryptUnprotectData")?;
     let mut output = OutputBlob::empty();

@@ -17,9 +17,18 @@ pub enum LaunchState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AccountSwitchState {
     Active(uuid::Uuid),
-    GuardingCheck { from: uuid::Uuid, to: uuid::Uuid },
-    LoadingMetadata { from: uuid::Uuid, to: uuid::Uuid },
-    AwaitingOfficialSignIn { from: uuid::Uuid, selected: uuid::Uuid },
+    GuardingCheck {
+        from: uuid::Uuid,
+        to: uuid::Uuid,
+    },
+    LoadingMetadata {
+        from: uuid::Uuid,
+        to: uuid::Uuid,
+    },
+    AwaitingOfficialSignIn {
+        from: uuid::Uuid,
+        selected: uuid::Uuid,
+    },
 }
 
 /// Signed update state.
@@ -51,7 +60,9 @@ pub struct LaunchStateMachine {
 
 impl Default for LaunchStateMachine {
     fn default() -> Self {
-        Self { state: LaunchState::Idle }
+        Self {
+            state: LaunchState::Idle,
+        }
     }
 }
 
@@ -98,7 +109,9 @@ pub struct AccountSwitchStateMachine {
 
 impl AccountSwitchStateMachine {
     pub fn new(active: uuid::Uuid) -> Self {
-        Self { state: AccountSwitchState::Active(active) }
+        Self {
+            state: AccountSwitchState::Active(active),
+        }
     }
 
     pub fn state(&self) -> &AccountSwitchState {
@@ -109,17 +122,25 @@ impl AccountSwitchStateMachine {
         use AccountSwitchState::*;
         let legal = match (&self.state, &next) {
             (Active(_), GuardingCheck { .. }) => true,
-            (GuardingCheck { from: old_from, to: old_to }, LoadingMetadata { from, to }) => {
-                old_from == from && old_to == to
-            }
+            (
+                GuardingCheck {
+                    from: old_from,
+                    to: old_to,
+                },
+                LoadingMetadata { from, to },
+            ) => old_from == from && old_to == to,
             (GuardingCheck { from, .. }, Active(next_active)) => from == next_active,
-            (LoadingMetadata { from: old_from, to: old_to }, AwaitingOfficialSignIn { from, selected }) => {
-                old_from == from && old_to == selected
-            }
+            (
+                LoadingMetadata {
+                    from: old_from,
+                    to: old_to,
+                },
+                AwaitingOfficialSignIn { from, selected },
+            ) => old_from == from && old_to == selected,
             (LoadingMetadata { from, .. }, Active(next_active)) => from == next_active,
             (AwaitingOfficialSignIn { from, selected }, Active(next_active)) => {
                 from == next_active || selected == next_active
-            },
+            }
             _ => false,
         };
         if legal {
@@ -142,7 +163,9 @@ pub struct UpdateStateMachine {
 
 impl Default for UpdateStateMachine {
     fn default() -> Self {
-        Self { state: UpdateState::Current }
+        Self {
+            state: UpdateState::Current,
+        }
     }
 }
 
@@ -201,17 +224,36 @@ mod tests {
         let original = uuid::Uuid::now_v7();
         let selected = uuid::Uuid::now_v7();
         let mut machine = AccountSwitchStateMachine::new(original);
-        machine.transition(AccountSwitchState::GuardingCheck { from: original, to: selected }).expect("guard");
-        machine.transition(AccountSwitchState::LoadingMetadata { from: original, to: selected }).expect("metadata");
-        machine.transition(AccountSwitchState::AwaitingOfficialSignIn { from: original, selected }).expect("official sign-in");
-        machine.transition(AccountSwitchState::Active(selected)).expect("selected profile active");
+        machine
+            .transition(AccountSwitchState::GuardingCheck {
+                from: original,
+                to: selected,
+            })
+            .expect("guard");
+        machine
+            .transition(AccountSwitchState::LoadingMetadata {
+                from: original,
+                to: selected,
+            })
+            .expect("metadata");
+        machine
+            .transition(AccountSwitchState::AwaitingOfficialSignIn {
+                from: original,
+                selected,
+            })
+            .expect("official sign-in");
+        machine
+            .transition(AccountSwitchState::Active(selected))
+            .expect("selected profile active");
     }
 
     #[test]
     fn update_requires_health_after_swap() {
         let mut machine = UpdateStateMachine::default();
         machine.transition(UpdateState::Checking).expect("check");
-        machine.transition(UpdateState::Downloading).expect("download");
+        machine
+            .transition(UpdateState::Downloading)
+            .expect("download");
         machine.transition(UpdateState::Verifying).expect("verify");
         machine.transition(UpdateState::Staged).expect("stage");
         machine.transition(UpdateState::Swapping).expect("swap");

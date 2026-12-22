@@ -81,8 +81,14 @@ mod tests {
 
     #[test]
     fn uri_allowlist_rejects_arbitrary_protocols() {
-        assert!(matches!(open_supported_uri("https://example.com"), Err(UriLaunchError::UnsupportedUri)));
-        assert!(matches!(open_supported_uri("file:///C:/Windows/win.ini"), Err(UriLaunchError::UnsupportedUri)));
+        assert!(matches!(
+            open_supported_uri("https://example.com"),
+            Err(UriLaunchError::UnsupportedUri)
+        ));
+        assert!(matches!(
+            open_supported_uri("file:///C:/Windows/win.ini"),
+            Err(UriLaunchError::UnsupportedUri)
+        ));
     }
 
     #[test]

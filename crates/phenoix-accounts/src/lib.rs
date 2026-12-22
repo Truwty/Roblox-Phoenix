@@ -96,7 +96,8 @@ impl AccountStore {
     }
 
     pub fn active_profile(&self) -> Option<&AccountProfile> {
-        self.document.active_profile_id
+        self.document
+            .active_profile_id
             .and_then(|id| self.document.profiles.get(&id))
     }
 
@@ -119,14 +120,21 @@ impl AccountStore {
         let username = username.trim();
         let display_name = display_name.trim();
         let valid_username = (3..=20).contains(&username.len())
-            && username.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+            && username
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_');
         let valid_display = !display_name.is_empty()
             && display_name.chars().count() <= 32
             && !display_name.chars().any(char::is_control);
         if !valid_username || !valid_display || user_id == 0 {
             return Err(AccountStoreError::InvalidProfile);
         }
-        if self.document.profiles.values().any(|p| p.user_id == user_id) {
+        if self
+            .document
+            .profiles
+            .values()
+            .any(|p| p.user_id == user_id)
+        {
             return Err(AccountStoreError::Duplicate);
         }
 
@@ -149,7 +157,11 @@ impl AccountStore {
     }
 
     pub fn remove(&mut self, id: Uuid) -> Result<AccountProfile, AccountStoreError> {
-        let removed = self.document.profiles.remove(&id).ok_or(AccountStoreError::NotFound)?;
+        let removed = self
+            .document
+            .profiles
+            .remove(&id)
+            .ok_or(AccountStoreError::NotFound)?;
         if self.document.active_profile_id == Some(id) {
             self.document.active_profile_id = self.document.profiles.keys().next().copied();
         }
@@ -165,7 +177,10 @@ impl AccountStore {
         let temporary = self.path.with_extension(format!("{}.tmp", Uuid::now_v7()));
         let backup = backup_path(&self.path);
 
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
         if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
             let _ = fs::remove_file(&temporary);
             return Err(AccountStoreError::Io(error));
@@ -191,7 +206,9 @@ impl AccountStore {
     }
 
     fn reconcile_active_profile(&mut self) {
-        let active_exists = self.document.active_profile_id
+        let active_exists = self
+            .document
+            .active_profile_id
             .is_some_and(|id| self.document.profiles.contains_key(&id));
         if !active_exists {
             self.document.active_profile_id = self.document.profiles.keys().next().copied();
@@ -215,7 +232,9 @@ mod tests {
     fn profile_survives_reopen_and_active_selection() {
         let path = temp_file();
         let mut store = AccountStore::open(&path).expect("open");
-        let id = store.add_profile("Example_User", "Example", 123456).expect("add");
+        let id = store
+            .add_profile("Example_User", "Example", 123456)
+            .expect("add");
         assert_eq!(store.active_profile_id(), Some(id));
         store.set_active(id).expect("activate");
         drop(store);
@@ -224,7 +243,10 @@ mod tests {
         let profile = reopened.active_profile().expect("active profile");
         assert_eq!(profile.username, "Example_User");
         assert_eq!(profile.user_id, 123456);
-        assert_eq!(profile.auth_state, phenoix_core::AuthState::ManualVerificationRequired);
+        assert_eq!(
+            profile.auth_state,
+            phenoix_core::AuthState::ManualVerificationRequired
+        );
         let _ = fs::remove_file(path);
     }
 
@@ -232,9 +254,15 @@ mod tests {
     fn invalid_metadata_and_duplicate_user_ids_are_rejected() {
         let path = temp_file();
         let mut store = AccountStore::open(&path).expect("open");
-        assert!(matches!(store.add_profile("x", "Name", 1), Err(AccountStoreError::InvalidProfile)));
+        assert!(matches!(
+            store.add_profile("x", "Name", 1),
+            Err(AccountStoreError::InvalidProfile)
+        ));
         store.add_profile("Example", "Example", 7).expect("first");
-        assert!(matches!(store.add_profile("Second", "Second", 7), Err(AccountStoreError::Duplicate)));
+        assert!(matches!(
+            store.add_profile("Second", "Second", 7),
+            Err(AccountStoreError::Duplicate)
+        ));
         let _ = fs::remove_file(path);
     }
 
@@ -243,7 +271,9 @@ mod tests {
         let path = temp_file();
         let mut store = AccountStore::open(&path).expect("open");
         let first = store.add_profile("First_User", "First", 10).expect("first");
-        let second = store.add_profile("Second_User", "Second", 11).expect("second");
+        let second = store
+            .add_profile("Second_User", "Second", 11)
+            .expect("second");
         store.set_active(first).expect("activate first");
         store.remove(first).expect("remove first");
         assert_eq!(store.active_profile_id(), Some(second));
