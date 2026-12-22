@@ -75,6 +75,8 @@ The following are **Phoinex interface concept renders** for the Lunar-inspired d
 
 - **Launchpad** — open the official Roblox client, open Roblox in your browser, and continue from saved public experiences. The Continue Playing list puts recently launched saved experiences first.
 - **Games** — browse Roblox's live public Discover categories, search the public experience catalogue, view Roblox-supplied player counts and official game icons, and save experiences to a local launch library. Category and keyword-search results come from Roblox; this is not a locally invented or third-party game list. Private-server access codes are not accepted.
+
+Roblox does not expose a single public endpoint that dumps every experience in one request. Phoinex loads the public Discover chart categories and follows their available pages; keyword search uses Roblox's paginated public search results. Hidden, private or otherwise non-public experiences are not included, and search results depend on the query and Roblox's current catalogue response.
 - **Players** — store local username, display-name and public numeric User ID labels. Selecting a label changes Phoinex's local preference only; it does not sign in to Roblox or switch the identity authenticated in the official client.
 - **Communities** — quick links to the two Phoinex support servers and official Roblox Communities, plus persistent custom bookmarks for approved public Discord, Yapin and Roblox Communities links.
 - **Marketplace** — opens the official Roblox Marketplace / Creator Store externally. This is separate from the Games experience-discovery catalogue.
