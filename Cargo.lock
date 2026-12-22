@@ -1691,7 +1691,6 @@ dependencies = [
  "phenoix-core",
  "phenoix-diag",
  "phenoix-mods",
- "phenoix-ui",
  "phenoix-win32",
  "serde_json",
  "tracing-subscriber",
