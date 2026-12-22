@@ -690,6 +690,69 @@ impl PhoinexApp {
         }
     }
 
+    fn persist_catalog_image_cache(
+        &self,
+        prefix: &str,
+        images: &[roblox_catalog::CatalogImage],
+    ) {
+        const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
+        const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
+
+        let cache_dir = self.data_dir.join("catalog-cache");
+        if fs::create_dir_all(&cache_dir).is_err() {
+            return;
+        }
+
+        for image in images {
+            if image.bytes.is_empty() || image.bytes.len() > MAX_IMAGE_BYTES {
+                continue;
+            }
+            let path = cache_dir.join(format!("{prefix}-{}.png", image.target_id));
+            let temporary = cache_dir.join(format!("{prefix}-{}.png.tmp", image.target_id));
+            if fs::write(&temporary, &image.bytes).is_err() {
+                continue;
+            }
+            let _ = fs::remove_file(&path);
+            if fs::rename(&temporary, &path).is_err() {
+                let _ = fs::remove_file(&temporary);
+            }
+        }
+
+        let Ok(entries) = fs::read_dir(&cache_dir) else {
+            return;
+        };
+        let mut cached_files = Vec::new();
+        let mut total_bytes = 0u64;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|extension| extension.to_str()) != Some("png") {
+                continue;
+            }
+            let Ok(metadata) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if !metadata.is_file() || metadata.file_type().is_symlink() {
+                continue;
+            }
+            let modified = metadata.modified().unwrap_or(UNIX_EPOCH);
+            total_bytes = total_bytes.saturating_add(metadata.len());
+            cached_files.push((path, metadata.len(), modified));
+        }
+
+        if total_bytes <= MAX_CACHE_BYTES {
+            return;
+        }
+        cached_files.sort_by_key(|(_, _, modified)| *modified);
+        for (path, size, _) in cached_files {
+            if total_bytes <= MAX_CACHE_BYTES {
+                break;
+            }
+            if fs::remove_file(path).is_ok() {
+                total_bytes = total_bytes.saturating_sub(size);
+            }
+        }
+    }
+
     fn start_catalog_discovery(&mut self, context: egui::Context, force: bool) {
         if self.catalog_loading {
             return;
@@ -985,13 +1048,8 @@ impl PhoinexApp {
                     }
                 },
                 Ok(CatalogWorkerMessage::GameImages(images)) => {
-                    let cache_dir = self.data_dir.join("catalog-cache");
-                    let _ = fs::create_dir_all(&cache_dir);
+                    self.persist_catalog_image_cache("universe", &images);
                     for image in images {
-                        if image.bytes.len() <= 2 * 1024 * 1024 {
-                            let path = cache_dir.join(format!("universe-{}.png", image.target_id));
-                            let _ = fs::write(path, &image.bytes);
-                        }
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
@@ -1007,13 +1065,8 @@ impl PhoinexApp {
                     }
                 }
                 Ok(CatalogWorkerMessage::SavedPlaceImages(images)) => {
-                    let cache_dir = self.data_dir.join("catalog-cache");
-                    let _ = fs::create_dir_all(&cache_dir);
+                    self.persist_catalog_image_cache("place", &images);
                     for image in images {
-                        if image.bytes.len() <= 2 * 1024 * 1024 {
-                            let path = cache_dir.join(format!("place-{}.png", image.target_id));
-                            let _ = fs::write(path, &image.bytes);
-                        }
                         if let Ok(decoded) = image::load_from_memory(&image.bytes) {
                             let rgba = decoded.to_rgba8();
                             let dimensions = [rgba.width() as usize, rgba.height() as usize];
