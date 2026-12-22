@@ -1,8 +1,8 @@
 name: Windows x64 CI
 
-# A later push must never cancel a commit that is already building.
+# Serialize main-branch lockfile/format publication to avoid competing pushes.
 concurrency:
-  group: windows-ci-${{ github.sha }}
+  group: windows-ci-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -44,10 +44,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
+          git add Cargo.lock
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "build: refresh lockfile and rustfmt"
-            git push origin HEAD:main
+            git fetch origin main
+            git merge-base --is-ancestor origin/main HEAD
+            if ($LASTEXITCODE -eq 0) {
+              git push origin HEAD:main
+            } else {
+              Write-Host "main advanced during this run; skipping the formatting/lockfile push. Tests and build will still run on this commit."
+            }
           }
 
       - name: Test all workspace crates
