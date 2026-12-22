@@ -641,15 +641,6 @@ impl PhoinexApp {
         self.set_status("Fetching live games from Roblox Discover…", false);
 
         let sender = self.catalog_sender.clone();
-        let saved_place_ids = self
-            .launch_profiles
-            .as_ref()
-            .map(LaunchProfileStore::list)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|profile| profile.place_id)
-            .collect::<Vec<_>>();
-
         let result = std::thread::Builder::new()
             .name("phoinex-roblox-discover".to_owned())
             .spawn(move || {
@@ -665,15 +656,8 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !first_sort_games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&first_sort_games, 36);
+                    let images = roblox_catalog::download_game_icons(&first_sort_games, 80);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
-                    context.request_repaint();
-                }
-
-                if !saved_place_ids.is_empty() {
-                    let images =
-                        roblox_catalog::download_place_icons(&saved_place_ids, saved_place_ids.len());
-                    let _ = sender.send(CatalogWorkerMessage::SavedPlaceImages(images));
                     context.request_repaint();
                 }
             });
@@ -683,7 +667,6 @@ impl PhoinexApp {
             self.catalog_error = Some(format!("Could not start the Roblox catalogue worker: {error}"));
         }
     }
-
     fn start_catalog_search(
         &mut self,
         page_token: Option<String>,
@@ -702,6 +685,9 @@ impl PhoinexApp {
         self.catalog_loading = true;
         self.catalog_error = None;
         self.catalog_is_search = true;
+        if !append {
+            self.catalog_next_page = None;
+        }
         let sender = self.catalog_sender.clone();
 
         let result = std::thread::Builder::new()
@@ -3892,7 +3878,7 @@ impl PhoinexApp {
     }
 
     fn render_roblox_catalog(&mut self, ui: &mut egui::Ui) {
-        let context = context.clone();
+        let context = ui.ctx().clone();
         if !self.catalog_requested {
             self.start_catalog_discovery(context.clone(), false);
         }
