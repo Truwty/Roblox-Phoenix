@@ -127,8 +127,7 @@ impl ProcessPriorityGuard {
 
         let length = (length as usize).min(image_path.len());
         let full_path = String::from_utf16_lossy(&image_path[..length]);
-        let Some(local_app_data) = std::env::var_os("LOCALAPPDATA")
-            .map(std::path::PathBuf::from)
+        let Some(local_app_data) = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from)
         else {
             return Ok(false);
         };
@@ -359,5 +358,4 @@ mod tests {
 
         let _ = fs::remove_dir_all(root);
     }
-
 }
