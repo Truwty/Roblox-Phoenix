@@ -64,7 +64,6 @@ struct ScreenshotEntry {
     modified_unix: u64,
 }
 
-
 const MAX_SCREENSHOT_DEPTH: usize = 5;
 const MAX_SCREENSHOT_DIRECTORIES: usize = 1_000;
 const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
@@ -102,9 +101,7 @@ fn scan_screenshot_directory(
         };
 
         for entry_result in entries {
-            if scanned_entries >= MAX_SCREENSHOT_ENTRIES
-                || found.len() >= MAX_SCREENSHOT_FILES
-            {
+            if scanned_entries >= MAX_SCREENSHOT_ENTRIES || found.len() >= MAX_SCREENSHOT_FILES {
                 truncated = true;
                 break;
             }
@@ -1091,7 +1088,9 @@ impl PhenoixApp {
                     if truncated {
                         format!("Found {count} images; recursive scan stopped at a safety limit.")
                     } else {
-                        format!("Found {count} image files in the selected folder and its subfolders.")
+                        format!(
+                            "Found {count} image files in the selected folder and its subfolders."
+                        )
                     },
                     false,
                 );
@@ -1103,7 +1102,6 @@ impl PhenoixApp {
             }
         }
     }
-
 
     fn show_screenshot_file(&mut self, path: &Path) {
         #[cfg(windows)]
@@ -2546,7 +2544,6 @@ fn run_ui() -> eframe::Result<()> {
     )
 }
 
-
 #[cfg(test)]
 mod screenshot_vault_tests {
     use super::*;
@@ -2556,10 +2553,8 @@ mod screenshot_vault_tests {
 
     impl TestDirectory {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!(
-                "phenoix-screenshot-test-{}",
-                uuid::Uuid::now_v7()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("phenoix-screenshot-test-{}", uuid::Uuid::now_v7()));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }
@@ -2641,4 +2636,3 @@ mod screenshot_vault_tests {
         assert!(truncated);
     }
 }
-
