@@ -1,0 +1,88 @@
+# Security model
+
+## Scope
+
+Roblox Phenoix is a local Windows companion and launcher. It is not an executor, cheat, exploit, client patcher, anti-cheat bypass, credential manager for Roblox accounts, or Roblox replacement client.
+
+## Roblox integrity boundary
+
+The official Roblox third-party-program guidance says third-party tools must not change how Roblox runs, displays content, or protects user data. It explicitly lists changing the Roblox application, files or memory and replacing images, sounds, fonts, cursors or themes. Phenoix therefore:
+
+- never opens Roblox with PROCESS_VM_READ, PROCESS_VM_WRITE or PROCESS_CREATE_THREAD;
+- never injects, maps, hooks or patches client code;
+- never changes Roblox install files, assets, internal FFlags or ClientAppSettings;
+- never alters Hyperion/Byfron, security checks, anti-tamper state, debugger state or kernel drivers;
+- never scrapes cookies from browsers, Roblox processes or local storage;
+- never stores .ROBLOSECURITY, Roblox passwords, access tokens or session cookies;
+- never enumerates private servers or automates private-server joining.
+
+Any contribution that crosses these boundaries is rejected, regardless of whether it appears to work.
+
+## Assets and features
+
+The phrase "mod" means a Phenoix configuration or external companion feature. Texture packs target Phenoix UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing the Windows keys while the Roblox window is foreground. It does not inspect or store other keystrokes.
+
+## Threat model
+
+Protected assets:
+- private-server bookmark URLs and their embedded link codes;
+- local profile metadata and per-user preferences;
+- update signing public key and executable integrity;
+- exported logs, file paths, account labels and user-selected media.
+
+Adversaries:
+- malicious or malformed .phenoixpack archives;
+- compromised or newly published dependencies;
+- hostile local named-pipe/URI callers;
+- crafted log files and path traversal;
+- compromised update mirrors or redirect targets;
+- accidental disclosure in logs, crash dumps, ZIP filenames or clipboard.
+
+Out of scope:
+- a local administrator or kernel compromise;
+- malware already running as the same Windows user;
+- a user deliberately installing an untrusted build or replacing the pinned public key;
+- protection against someone with physical access to an unlocked Windows session.
+
+## Account and vault rules
+
+Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phenoix does not claim that a local profile selection proves the currently signed-in Roblox identity.
+
+The vault uses current-user DPAPI with product/version-specific optional entropy. Private-server bookmark URLs are encrypted at rest. Plaintext is wrapped in Zeroizing<Vec<u8>> and Debug always returns a fixed redacted string. Do not use machine-scope DPAPI. A DPAPI failure must not fall back to plaintext.
+
+No secret is allowed in:
+- tracing fields, panic messages, crash reports or diagnostic ZIPs;
+- exception strings surfaced in UI;
+- filenames or ZIP entry names;
+- clipboard by default;
+- update URLs or query strings written to logs.
+
+## Imported package rules
+
+A .phenoixpack is data-only. Import code must:
+1. enforce archive, entry-count and uncompressed-size bounds;
+2. reject absolute paths, drive prefixes, '..', ADS colons, symlinks and reparse-point escapes;
+3. reject duplicate case-folded paths on Windows;
+4. canonicalise each destination under the Phenoix data root;
+5. allow only a fixed set of schema-approved data extensions;
+6. verify publisher signature where present and require explicit local trust for unsigned packs;
+7. parse JSON with deny_unknown_fields / additionalProperties=false;
+8. install via a durable transaction journal and byte-identical rollback.
+
+A valid Ed25519 signature proves the package came from the signer and was not altered. It does not prove that the data is safe.
+
+## IPC and URI security
+
+The named pipe accepts only the current user's SID and SYSTEM. Remote pipe clients are rejected. Protocol messages are length-prefixed, versioned, <=16 KiB and schema-validated. URI routing registers only the Phenoix-owned phenoix:// scheme; Roblox's roblox-player: association is never replaced. Do not log complete URI query strings.
+
+## Update security
+
+The client verifies a detached Ed25519 signature over exact raw manifest bytes before parsing. It checks URL host/HTTPS, redirects, size limit, exact length, SHA-256, OS build and SemVer downgrade policy. The public key is compiled into the official release. The private key is kept outside the repository in release automation. Authenticode signing is additional Windows publisher identity, not a replacement for manifest signing.
+
+## Diagnostics
+
+Diagnostics are opt-in and redacted before writing output. HWIDs are not collected. Roblox logs are included only after explicit selection. The ZIP exporter uses generic filenames and scans decompressed entry content and names for synthetic secrets in tests. Do not generate process memory dumps.
+
+## Security reporting
+
+Report vulnerabilities privately to the repository owner rather than publishing a working exploit or bypass. Do not include Roblox credentials, private server codes or real user logs in an issue. Maintainers should rotate compromised update keys and publish a signed revocation/replacement release if a signing key is exposed.
