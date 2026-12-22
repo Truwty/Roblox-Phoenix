@@ -27,7 +27,6 @@ use navigation::Section;
 use ui::sparkline;
 use ui::{empty_panel, format_bytes, format_duration, info_tile, metric_card, primary_button};
 
-
 #[derive(Debug, Clone)]
 struct ScreenshotEntry {
     path: PathBuf,
