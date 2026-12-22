@@ -1762,7 +1762,6 @@ impl PhenoixApp {
                         .color(Color32::from_rgb(163, 159, 149)),
                 );
             });
-
     }
 
     #[cfg(windows)]
@@ -1792,18 +1791,28 @@ impl PhenoixApp {
     fn set_discord_presence(&mut self) {
         if self.presence_privacy == "hidden" {
             self.clear_discord_presence();
-            self.set_status("Presence privacy is set to Hidden; Discord activity was cleared.", false);
+            self.set_status(
+                "Presence privacy is set to Hidden; Discord activity was cleared.",
+                false,
+            );
             return;
         }
 
         let app_id = self.presence_app_id.trim().to_owned();
         if !phenoix_win32::presence::is_valid_application_id(&app_id) {
-            self.presence_error = Some("Enter the 17–20 digit Application ID from your own Discord developer application.".to_owned());
+            self.presence_error = Some(
+                "Enter the 17–20 digit Application ID from your own Discord developer application."
+                    .to_owned(),
+            );
             self.set_status("Discord Application ID is invalid.", true);
             return;
         }
 
-        if self.presence_session.as_ref().is_some_and(|session| session.application_id() != app_id) {
+        if self
+            .presence_session
+            .as_ref()
+            .is_some_and(|session| session.application_id() != app_id)
+        {
             self.presence_session = None;
         }
 
@@ -1818,11 +1827,12 @@ impl PhenoixApp {
             }
         }
 
-        let details = if self.presence_show_place_name && !self.presence_place_label.trim().is_empty() {
-            format!("Playing {}", self.presence_place_label.trim())
-        } else {
-            "Playing Roblox".to_owned()
-        };
+        let details =
+            if self.presence_show_place_name && !self.presence_place_label.trim().is_empty() {
+                format!("Playing {}", self.presence_place_label.trim())
+            } else {
+                "Playing Roblox".to_owned()
+            };
 
         let mut state_parts = Vec::new();
         if self.presence_show_place_id && self.presence_privacy != "hide_place_id" {
@@ -1845,13 +1855,20 @@ impl PhenoixApp {
             .presence_session
             .as_mut()
             .ok_or_else(|| "Discord session disappeared.".to_owned())
-            .and_then(|session| session.set_activity(&details, state.as_deref()).map_err(|error| error.to_string()));
+            .and_then(|session| {
+                session
+                    .set_activity(&details, state.as_deref())
+                    .map_err(|error| error.to_string())
+            });
 
         match result {
             Ok(()) => {
                 self.presence_error = None;
                 let _ = fs::write(self.data_dir.join("discord-application-id.txt"), &app_id);
-                self.set_status("Discord Rich Presence updated. Server/private-server links are never sent.", false);
+                self.set_status(
+                    "Discord Rich Presence updated. Server/private-server links are never sent.",
+                    false,
+                );
             }
             Err(error) => {
                 self.presence_session = None;

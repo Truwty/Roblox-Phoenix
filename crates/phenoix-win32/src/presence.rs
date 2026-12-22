@@ -16,9 +16,7 @@ use thiserror::Error;
 use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE},
-    Storage::FileSystem::{
-        CreateFileW, FILE_ATTRIBUTE_NORMAL, OPEN_EXISTING, ReadFile, WriteFile,
-    },
+    Storage::FileSystem::{CreateFileW, FILE_ATTRIBUTE_NORMAL, OPEN_EXISTING, ReadFile, WriteFile},
     System::{
         Pipes::{PIPE_NOWAIT, SetNamedPipeHandleState},
         Threading::GetCurrentProcessId,
@@ -131,10 +129,13 @@ impl DiscordPresenceSession {
         state: Option<&str>,
     ) -> Result<(), PresenceError> {
         let activity = build_activity(details, state)?;
-        self.send_command("SET_ACTIVITY", json!({
-            "pid": unsafe { GetCurrentProcessId() },
-            "activity": activity,
-        }))?;
+        self.send_command(
+            "SET_ACTIVITY",
+            json!({
+                "pid": unsafe { GetCurrentProcessId() },
+                "activity": activity,
+            }),
+        )?;
         self.active = true;
         Ok(())
     }
@@ -144,10 +145,13 @@ impl DiscordPresenceSession {
         if !self.active {
             return Ok(());
         }
-        self.send_command("SET_ACTIVITY", json!({
-            "pid": unsafe { GetCurrentProcessId() },
-            "activity": Value::Null,
-        }))?;
+        self.send_command(
+            "SET_ACTIVITY",
+            json!({
+                "pid": unsafe { GetCurrentProcessId() },
+                "activity": Value::Null,
+            }),
+        )?;
         self.active = false;
         Ok(())
     }
@@ -244,8 +248,16 @@ impl DiscordPresenceSession {
         let deadline = Instant::now() + timeout;
         let mut header = [0u8; 8];
         read_exact_timeout(self.pipe, &mut header, deadline)?;
-        let opcode = u32::from_le_bytes(header[..4].try_into().map_err(|_| PresenceError::InvalidFrame)?);
-        let length = u32::from_le_bytes(header[4..].try_into().map_err(|_| PresenceError::InvalidFrame)?) as usize;
+        let opcode = u32::from_le_bytes(
+            header[..4]
+                .try_into()
+                .map_err(|_| PresenceError::InvalidFrame)?,
+        );
+        let length = u32::from_le_bytes(
+            header[4..]
+                .try_into()
+                .map_err(|_| PresenceError::InvalidFrame)?,
+        ) as usize;
         if length == 0 || length > MAX_PACKET_BYTES {
             return Err(PresenceError::InvalidFrame);
         }
