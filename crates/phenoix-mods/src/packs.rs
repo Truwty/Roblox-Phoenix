@@ -271,6 +271,9 @@ fn validate_manifest(manifest: &PackManifest, expected_kind: PackKind) -> Result
     let mut paths = BTreeSet::new();
     for file in &manifest.files {
         let _ = validate_relative_path(&file.path)?;
+        if file.path.eq_ignore_ascii_case("manifest.json") {
+            return Err(PackError::InvalidManifest);
+        }
         if !valid_sha256(&file.sha256) {
             return Err(PackError::InvalidManifest);
         }
@@ -487,9 +490,16 @@ mod tests {
             validate_manifest(&manifest, PackKind::Theme),
             Err(PackError::UnsupportedFile)
         ));
-        manifest.files[0].path = "profile.json".to_owned();
+        manifest.files[0].path = "theme.json".to_owned();
         assert!(validate_manifest(&manifest, PackKind::Theme).is_ok());
+        manifest.kind = PackKind::Profile;
+        manifest.files[0].path = "profile.json".to_owned();
         assert!(validate_manifest(&manifest, PackKind::Profile).is_ok());
+        manifest.files[0].path = "manifest.json".to_owned();
+        assert!(matches!(
+            validate_manifest(&manifest, PackKind::Profile),
+            Err(PackError::InvalidManifest)
+        ));
     }
 
     #[test]
