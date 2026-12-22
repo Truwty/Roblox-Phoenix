@@ -310,10 +310,10 @@ pub fn discover_sorts() -> Result<Vec<CatalogSort>, String> {
         let response = get_json(&agent, &url, "Roblox Discover")?;
         sorts.extend(parse_discovery(&response));
         next_token = ["nextSortsPageToken", "nextPageToken", "sortsPageToken"]
-        .iter()
-        .find_map(|key| response.get(*key).and_then(Value::as_str))
-        .filter(|token| !token.is_empty())
-        .map(ToOwned::to_owned);
+            .iter()
+            .find_map(|key| response.get(*key).and_then(Value::as_str))
+            .filter(|token| !token.is_empty())
+            .map(ToOwned::to_owned);
 
         if next_token.is_none() {
             break;
