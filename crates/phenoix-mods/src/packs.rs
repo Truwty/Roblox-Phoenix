@@ -182,6 +182,11 @@ fn read_and_validate_archive(
     let file = File::open(archive_path)?;
     let mut archive = ZipArchive::new(file)?;
 
+    // Bound central-directory processing, including explicit directory entries.
+    if archive.len() > MAX_PACK_FILES * 2 + 1 {
+        return Err(PackError::TooManyFiles);
+    }
+
     let manifest_bytes = {
         let mut file = archive.by_name("manifest.json")?;
         if file.size() > MAX_MANIFEST_BYTES {

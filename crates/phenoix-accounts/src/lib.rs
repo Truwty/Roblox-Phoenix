@@ -528,6 +528,33 @@ impl ConfigProfileStore {
         self.persist()
     }
 
+
+    /// Returns the stored object for one scope without applying inheritance.
+    /// Missing layers resolve to an empty JSON object.
+    pub fn get_layer(
+        &self,
+        scope: ConfigScope,
+        account_id: Option<Uuid>,
+        place_id: Option<u64>,
+        feature_id: &str,
+    ) -> Result<serde_json::Value, ConfigProfileError> {
+        validate_feature_id(feature_id)?;
+        let value = match scope {
+            ConfigScope::Base => self.document.base.get(feature_id),
+            ConfigScope::Account => {
+                let id = account_id.ok_or(ConfigProfileError::MissingAccount)?;
+                self.document.accounts.get(&id).and_then(|items| items.get(feature_id))
+            }
+            ConfigScope::Game => {
+                let id = place_id.filter(|id| *id > 0).ok_or(ConfigProfileError::MissingGame)?;
+                self.document.games.get(&id.to_string()).and_then(|items| items.get(feature_id))
+            }
+        };
+        Ok(value.cloned().unwrap_or_else(|| {
+            serde_json::Value::Object(serde_json::Map::new())
+        }))
+    }
+
     pub fn resolve(
         &self,
         feature_id: &str,
@@ -685,6 +712,14 @@ mod tests {
         assert_eq!(
             reopened.resolve("frame_pacer", Some(account), Some(1818)),
             serde_json::json!({"target":144,"telemetry":{"enabled":true,"window":240}})
+        );
+        assert_eq!(
+            reopened.get_layer(ConfigScope::Account, Some(account), None, "frame_pacer").expect("get account layer"),
+            serde_json::json!({"telemetry":{"window":240}})
+        );
+        assert_eq!(
+            reopened.get_layer(ConfigScope::Base, None, None, "missing_feature").expect("empty layer"),
+            serde_json::json!({})
         );
         let _ = fs::remove_file(path);
     }

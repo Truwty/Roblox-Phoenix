@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
@@ -493,6 +494,40 @@ impl PhenoixApp {
                 self.pack_import = None;
                 self.pack_error = Some(error.to_string());
                 self.set_status("Pack import was rejected. No files were installed.", true);
+            }
+        }
+    }
+
+    fn load_feature_config(&mut self) {
+        let feature_id = self.config_feature_id.trim().to_owned();
+        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let place_id = self
+            .launch_profiles
+            .as_ref()
+            .and_then(LaunchProfileStore::active_profile)
+            .map(|profile| profile.place_id);
+        let Some(store) = self.config_store.as_ref() else {
+            self.config_error = Some(
+                self.config_storage_error
+                    .clone()
+                    .unwrap_or_else(|| "Configuration storage is unavailable.".to_owned()),
+            );
+            return;
+        };
+
+        match store.get_layer(self.config_scope, account_id, place_id, &feature_id) {
+            Ok(value) => match serde_json::to_string_pretty(&value) {
+                Ok(json) => {
+                    self.config_json = json;
+                    self.config_error = None;
+                    self.config_preview = None;
+                    self.set_status("Loaded the selected configuration layer.", false);
+                }
+                Err(error) => self.config_error = Some(error.to_string()),
+            },
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                self.set_status("Could not load the selected configuration layer.", true);
             }
         }
     }
@@ -1332,6 +1367,9 @@ impl PhenoixApp {
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
+                    if ui.button("Load layer").clicked() {
+                        self.load_feature_config();
+                    }
                     if primary_button(ui, "Save layer") {
                         self.save_feature_config();
                     }

@@ -118,17 +118,11 @@ pub fn process_copy(
         return Err(ScreenshotEffectError::InvalidSource);
     }
 
+    // Inspect dimensions before decoding pixel data to avoid allocating oversized images.
+    let reader = image::ImageReader::open(source)?;
+    let (width, height) = reader.into_dimensions()?;
+    validate_dimensions(width, height)?;
     let decoded = image::open(source)?;
-    let (width, height) = (decoded.width(), decoded.height());
-    let pixels = u64::from(width).saturating_mul(u64::from(height));
-    if width == 0
-        || height == 0
-        || width > MAX_DIMENSION
-        || height > MAX_DIMENSION
-        || pixels > MAX_PIXELS
-    {
-        return Err(ScreenshotEffectError::TooLarge);
-    }
 
     let mut image = decoded.to_rgba8();
     apply_effect(&mut image, effect);
@@ -149,6 +143,19 @@ pub fn process_copy(
     Ok(destination)
 }
 
+fn validate_dimensions(width: u32, height: u32) -> Result<(), ScreenshotEffectError> {
+    let pixels = u64::from(width).saturating_mul(u64::from(height));
+    if width == 0
+        || height == 0
+        || width > MAX_DIMENSION
+        || height > MAX_DIMENSION
+        || pixels > MAX_PIXELS
+    {
+        return Err(ScreenshotEffectError::TooLarge);
+    }
+    Ok(())
+}
+
 fn clamp_channel(value: f32) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }
@@ -156,6 +163,13 @@ fn clamp_channel(value: f32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oversized_image_dimensions_are_rejected_before_decode() {
+        assert!(matches!(validate_dimensions(9000, 9000), Err(ScreenshotEffectError::TooLarge)));
+        assert!(matches!(validate_dimensions(0, 20), Err(ScreenshotEffectError::TooLarge)));
+        assert!(validate_dimensions(1920, 1080).is_ok());
+    }
 
     #[test]
     fn grayscale_equalises_rgb_and_preserves_alpha() {
