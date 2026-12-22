@@ -75,6 +75,10 @@ struct PhenoixApp {
     launch_profile_place_id: String,
     screenshot_entries: Vec<ScreenshotEntry>,
     screenshot_scan_error: Option<String>,
+    fflag_baseline_path: String,
+    fflag_compare_path: String,
+    fflag_diff: Option<phenoix_mods::fflag::SnapshotDiff>,
+    fflag_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -117,6 +121,10 @@ impl PhenoixApp {
             launch_profile_place_id: String::new(),
             screenshot_entries: Vec::new(),
             screenshot_scan_error: None,
+            fflag_baseline_path: String::new(),
+            fflag_compare_path: String::new(),
+            fflag_diff: None,
+            fflag_error: None,
         }
     }
 
@@ -412,6 +420,30 @@ impl PhenoixApp {
             Ok(()) => self.set_status("Screenshot folder preference saved.", false),
             Err(error) => {
                 self.set_status(format!("Could not save screenshot folder: {error}"), true)
+            }
+        }
+    }
+
+    fn compare_fflag_snapshots(&mut self) {
+        let before = PathBuf::from(self.fflag_baseline_path.trim());
+        let after = PathBuf::from(self.fflag_compare_path.trim());
+        if before.as_os_str().is_empty() || after.as_os_str().is_empty() {
+            self.fflag_error = Some("Enter both snapshot file paths.".to_owned());
+            return;
+        }
+        match phenoix_mods::fflag::compare_files(&before, &after) {
+            Ok(diff) => {
+                self.fflag_error = None;
+                self.set_status(
+                    format!("Snapshot comparison complete: {} changed keys.", diff.total_changes),
+                    false,
+                );
+                self.fflag_diff = Some(diff);
+            }
+            Err(error) => {
+                self.fflag_diff = None;
+                self.fflag_error = Some(error.to_string());
+                self.set_status("Could not compare the selected snapshots.", true);
             }
         }
     }
@@ -761,8 +793,8 @@ impl PhenoixApp {
             ),
             (
                 "FFlag Catalogue",
-                "Read-only snapshot comparison. No client writes.",
-                "Planned",
+                "Compare user-imported JSON snapshots. No client writes.",
+                "Basic viewer",
             ),
             (
                 "Audio Bus",
@@ -843,6 +875,45 @@ impl PhenoixApp {
                 });
             ui.add_space(6.0);
         }
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(
+                    RichText::new("Compare two JSON snapshots you choose. Phenoix does not search for or write Roblox configuration.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                ui.add_space(8.0);
+                ui.label("Baseline JSON path");
+                ui.add(TextEdit::singleline(&mut self.fflag_baseline_path).hint_text("Path to first JSON snapshot"));
+                ui.label("Comparison JSON path");
+                ui.add(TextEdit::singleline(&mut self.fflag_compare_path).hint_text("Path to second JSON snapshot"));
+                if primary_button(ui, "Compare snapshots") {
+                    self.compare_fflag_snapshots();
+                }
+                if let Some(error) = &self.fflag_error {
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(diff) = &self.fflag_diff {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new(format!("{} differences{}", diff.total_changes, if diff.truncated { " · showing first 500" } else { "" })).strong());
+                    for change in &diff.changes {
+                        let (label, color) = match change.kind {
+                            phenoix_mods::fflag::ChangeKind::Added => ("ADDED", Color32::from_rgb(133, 176, 137)),
+                            phenoix_mods::fflag::ChangeKind::Removed => ("REMOVED", Color32::LIGHT_RED),
+                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(196, 124, 61)),
+                        };
+                        let before = change.before.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
+                        let after = change.after.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
+                        ui.label(RichText::new(format!("{label}  {}", change.key)).strong().color(color));
+                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(163, 159, 149)));
+                    }
+                }
+            });
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
             .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
