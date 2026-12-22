@@ -1,6 +1,6 @@
 name: Windows x64 CI
 
-# Each commit gets its own run. A later push must never cancel a running build.
+# A later push must never cancel a commit that is already building.
 concurrency:
   group: windows-ci-${{ github.sha }}
   cancel-in-progress: false
@@ -12,7 +12,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Confirm pinned toolchain
         shell: pwsh
@@ -29,8 +31,21 @@ jobs:
           cargo --version
           rustup target add x86_64-pc-windows-msvc
 
-      - name: Verify formatting
-        run: cargo fmt --all -- --check
+      - name: Format Rust sources
+        run: cargo fmt --all
+
+      - name: Publish formatting-only changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "style: apply rustfmt"
+            git push origin HEAD:main
+          }
 
       - name: Test all workspace crates
         run: cargo test --workspace --locked

@@ -1,0 +1,92 @@
+#![allow(unsafe_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+//! Safe wrappers around Windows' registered URI handler for the official Roblox application.
+//! This module does not inspect Roblox files, process memory, cookies or authentication state.
+
+use std::{ffi::OsStr, iter::once, os::windows::ffi::OsStrExt, ptr::null};
+use thiserror::Error;
+use windows_sys::Win32::{
+    Foundation::GetLastError,
+    UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+};
+
+#[derive(Debug, Error)]
+pub enum UriLaunchError {
+    #[error("only the official Roblox URI handlers and Roblox website are permitted")]
+    UnsupportedUri,
+    #[error("Windows could not open the official Roblox URI (ShellExecute result {code})")]
+    ShellExecute { code: isize },
+}
+
+fn to_wide(value: &OsStr) -> Vec<u16> {
+    value.encode_wide().chain(once(0)).collect()
+}
+
+/// Opens a supported URI using the Windows registered handler.
+pub fn open_supported_uri(uri: &str) -> Result<(), UriLaunchError> {
+    let supported = uri.starts_with("roblox-player:1+")
+        || uri.starts_with("roblox://experiences/start?")
+        || uri.starts_with("https://www.roblox.com/");
+    if !supported {
+        return Err(UriLaunchError::UnsupportedUri);
+    }
+
+    let verb = to_wide(OsStr::new("open"));
+    let target = to_wide(OsStr::new(uri));
+    // SAFETY: all UTF-16 strings are NUL terminated and remain alive for the call.
+    let result = unsafe {
+        ShellExecuteW(
+            0,
+            verb.as_ptr(),
+            target.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    let code = result as isize;
+    if code <= 32 {
+        let last_error = unsafe { GetLastError() } as isize;
+        return Err(UriLaunchError::ShellExecute {
+            code: if last_error > 0 { last_error } else { code },
+        });
+    }
+    Ok(())
+}
+
+/// Starts or focuses the official Roblox desktop application through its own protocol handler.
+pub fn open_official_client() -> Result<(), UriLaunchError> {
+    open_supported_uri("roblox-player:1+launchmode:app")
+}
+
+/// Opens an experience via Roblox's registered universal deep link.
+/// Only a numeric public place ID is accepted; no private-server codes are handled.
+pub fn open_place(place_id: u64) -> Result<(), UriLaunchError> {
+    if place_id == 0 {
+        return Err(UriLaunchError::UnsupportedUri);
+    }
+    let uri = format!("roblox://experiences/start?placeId={place_id}");
+    open_supported_uri(&uri)
+}
+
+/// Opens the official Roblox home page in the default browser.
+pub fn open_roblox_home() -> Result<(), UriLaunchError> {
+    open_supported_uri("https://www.roblox.com/home")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uri_allowlist_rejects_arbitrary_protocols() {
+        assert!(matches!(open_supported_uri("https://example.com"), Err(UriLaunchError::UnsupportedUri)));
+        assert!(matches!(open_supported_uri("file:///C:/Windows/win.ini"), Err(UriLaunchError::UnsupportedUri)));
+    }
+
+    #[test]
+    fn zero_place_id_is_rejected() {
+        assert!(matches!(open_place(0), Err(UriLaunchError::UnsupportedUri)));
+    }
+}

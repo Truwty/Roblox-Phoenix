@@ -2,6 +2,7 @@
 
 //! Built-in features are statically registered. Imported packs cannot add executable code.
 
+pub mod network;
 pub mod schemas;
 
 use phenoix_core::{ModDescriptor, ModTier};
@@ -28,7 +29,6 @@ pub fn built_in_features() -> &'static [ModDescriptor] {
 pub fn find_feature(id: &str) -> Option<&'static ModDescriptor> {
     BUILT_INS.iter().find(|item| item.id == id)
 }
-
 
 #[cfg(test)]
 mod tests {
