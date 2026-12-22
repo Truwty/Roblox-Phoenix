@@ -1,0 +1,18 @@
+[package]
+name = "phenoix-diag"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+zip.workspace = true
+tracing.workspace = true
+phenoix-win32 = { path = "../phenoix-win32" }
+
+[lints]
+workspace = true
