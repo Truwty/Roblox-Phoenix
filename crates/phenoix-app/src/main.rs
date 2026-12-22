@@ -6,6 +6,8 @@ use phenoix_accounts::{AccountStore, ConfigProfileStore, ConfigScope, LaunchProf
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
 use phenoix_launch::recover_incomplete_transactions;
+#[cfg(windows)]
+use phenoix_ipc::BrokerCommand;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -320,13 +322,11 @@ impl PhenoixApp {
             }
         };
         #[cfg(windows)]
-        match phenoix_win32::launcher::open_place(id) {
-            Ok(()) => self.set_status(
-                format!("Sent place {id} to Roblox's official URI handler."),
-                false,
-            ),
+        match phenoix_win32::broker::send_command(BrokerCommand::OpenPlace { place_id: id }) {
+            Ok(response) if response.ok => self.set_status(response.message, false),
+            Ok(response) => self.set_status(response.message, true),
             Err(error) => self.set_status(
-                format!("Could not open that Roblox experience: {error}"),
+                format!("Could not contact the Phenoix broker: {error}"),
                 true,
             ),
         }
@@ -2032,10 +2032,43 @@ fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
         });
 }
 
-fn main() -> eframe::Result<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
         .try_init();
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+
+    #[cfg(windows)]
+    {
+        if args.iter().any(|argument| argument == "--ui") {
+            let parent_pid = args
+                .windows(2)
+                .find(|pair| pair[0] == "--parent-pid")
+                .and_then(|pair| pair[1].parse::<u32>().ok())
+                .ok_or_else(|| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::PermissionDenied,
+                        "UI worker requires a valid broker parent process ID",
+                    )
+                })?;
+            phenoix_win32::broker::validate_ui_parent(parent_pid)?;
+            run_ui()?;
+            return Ok(());
+        }
+
+        phenoix_win32::broker::run_broker()?;
+        return Ok(());
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = args;
+        run_ui()?;
+        Ok(())
+    }
+}
+
+fn run_ui() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Roblox Phenoix")

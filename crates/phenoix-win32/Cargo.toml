@@ -8,6 +8,7 @@ license.workspace = true
 [target.'cfg(windows)'.dependencies]
 thiserror.workspace = true
 windows-sys.workspace = true
+phenoix-ipc = { path = "../phenoix-ipc" }
 
 [lints]
 workspace = true

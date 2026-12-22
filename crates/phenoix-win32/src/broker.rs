@@ -1,0 +1,663 @@
+#![allow(unsafe_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
+
+//! Per-user single-instance broker, notification-area icon and bounded named-pipe transport.
+//! The pipe inherits the current process token's default DACL and rejects remote clients.
+
+use std::{
+    io,
+    mem::size_of,
+    ptr::{null, null_mut},
+    process::{Child, Command},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering},
+    },
+    thread,
+    time::Duration,
+};
+
+use thiserror::Error;
+use phenoix_ipc::{
+    BrokerCommand, BrokerRequest, BrokerResponse, MAX_FRAME_BYTES, PROTOCOL_VERSION,
+    decode_frame, encode_frame,
+};
+use windows_sys::Win32::{
+    Foundation::{
+        CloseHandle, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
+    },
+    Storage::FileSystem::{
+        CreateFileW, ReadFile, WriteFile, FILE_ATTRIBUTE_NORMAL, GENERIC_READ, GENERIC_WRITE,
+        OPEN_EXISTING,
+    },
+    System::{
+        Pipes::{
+            ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_ACCESS_DUPLEX,
+            PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+        },
+        LibraryLoader::GetModuleHandleW,
+        Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            TH32CS_SNAPPROCESS,
+        },
+        Threading::{CreateMutexW, GetCurrentProcessId},
+    },
+    UI::{
+        Shell::{
+            NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
+            Shell_NotifyIconW,
+        },
+        WindowsAndMessaging::{
+            AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+            DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
+            GetWindowThreadProcessId, IsWindowVisible, LoadIconW, PostMessageW, PostQuitMessage,
+            RegisterClassW, SetForegroundWindow, ShowWindow, TrackPopupMenu, TranslateMessage,
+            WNDCLASSW, MSG, MF_STRING, SW_RESTORE, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE,
+            WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
+            WS_OVERLAPPED, IDI_APPLICATION,
+        },
+    },
+};
+
+const PIPE_NAME: &str = r"\\.\pipe\RobloxPhenoix.Broker.v1";
+const MUTEX_NAME: &str = r"Local\RobloxPhenoix.Broker.v1";
+const WINDOW_CLASS: &str = "RobloxPhenoixBrokerWindow";
+const WINDOW_TITLE: &str = "Roblox Phenoix Broker";
+const TRAY_ICON_ID: u32 = 1;
+const WM_TRAY_CALLBACK: u32 = WM_APP + 41;
+const COMMAND_OPEN: usize = 1001;
+const COMMAND_EXIT: usize = 1002;
+const ERROR_ALREADY_EXISTS_CODE: u32 = 183;
+const ERROR_PIPE_CONNECTED_CODE: u32 = 535;
+const PIPE_BUFFER_BYTES: u32 = 16 * 1024;
+static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(1);
+static BROKER_HWND: AtomicIsize = AtomicIsize::new(0);
+static BROKER_STATE: OnceLock<Arc<BrokerState>> = OnceLock::new();
+
+#[derive(Debug, Error)]
+pub enum BrokerError {
+    #[error("Windows broker operation {operation} failed (Win32 {code})")]
+    Windows { operation: &'static str, code: u32 },
+    #[error("broker pipe operation failed: {0}")]
+    Io(#[from] io::Error),
+    #[error("broker IPC protocol rejected the response")]
+    InvalidResponse,
+    #[error("UI worker was not launched by the active Phenoix broker")]
+    UntrustedWorker,
+}
+
+#[derive(Default)]
+struct BrokerState {
+    worker: Mutex<Option<Child>>,
+    exiting: AtomicBool,
+}
+
+struct FindWindowContext {
+    process_id: u32,
+    window: isize,
+}
+
+fn wide(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn last_error(operation: &'static str) -> BrokerError {
+    // SAFETY: GetLastError reads the calling thread's last Win32 error.
+    BrokerError::Windows {
+        operation,
+        code: unsafe { GetLastError() },
+    }
+}
+
+/// Starts the broker. A second invocation forwards Focus over the local named pipe and exits.
+pub fn run_broker() -> Result<(), BrokerError> {
+    let mutex_name = wide(MUTEX_NAME);
+    // SAFETY: the name is NUL-terminated and the null security attributes request the
+    // current process token's default DACL. The handle remains owned until the message loop ends.
+    let mutex = unsafe { CreateMutexW(null(), 1, mutex_name.as_ptr()) };
+    if mutex.is_null() {
+        return Err(last_error("CreateMutexW"));
+    }
+
+    // SAFETY: GetLastError is read immediately after CreateMutexW.
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS_CODE {
+        let _ = send_command(BrokerCommand::Focus);
+        // SAFETY: mutex is the owned handle returned by CreateMutexW.
+        let _ = unsafe { CloseHandle(mutex) };
+        return Ok(());
+    }
+
+    let state = Arc::new(BrokerState::default());
+    let _ = BROKER_STATE.set(Arc::clone(&state));
+    thread::Builder::new()
+        .name("phenoix-broker-pipe".to_owned())
+        .spawn({
+            let state = Arc::clone(&state);
+            move || pipe_server_loop(state)
+        })?;
+
+    let class_name = wide(WINDOW_CLASS);
+    let title = wide(WINDOW_TITLE);
+    // SAFETY: a null module name requests the current executable module handle.
+    let instance = unsafe { GetModuleHandleW(null()) };
+    if instance.is_null() {
+        let _ = unsafe { CloseHandle(mutex) };
+        return Err(last_error("GetModuleHandleW"));
+    }
+
+    let window_class = WNDCLASSW {
+        lpfnWndProc: Some(window_proc),
+        hInstance: instance,
+        lpszClassName: class_name.as_ptr(),
+        ..Default::default()
+    };
+    // SAFETY: window_class and class_name remain alive for registration and the full message loop.
+    if unsafe { RegisterClassW(&window_class) } == 0 {
+        let _ = unsafe { CloseHandle(mutex) };
+        return Err(last_error("RegisterClassW"));
+    }
+
+    // SAFETY: this creates a hidden, zero-sized owner window for the shell icon and broker menu.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            title.as_ptr(),
+            WS_OVERLAPPED,
+            0,
+            0,
+            0,
+            0,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        )
+    };
+    if hwnd.is_null() {
+        let _ = unsafe { CloseHandle(mutex) };
+        return Err(last_error("CreateWindowExW"));
+    }
+    BROKER_HWND.store(hwnd as isize, Ordering::Release);
+
+    if let Err(error) = add_tray_icon(hwnd) {
+        let _ = unsafe { DestroyWindow(hwnd) };
+        let _ = unsafe { CloseHandle(mutex) };
+        return Err(error);
+    }
+
+    // SAFETY: MSG is a plain Win32 message structure whose all-zero initial state is valid.
+    let mut message: MSG = unsafe { std::mem::zeroed() };
+    loop {
+        // SAFETY: message is a valid writable MSG. Null HWND receives all thread messages.
+        let result = unsafe { GetMessageW(&mut message, null_mut(), 0, 0) };
+        if result == -1 {
+            let error = last_error("GetMessageW");
+            let _ = unsafe { DestroyWindow(hwnd) };
+            let _ = unsafe { CloseHandle(mutex) };
+            return Err(error);
+        }
+        if result == 0 {
+            break;
+        }
+        // SAFETY: message is the value returned by GetMessageW.
+        unsafe {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+
+    state.exiting.store(true, Ordering::Release);
+    state.park_ui();
+    BROKER_HWND.store(0, Ordering::Release);
+    let _ = unsafe { CloseHandle(mutex) };
+    Ok(())
+}
+
+/// Confirms a UI worker is the direct child of the active broker.
+pub fn validate_ui_parent(expected_parent_pid: u32) -> Result<(), BrokerError> {
+    if expected_parent_pid == 0 {
+        return Err(BrokerError::UntrustedWorker);
+    }
+
+    // SAFETY: TH32CS_SNAPPROCESS requests a read-only process snapshot.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snapshot == INVALID_HANDLE_VALUE {
+        return Err(last_error("CreateToolhelp32Snapshot"));
+    }
+
+    let current_pid = unsafe { GetCurrentProcessId() };
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    let mut parent_pid = None;
+    // SAFETY: entry is a valid writable PROCESSENTRY32W with dwSize initialised as required.
+    let mut has_entry = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
+    while has_entry {
+        if entry.th32ProcessID == current_pid {
+            parent_pid = Some(entry.th32ParentProcessID);
+            break;
+        }
+        // SAFETY: snapshot remains open and entry remains a valid writable structure.
+        has_entry = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
+    }
+    // SAFETY: snapshot is the owned handle returned by CreateToolhelp32Snapshot.
+    let _ = unsafe { CloseHandle(snapshot) };
+
+    if parent_pid != Some(expected_parent_pid) {
+        return Err(BrokerError::UntrustedWorker);
+    }
+    Ok(())
+}
+
+/// Sends a bounded command to the current session's broker and validates its reply.
+pub fn send_command(command: BrokerCommand) -> Result<BrokerResponse, BrokerError> {
+    let request = BrokerRequest::new(NEXT_REQUEST_ID.fetch_add(1, Ordering::Relaxed), command);
+    let frame = encode_frame(&request).map_err(|_| BrokerError::InvalidResponse)?;
+    let pipe_name = wide(PIPE_NAME);
+    let mut handle = INVALID_HANDLE_VALUE;
+
+    for attempt in 0..30 {
+        // SAFETY: pipe_name is NUL-terminated. Null security attributes use the caller's token;
+        // the broker's server rejects remote clients and applies its default DACL.
+        handle = unsafe {
+            CreateFileW(
+                pipe_name.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                null_mut(),
+            )
+        };
+        if handle != INVALID_HANDLE_VALUE {
+            break;
+        }
+        let code = unsafe { GetLastError() };
+        if code != 2 && code != 231 && code != 121 {
+            return Err(BrokerError::Windows {
+                operation: "CreateFileW(named pipe)",
+                code,
+            });
+        }
+        if attempt == 29 {
+            return Err(BrokerError::Windows {
+                operation: "Connect to Phenoix broker pipe",
+                code,
+            });
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+
+    let result = (|| {
+        write_all(handle, &frame)?;
+        let mut length_bytes = [0u8; 4];
+        read_exact(handle, &mut length_bytes)?;
+        let length = u32::from_le_bytes(length_bytes) as usize;
+        if length == 0 || length > MAX_FRAME_BYTES {
+            return Err(BrokerError::InvalidResponse);
+        }
+        let mut response_frame = vec![0u8; length + 4];
+        response_frame[..4].copy_from_slice(&length_bytes);
+        read_exact(handle, &mut response_frame[4..])?;
+        let response: BrokerResponse =
+            decode_frame(&response_frame).map_err(|_| BrokerError::InvalidResponse)?;
+        if response.version != PROTOCOL_VERSION || response.request_id != request.request_id {
+            return Err(BrokerError::InvalidResponse);
+        }
+        Ok(response)
+    })();
+
+    // SAFETY: handle is the owned pipe handle returned by CreateFileW.
+    let _ = unsafe { CloseHandle(handle) };
+    result
+}
+
+fn pipe_server_loop(state: Arc<BrokerState>) {
+    let name = wide(PIPE_NAME);
+    while !state.exiting.load(Ordering::Acquire) {
+        // Null SECURITY_ATTRIBUTES use the process token's default DACL; PIPE_REJECT_REMOTE_CLIENTS
+        // makes this endpoint local-only. The message protocol itself is length-bounded JSON.
+        let pipe = unsafe {
+            CreateNamedPipeW(
+                name.as_ptr(),
+                PIPE_ACCESS_DUPLEX,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                PIPE_BUFFER_BYTES,
+                PIPE_BUFFER_BYTES,
+                0,
+                null(),
+            )
+        };
+        if pipe == INVALID_HANDLE_VALUE {
+            thread::sleep(Duration::from_millis(500));
+            continue;
+        }
+
+        // SAFETY: pipe is an owned server handle with synchronous mode.
+        let connected = unsafe { ConnectNamedPipe(pipe, null_mut()) } != 0
+            || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED_CODE;
+        if connected {
+            if let Ok(request) = read_request(pipe) {
+                let response = handle_request(&state, request);
+                if let Ok(frame) = encode_frame(&response) {
+                    let _ = write_all(pipe, &frame);
+                }
+            }
+            // SAFETY: pipe is still the connected server handle.
+            let _ = unsafe { DisconnectNamedPipe(pipe) };
+        }
+        // SAFETY: pipe is the owned server handle returned by CreateNamedPipeW.
+        let _ = unsafe { CloseHandle(pipe) };
+    }
+}
+
+fn read_request(pipe: HANDLE) -> Result<BrokerRequest, BrokerError> {
+    let mut length_bytes = [0u8; 4];
+    read_exact(pipe, &mut length_bytes)?;
+    let length = u32::from_le_bytes(length_bytes) as usize;
+    if length == 0 || length > MAX_FRAME_BYTES {
+        return Err(BrokerError::InvalidResponse);
+    }
+    let mut frame = vec![0u8; length + 4];
+    frame[..4].copy_from_slice(&length_bytes);
+    read_exact(pipe, &mut frame[4..])?;
+    decode_frame(&frame).map_err(|_| BrokerError::InvalidResponse)
+}
+
+fn write_all(handle: HANDLE, mut bytes: &[u8]) -> Result<(), BrokerError> {
+    while !bytes.is_empty() {
+        let mut written = 0u32;
+        // SAFETY: the supplied slice remains valid and writable length is reported separately.
+        if unsafe {
+            WriteFile(
+                handle,
+                bytes.as_ptr(),
+                bytes.len().min(u32::MAX as usize) as u32,
+                &mut written,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(last_error("WriteFile"));
+        }
+        if written == 0 {
+            return Err(BrokerError::Io(io::Error::new(
+                io::ErrorKind::WriteZero,
+                "named pipe returned a zero-length write",
+            )));
+        }
+        bytes = &bytes[written as usize..];
+    }
+    Ok(())
+}
+
+fn read_exact(handle: HANDLE, buffer: &mut [u8]) -> Result<(), BrokerError> {
+    let mut offset = 0usize;
+    while offset < buffer.len() {
+        let mut read = 0u32;
+        // SAFETY: the remaining slice is writable and its size is supplied to ReadFile.
+        if unsafe {
+            ReadFile(
+                handle,
+                buffer[offset..].as_mut_ptr(),
+                (buffer.len() - offset).min(u32::MAX as usize) as u32,
+                &mut read,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(last_error("ReadFile"));
+        }
+        if read == 0 {
+            return Err(BrokerError::Io(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "named pipe closed before the frame was complete",
+            )));
+        }
+        offset += read as usize;
+    }
+    Ok(())
+}
+
+fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse {
+    if request.version != PROTOCOL_VERSION {
+        return BrokerResponse::failure(request.request_id, "Unsupported broker protocol version.");
+    }
+
+    let (ok, message) = match request.command {
+        BrokerCommand::Focus => match state.open_ui() {
+            Ok(()) => (true, "Phenoix window focused or started.".to_owned()),
+            Err(error) => (false, error.to_string()),
+        },
+        BrokerCommand::OpenPlace { place_id } if place_id > 0 => {
+            match super::launcher::open_place(place_id) {
+                Ok(()) => {
+                    state.park_ui();
+                    (true, format!("Opened Roblox place {place_id} using the official handler."))
+                }
+                Err(error) => (false, format!("Could not open Roblox place: {error}")),
+            }
+        }
+        BrokerCommand::OpenPlace { .. } => (false, "Place ID must be greater than zero.".to_owned()),
+        BrokerCommand::Park => {
+            state.park_ui();
+            (true, "Phenoix UI parked.".to_owned())
+        }
+        BrokerCommand::Exit => {
+            state.park_ui();
+            let hwnd = BROKER_HWND.load(Ordering::Acquire) as HWND;
+            if !hwnd.is_null() {
+                // SAFETY: hwnd is the broker's own live hidden window while the message loop runs.
+                unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
+            }
+            (true, "Phenoix broker is closing.".to_owned())
+        }
+    };
+
+    if ok {
+        BrokerResponse::success(request.request_id, message)
+    } else {
+        BrokerResponse::failure(request.request_id, message)
+    }
+}
+
+impl BrokerState {
+    fn open_ui(&self) -> Result<(), BrokerError> {
+        let mut worker = self.worker.lock().map_err(|_| {
+            BrokerError::Io(io::Error::other("UI worker state mutex is poisoned"))
+        })?;
+        if let Some(child) = worker.as_mut() {
+            if child.try_wait()?.is_none() {
+                focus_process_window(child.id());
+                return Ok(());
+            }
+        }
+        *worker = None;
+
+        let executable = std::env::current_exe().map_err(BrokerError::Io)?;
+        let child = Command::new(executable)
+            .arg("--ui")
+            .arg("--parent-pid")
+            .arg(std::process::id().to_string())
+            .spawn()?;
+        *worker = Some(child);
+        Ok(())
+    }
+
+    fn park_ui(&self) {
+        if let Ok(mut worker) = self.worker.lock() {
+            if let Some(child) = worker.as_mut() {
+                if child.try_wait().ok().flatten().is_none() {
+                    post_process_window_message(child.id(), WM_CLOSE);
+                } else {
+                    *worker = None;
+                }
+            }
+        }
+    }
+}
+
+fn focus_process_window(process_id: u32) {
+    focus_or_message_process_window(process_id, None);
+}
+
+fn post_process_window_message(process_id: u32, message: u32) {
+    focus_or_message_process_window(process_id, Some(message));
+}
+
+fn focus_or_message_process_window(process_id: u32, message: Option<u32>) {
+    let mut context = FindWindowContext {
+        process_id,
+        window: 0,
+    };
+    // SAFETY: context remains valid for the synchronous EnumWindows callback sequence.
+    unsafe {
+        EnumWindows(
+            Some(find_process_window),
+            (&mut context as *mut FindWindowContext) as LPARAM,
+        );
+    }
+    if context.window != 0 {
+        let hwnd = context.window as HWND;
+        if let Some(message) = message {
+            // SAFETY: the target HWND was enumerated and matched to the current worker PID.
+            unsafe { PostMessageW(hwnd, message, 0, 0) };
+        } else {
+            // SAFETY: the target HWND was enumerated and matched to the current worker PID.
+            unsafe {
+                ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+            }
+        }
+    }
+}
+
+unsafe extern "system" fn find_process_window(hwnd: HWND, parameter: LPARAM) -> i32 {
+    // SAFETY: EnumWindows passes the same context pointer supplied by the caller.
+    let context = unsafe { &mut *(parameter as *mut FindWindowContext) };
+    let mut process_id = 0u32;
+    // SAFETY: hwnd is supplied by EnumWindows and process_id is writable.
+    unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
+    if process_id == context.process_id && unsafe { IsWindowVisible(hwnd) } != 0 {
+        context.window = hwnd as isize;
+        0
+    } else {
+        1
+    }
+}
+
+fn add_tray_icon(hwnd: HWND) -> Result<(), BrokerError> {
+    let mut data: NOTIFYICONDATAW = unsafe {
+        // SAFETY: NOTIFYICONDATAW is a plain Win32 data structure; zero is a valid
+        // initial state for its optional fields before the required fields are populated.
+        std::mem::zeroed()
+    };
+    data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+    data.hWnd = hwnd;
+    data.uID = TRAY_ICON_ID;
+    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    data.uCallbackMessage = WM_TRAY_CALLBACK;
+    // SAFETY: null HINSTANCE plus IDI_APPLICATION requests the system's standard application icon.
+    data.hIcon = unsafe { LoadIconW(null_mut(), IDI_APPLICATION) };
+    let tip = wide("Roblox Phenoix");
+    for (slot, value) in data.szTip.iter_mut().zip(tip.iter().copied()) {
+        *slot = value;
+    }
+    // SAFETY: data is fully initialised for the requested NIF fields and hwnd belongs to this process.
+    if unsafe { Shell_NotifyIconW(NIM_ADD, &data) } == 0 {
+        return Err(last_error("Shell_NotifyIconW(NIM_ADD)"));
+    }
+    Ok(())
+}
+
+fn remove_tray_icon(hwnd: HWND) {
+    let mut data: NOTIFYICONDATAW = unsafe {
+        // SAFETY: zero is a valid initial state; only hWnd and uID are required for NIM_DELETE.
+        std::mem::zeroed()
+    };
+    data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+    data.hWnd = hwnd;
+    data.uID = TRAY_ICON_ID;
+    // SAFETY: NIM_DELETE identifies the shell icon by its owner window and ID.
+    unsafe { Shell_NotifyIconW(NIM_DELETE, &data) };
+}
+
+fn show_tray_menu(hwnd: HWND) {
+    // SAFETY: CreatePopupMenu returns an owned menu handle or null.
+    let menu = unsafe { CreatePopupMenu() };
+    if menu.is_null() {
+        return;
+    }
+    let open = wide("Open Phenoix");
+    let exit = wide("Exit");
+    // SAFETY: labels remain alive until the menu is destroyed.
+    unsafe {
+        AppendMenuW(menu, MF_STRING, COMMAND_OPEN, open.as_ptr());
+        AppendMenuW(menu, MF_STRING, COMMAND_EXIT, exit.as_ptr());
+    }
+    let mut point = POINT { x: 0, y: 0 };
+    // SAFETY: point is a writable POINT structure.
+    unsafe {
+        GetCursorPos(&mut point);
+        SetForegroundWindow(hwnd);
+        TrackPopupMenu(menu, TPM_RIGHTBUTTON, point.x, point.y, 0, hwnd, null());
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        DestroyMenu(menu);
+    }
+}
+
+unsafe extern "system" fn window_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: usize,
+    lparam: LPARAM,
+) -> isize {
+    match message {
+        WM_TRAY_CALLBACK => {
+            match lparam as u32 {
+                WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
+                    if let Some(state) = BROKER_STATE.get() {
+                        let _ = state.open_ui();
+                    }
+                }
+                WM_RBUTTONUP => show_tray_menu(hwnd),
+                _ => {}
+            }
+            0
+        }
+        WM_COMMAND => {
+            match (wparam & 0xffff) as usize {
+                COMMAND_OPEN => {
+                    if let Some(state) = BROKER_STATE.get() {
+                        let _ = state.open_ui();
+                    }
+                }
+                COMMAND_EXIT => {
+                    // SAFETY: hwnd is the broker's owner window.
+                    unsafe { DestroyWindow(hwnd) };
+                }
+                _ => {}
+            }
+            0
+        }
+        WM_CLOSE => {
+            // SAFETY: hwnd is the broker's owner window.
+            unsafe { DestroyWindow(hwnd) };
+            0
+        }
+        WM_DESTROY => {
+            remove_tray_icon(hwnd);
+            // SAFETY: this is the broker's message-loop thread.
+            unsafe { PostQuitMessage(0) };
+            0
+        }
+        _ => {
+            // SAFETY: unhandled messages are delegated to the normal Win32 procedure.
+            unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+        }
+    }
+}
