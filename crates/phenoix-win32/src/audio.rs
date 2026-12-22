@@ -16,7 +16,7 @@ use windows::{
             CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
         },
     },
-    core::{Error as ComError, GUID},
+    core::{Error as ComError, GUID, Interface},
 };
 
 #[derive(Debug, Error)]
@@ -82,7 +82,7 @@ fn enumerate_roblox_sessions() -> Result<(ComApartment, IAudioSessionEnumerator)
     // SAFETY: the default multimedia render endpoint is queried only for its audio sessions.
     let device = unsafe { devices.GetDefaultAudioEndpoint(eRender, eMultimedia)? };
     // SAFETY: the endpoint's session manager is an in-process COM service.
-    let manager: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None)? };
+    let manager: IAudioSessionManager2 = unsafe { device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)? };
     // SAFETY: manager is a valid Core Audio session manager.
     let sessions = unsafe { manager.GetSessionEnumerator()? };
     Ok((apartment, sessions))
