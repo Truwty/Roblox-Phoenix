@@ -42,8 +42,8 @@ use windows_sys::Win32::{
         },
         LibraryLoader::GetModuleHandleW,
         Pipes::{
-            ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE,
-            PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+            ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
+            PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
         },
         Threading::{CreateMutexW, GetCurrentProcessId},
     },
@@ -418,16 +418,15 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
         if connected {
             if let Ok(request) = read_request(pipe) {
                 let mut client_process_id = 0u32;
-                let response = if unsafe {
-                    GetNamedPipeClientProcessId(pipe, &mut client_process_id)
-                } != 0 {
-                    handle_request(&state, request, client_process_id)
-                } else {
-                    BrokerResponse::failure(
-                        request.request_id,
-                        "Could not identify the local IPC client process.",
-                    )
-                };
+                let response =
+                    if unsafe { GetNamedPipeClientProcessId(pipe, &mut client_process_id) } != 0 {
+                        handle_request(&state, request, client_process_id)
+                    } else {
+                        BrokerResponse::failure(
+                            request.request_id,
+                            "Could not identify the local IPC client process.",
+                        )
+                    };
                 if let Ok(frame) = encode_frame(&response) {
                     let _ = write_all(pipe, &frame);
                 }
@@ -804,7 +803,6 @@ unsafe extern "system" fn window_proc(
         }
     }
 }
-
 
 #[cfg(test)]
 mod broker_security_tests {
