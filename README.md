@@ -40,7 +40,7 @@ The goal is simple: a sharp, low-overhead desktop tool that respects the game, t
 
 ## 🖥️ Screens
 
-The visuals below are **design preview renders**, not screenshots of the live executable. The repository does not yet contain a verified Windows desktop capture; real screenshots will replace these previews after the current Windows build is reviewed.
+The visuals below are **design preview renders**, not screenshots of the live executable. No captured Windows desktop screenshots have been checked in yet; these renders will remain labelled previews until a real Windows session has been captured.
 
 <p align="center">
   <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phenoix dashboard interface direction preview" />
@@ -63,7 +63,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
 | Input Guard | Opt-in low-level hook suppresses only LWIN/RWIN while the official Roblox Player is foreground; other events are not stored. | Windows CI passed; live focus test pending |
 | Activity Sanitiser | Local Discord Rich Presence via Discord IPC; public Application ID, no OAuth token, no server-link support. | Windows x64 CI passed; live Discord test pending |
-| Screenshot Vault | Recursively indexes up to 500 selected-folder images; **Preview** loads a downscaled image on demand and **Use for effects** opens the Effects tool with that file selected. | Preview tests added; Windows verification pending |
+| Screenshot Vault | Recursively indexes up to 500 selected-folder images; **Preview** loads a downscaled image on demand and **Use for effects** opens the Effects tool with that file selected. | Windows x64 preview tests passed; live folder acceptance pending |
 | Network Helper | TCP reachability checks for three fixed Roblox HTTPS endpoints on port 443. | Basic checker |
 | Crash Forensics | Creates a small, opt-in redacted diagnostics ZIP. | Basic exporter |
 | RAM Parker | Explicitly lowers the exact Roblox Player process to below-normal priority; restores the original value on normal close and leaves later manual changes untouched. | Basic priority control |
@@ -76,6 +76,7 @@ The table describes the current runtime, not the long-term design. See [MOD_CATA
 
 The current app has usable local-first tools:
 
+- **Desktop branding:** the copper phoenix mark is embedded as the native window/taskbar icon; it is loaded locally and needs no external asset fetch.
 - **Account profiles:** create, select and delete local labels with username, display name and public numeric user ID. No Roblox credentials are stored and account switching stays in the official Roblox app.
 - **Saved experiences:** save a name and public place ID, then open it through Roblox's registered direct-to-app URI, falling back to the public experience page. Roblox marks its public deep-link flow as deprecated, so this handoff is best-effort. Private-server access codes are not accepted.
 - **Layered feature configuration:** save JSON objects at Base, Account or Game scope. Resolution follows Base → Account → Game, with later object keys overriding earlier ones. Saved configuration is validated against the embedded feature schema and safety invariants before it is written. Account/Game layers may be partial, but the merged Base → Account → Game result must be valid.

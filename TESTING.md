@@ -50,9 +50,9 @@ Export a ZIP. Inspect every entry's name and decompressed bytes, then scan the Z
 
 The Windows x64 GitHub Actions workflow runs on pushes to `main` and pull requests targeting `main`:
 - `cargo fmt --all -- --check`;
-- `cargo test --workspace --locked` (unit and integration tests, including schema, archive-path, hash, updater-policy, IPC and screenshot-scan checks);
+- `cargo test --workspace --locked` (unit and integration tests, including schema, archive-path, hash, updater-policy, IPC, screenshot-index and bounded-preview checks);
 - `cargo build --release --locked --target x86_64-pc-windows-msvc`;
-- creates an unsigned portable ZIP with `portable.flag` and a SHA-256 checksum file, then uploads the package as a 14-day workflow artifact.
+- copies the README's brand and preview assets into the distribution so its relative image links work offline; creates an unsigned portable ZIP with `portable.flag` and a SHA-256 checksum file, then uploads the package as a 14-day workflow artifact.
 
 The current workflow does **not** run Clippy, a fuzz/property-test harness, or the live Windows acceptance tests below. Those remain separate verification work.
 
