@@ -73,7 +73,7 @@ A valid Ed25519 signature proves the package came from the signer and was not al
 
 ## IPC and URI security
 
-The named pipe accepts only the current user's SID and SYSTEM. Remote pipe clients are rejected. Protocol messages are length-prefixed, versioned, <=16 KiB and schema-validated. URI routing registers only the Phenoix-owned phenoix:// scheme; Roblox's roblox-player: association is never replaced. Do not log complete URI query strings.
+The named pipe uses a protected explicit DACL granting access only to its owner and SYSTEM. Remote pipe clients are rejected. Protocol messages are length-prefixed, versioned, <=16 KiB and schema-validated. URI routing registers only the Phenoix-owned phenoix:// scheme; Roblox's roblox-player: association is never replaced. Do not log complete URI query strings.
 
 ## Update security
 

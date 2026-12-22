@@ -2,7 +2,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Per-user single-instance broker, notification-area icon and bounded named-pipe transport.
-//! The pipe inherits the current process token's default DACL and rejects remote clients.
+//! The pipe uses an explicit protected DACL for its owner and SYSTEM, and rejects remote clients.
 
 use std::{
     io,
@@ -25,11 +25,13 @@ use thiserror::Error;
 use windows_sys::Win32::{
     Foundation::{
         CloseHandle, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE,
-        LPARAM, POINT,
+        LPARAM, LocalFree, POINT,
     },
     Storage::FileSystem::{
         CreateFileW, FILE_ATTRIBUTE_NORMAL, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
     },
+    Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES},
+    Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1},
     System::{
         Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
@@ -314,11 +316,53 @@ pub fn send_command(command: BrokerCommand) -> Result<BrokerResponse, BrokerErro
     result
 }
 
+/// Builds a protected DACL granting access only to the pipe owner and SYSTEM.
+///
+/// OWNER RIGHTS resolves to the owner of this pipe object. The protected DACL deliberately
+/// avoids the broader default named-pipe ACL, which can otherwise grant local read access to
+/// Everyone and anonymous users. PIPE_REJECT_REMOTE_CLIENTS is still applied separately.
+fn create_pipe_security_attributes(
+) -> Result<(SECURITY_ATTRIBUTES, PSECURITY_DESCRIPTOR), BrokerError> {
+    let sddl = wide("D:P(A;;GA;;;SY)(A;;GA;;;OW)");
+    let mut descriptor: PSECURITY_DESCRIPTOR = null_mut();
+
+    // SAFETY: sddl is a live NUL-terminated UTF-16 buffer and descriptor is a valid out-pointer.
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            null_mut(),
+        )
+    } == 0
+    {
+        return Err(last_error("ConvertStringSecurityDescriptorToSecurityDescriptorW"));
+    }
+    if descriptor.is_null() {
+        return Err(BrokerError::InvalidResponse);
+    }
+
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    Ok((attributes, descriptor))
+}
+
 fn pipe_server_loop(state: Arc<BrokerState>) {
     let name = wide(PIPE_NAME);
     while !state.exiting.load(Ordering::Acquire) {
         // Null SECURITY_ATTRIBUTES use the process token's default DACL; PIPE_REJECT_REMOTE_CLIENTS
         // makes this endpoint local-only. The message protocol itself is length-bounded JSON.
+        let (security_attributes, security_descriptor) =
+            match create_pipe_security_attributes() {
+                Ok(value) => value,
+                Err(_) => {
+                    thread::sleep(Duration::from_millis(500));
+                    continue;
+                }
+            };
         let pipe = unsafe {
             CreateNamedPipeW(
                 name.as_ptr(),
@@ -328,9 +372,12 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
                 PIPE_BUFFER_BYTES,
                 PIPE_BUFFER_BYTES,
                 0,
-                null(),
+                &security_attributes,
             )
         };
+        // ConvertStringSecurityDescriptorToSecurityDescriptorW allocates with LocalAlloc.
+        // CreateNamedPipeW copies the security descriptor synchronously during creation.
+        unsafe { LocalFree(security_descriptor as _) };
         if pipe == INVALID_HANDLE_VALUE {
             thread::sleep(Duration::from_millis(500));
             continue;
