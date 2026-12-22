@@ -19,7 +19,7 @@ pub enum AccountSwitchState {
     Active(uuid::Uuid),
     GuardingCheck { from: uuid::Uuid, to: uuid::Uuid },
     LoadingMetadata { from: uuid::Uuid, to: uuid::Uuid },
-    AwaitingOfficialSignIn { selected: uuid::Uuid },
+    AwaitingOfficialSignIn { from: uuid::Uuid, selected: uuid::Uuid },
 }
 
 /// Signed update state.
@@ -107,17 +107,20 @@ impl AccountSwitchStateMachine {
 
     pub fn transition(&mut self, next: AccountSwitchState) -> Result<(), InvalidTransition> {
         use AccountSwitchState::*;
-        let legal = matches!(
-            (&self.state, &next),
-            (Active(_), GuardingCheck { .. })
-                | (GuardingCheck { .. }, LoadingMetadata { .. })
-                | (GuardingCheck { from: a, .. }, Active(b)) if a == b
-        ) || matches!(
-            (&self.state, &next),
-            (LoadingMetadata { .. }, AwaitingOfficialSignIn { .. })
-                | (AwaitingOfficialSignIn { .. }, Active(_))
-                | (LoadingMetadata { .. }, Active(_))
-        );
+        let legal = match (&self.state, &next) {
+            (Active(_), GuardingCheck { .. }) => true,
+            (GuardingCheck { from: old_from, to: old_to }, LoadingMetadata { from, to }) => {
+                old_from == from && old_to == to
+            }
+            (GuardingCheck { from, .. }, Active(next_active)) => from == next_active,
+            (LoadingMetadata { from: old_from, to: old_to }, AwaitingOfficialSignIn { from, selected }) => {
+                old_from == from && old_to == selected
+            }
+            (LoadingMetadata { from, .. }, Active(next_active)) => from == next_active,
+            (AwaitingOfficialSignIn { from, .. }, Active(next_active)) => from == next_active,
+            (AwaitingOfficialSignIn { selected, .. }, Active(next_active)) => selected == next_active,
+            _ => false,
+        };
         if legal {
             self.state = next;
             Ok(())
@@ -132,9 +135,14 @@ impl AccountSwitchStateMachine {
 }
 
 /// Update state machine. A successful swap is not accepted until the new process is healthy.
-#[derive(Default)]
 pub struct UpdateStateMachine {
     state: UpdateState,
+}
+
+impl Default for UpdateStateMachine {
+    fn default() -> Self {
+        Self { state: UpdateState::Current }
+    }
 }
 
 impl UpdateStateMachine {
