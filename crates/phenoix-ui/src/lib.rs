@@ -201,7 +201,7 @@ pub fn render(ctx: &Context, active: &mut AppSection) {
                             .color(muted),
                         );
                     }
-                }),
+                });
 
             ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                 ui.add_space(8.0);
