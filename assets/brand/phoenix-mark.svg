@@ -1,26 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">Roblox Phenoix phoenix mark</title>
-  <defs>
-    <linearGradient id="copper" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFD08A"/>
-      <stop offset=".38" stop-color="#E99A4D"/>
-      <stop offset="1" stop-color="#A9431F"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFF0D6"/>
-      <stop offset="1" stop-color="#C67A3B"/>
-    </linearGradient>
-  </defs>
-  <g stroke="#281710" stroke-width="9" stroke-linejoin="round">
-    <path fill="url(#copper)" d="M244 226C185 175 101 105 29 83c18 73 61 132 119 170-48 0-84 20-119 56 77 3 135 31 181 91l54-70z"/>
-    <path fill="url(#copper)" d="M268 226c59-51 143-121 215-143-18 73-61 132-119 170 48 0 84 20 119 56-77 3-135 31-181 91l-54-70z"/>
-    <path fill="#B9552B" d="M209 263c-42-17-82-43-112-79 51 14 94 36 133 68z"/>
-    <path fill="#B9552B" d="M303 263c42-17 82-43 112-79-51 14-94 36-133 68z"/>
-    <path fill="url(#gold)" d="M232 191c-29-28-46-64-52-106 36 22 62 51 78 86 4-41 20-76 50-107 5 51-8 94-38 128 25-10 48-12 71-7-28 21-57 31-90 30l-18 45-18-45c-33 1-62-9-90-30 23-5 46-3 71 7z"/>
-    <path fill="url(#copper)" d="M256 222c-42 37-61 85-58 143l58 84 58-84c3-58-16-106-58-143z"/>
-    <path fill="#F5D5AF" d="M256 262c-23 29-33 61-30 96l30 44 30-44c3-35-7-67-30-96z"/>
-    <path fill="#2B1710" d="M240 211c-22-8-43-19-61-34 30 1 55 8 77 23 22-15 47-22 77-23-18 15-39 26-61 34l-16 23z"/>
-  </g>
-  <path d="M252 218l24 4-20 20-19-20z" fill="#FFF2D9"/>
-  <path d="M249 238l7-8 7 8-7 14z" fill="#2B1710"/>
+<title id="title">Roblox Phenoix phoenix mark</title>
+<g stroke="#281710" stroke-width="9" stroke-linejoin="round">
+<path fill="#C47C3D" d="M244 226C185 175 101 105 29 83c18 73 61 132 119 170-48 0-84 20-119 56 77 3 135 31 181 91l54-70z"/>
+<path fill="#C47C3D" d="M268 226c59-51 143-121 215-143-18 73-61 132-119 170 48 0 84 20 119 56-77 3-135 31-181 91l-54-70z"/>
+<path fill="#A9562D" d="M209 263c-42-17-82-43-112-79 51 14 94 36 133 68z"/>
+<path fill="#A9562D" d="M303 263c42-17 82-43 112-79-51 14-94 36-133 68z"/>
+<path fill="#E8A666" d="M232 191c-29-28-46-64-52-106 36 22 62 51 78 86 4-41 20-76 50-107 5 51-8 94-38 128 25-10 48-12 71-7-28 21-57 31-90 30l-18 45-18-45c-33 1-62-9-90-30 23-5 46-3 71 7z"/>
+<path fill="#C47C3D" d="M256 222c-42 37-61 85-58 143l58 84 58-84c3-58-16-106-58-143z"/>
+<path fill="#F5D5AF" d="M256 262c-23 29-33 61-30 96l30 44 30-44c3-35-7-67-30-96z"/>
+</g><path d="M252 218l24 4-20 20-19-20z" fill="#FFF2D9"/>
 </svg>

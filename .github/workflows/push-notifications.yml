@@ -1,0 +1,66 @@
+name: Push notifications
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord and Yapin
+        shell: bash
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_PUSH_WEBHOOK }}
+          YAPIN_WEBHOOK: ${{ secrets.YAPIN_PUSH_WEBHOOK }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.ref_name }}
+          COMPARE_URL: ${{ github.event.compare || format('https://github.com/{0}/commit/{1}', github.repository, github.sha) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.request
+          title = os.environ.get("COMMIT_MESSAGE", "Repository updated").splitlines()[0][:240]
+          repo = os.environ["REPOSITORY"]
+          branch = os.environ["BRANCH"]
+          commit = os.environ["COMMIT"]
+          actor = os.environ["ACTOR"]
+          fields = [
+              {"name":"Repository","value":repo,"inline":True},
+              {"name":"Branch / tag","value":branch,"inline":True},
+              {"name":"Pushed by","value":actor,"inline":True},
+              {"name":"Commit","value":f"[{commit[:7]}]({os.environ['COMPARE_URL']})","inline":True},
+              {"name":"CI run","value":f"[View workflow]({os.environ['RUN_URL']})","inline":True},
+          ]
+          payload = {"embeds":[{
+              "title":"🚀 Phenoix repository update",
+              "description":title,
+              "url":os.environ["COMPARE_URL"],
+              "color":12811325,
+              "fields":fields,
+              "footer":{"text":"Roblox Phenoix • GitHub push notification"},
+          }]}
+          data = json.dumps(payload).encode()
+          for name in ("DISCORD_WEBHOOK","YAPIN_WEBHOOK"):
+              url = os.environ.get(name, "")
+              if not url:
+                  print(f"{name} is not configured; skipping.")
+                  continue
+              req = urllib.request.Request(url, data=data, headers={"Content-Type":"application/json","User-Agent":"Phenoix-Push-Notifier/1.0"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      if response.status < 200 or response.status >= 300:
+                          raise RuntimeError(f"{name} returned HTTP {response.status}")
+                  print(f"{name}: delivered")
+              except Exception as exc:
+                  print(f"{name}: delivery failed ({type(exc).__name__})")
+                  raise
+          PY
