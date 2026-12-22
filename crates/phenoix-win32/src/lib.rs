@@ -4,6 +4,8 @@
 //! The only crate allowed to contain unsafe code. All exported operations have safe wrappers.
 
 #[cfg(windows)]
+pub mod audio;
+#[cfg(windows)]
 pub mod broker;
 #[cfg(windows)]
 pub mod dpapi;

@@ -28,7 +28,11 @@ On Windows, test with no Roblox Player running, then with the official RobloxPla
 
 The unit tests cover the exact RobloxPlayerBeta.exe filename and require its parent directory to be a version-* folder directly beneath the current user's %LOCALAPPDATA%\\Roblox\\Versions path. The live process transition remains a manual Windows acceptance test; forced termination cannot run Rust Drop cleanup.
 
-## Test D — secret and diagnostic ZIP redaction
+## Test D — Core Audio session isolation
+
+On Windows, start Roblox Player and at least one unrelated audio application. Use Read current volume and Apply to Roblox. Confirm the Roblox session volume changes, the unrelated application's session volume remains unchanged, and the system master volume remains unchanged. Repeat with Roblox closed; the UI must report that no Roblox audio session is active rather than changing another session. The session enumerator is a snapshot, so read/apply again after Roblox creates a new audio session.
+
+## Test E — secret and diagnostic ZIP redaction
 
 Feed synthetic values through the redaction pipeline:
 - auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;

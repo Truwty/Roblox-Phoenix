@@ -106,6 +106,10 @@ struct PhenoixApp {
     config_error: Option<String>,
     #[cfg(windows)]
     priority_session: Option<phenoix_win32::process::PrioritySession>,
+    #[cfg(windows)]
+    audio_volume_percent: f32,
+    #[cfg(windows)]
+    audio_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -194,6 +198,10 @@ impl PhenoixApp {
             config_error: None,
             #[cfg(windows)]
             priority_session: None,
+            #[cfg(windows)]
+            audio_volume_percent: 100.0,
+            #[cfg(windows)]
+            audio_error: None,
         }
     }
 
@@ -397,6 +405,39 @@ impl PhenoixApp {
                 format!("Some Roblox priority changes could not be restored: {error}"),
                 true,
             ),
+        }
+    }
+
+    #[cfg(windows)]
+    fn read_roblox_audio_volume(&mut self) {
+        match phenoix_win32::audio::read_roblox_volume_percent() {
+            Ok(percent) => {
+                self.audio_volume_percent = f32::from(percent);
+                self.audio_error = None;
+                self.set_status(format!("Read Roblox Player volume: {percent}%."), false);
+            }
+            Err(error) => {
+                self.audio_error = Some(error.to_string());
+                self.set_status(format!("Could not read Roblox volume: {error}"), true);
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn apply_roblox_audio_volume(&mut self) {
+        let percent = self.audio_volume_percent.round().clamp(0.0, 100.0) as u8;
+        match phenoix_win32::audio::set_roblox_volume_percent(percent) {
+            Ok(sessions) => {
+                self.audio_error = None;
+                self.set_status(
+                    format!("Set Roblox Player volume to {percent}% across {sessions} active audio session(s)."),
+                    false,
+                );
+            }
+            Err(error) => {
+                self.audio_error = Some(error.to_string());
+                self.set_status(format!("Could not set Roblox volume: {error}"), true);
+            }
         }
     }
 
@@ -1224,8 +1265,8 @@ impl PhenoixApp {
             ),
             (
                 "Audio Bus",
-                "Shortcut to Windows per-app volume settings.",
-                "Settings shortcut",
+                "Reads and sets the official Roblox Player Core Audio session volume.",
+                "Implemented",
             ),
             (
                 "Screenshot Effects",
@@ -1476,7 +1517,37 @@ impl PhenoixApp {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                ui.label(RichText::new("Per-app volume levels are managed by Windows. This shortcut opens the native mixer; Phenoix does not fake or persist mixer values.").small().color(Color32::from_rgb(163, 159, 149)));
+                ui.label(
+                    RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
+                        .small()
+                        .color(Color32::from_rgb(163, 159, 149)),
+                );
+                #[cfg(windows)]
+                {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Roblox volume · {:.0}%", self.audio_volume_percent));
+                        ui.add(
+                            egui::Slider::new(&mut self.audio_volume_percent, 0.0..=100.0)
+                                .step_by(1.0)
+                                .show_value(false),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("Read current volume").clicked() {
+                            self.read_roblox_audio_volume();
+                        }
+                        if primary_button(ui, "Apply to Roblox") {
+                            self.apply_roblox_audio_volume();
+                        }
+                        if ui.button("Open Windows mixer").clicked() {
+                            self.open_audio_settings();
+                        }
+                    });
+                    if let Some(error) = &self.audio_error {
+                        ui.colored_label(Color32::LIGHT_RED, error);
+                    }
+                }
+                #[cfg(not(windows))]
                 if primary_button(ui, "Open Windows app volume settings") {
                     self.open_audio_settings();
                 }

@@ -59,7 +59,7 @@ Phenoix has 12 built-in feature modules. The table deliberately distinguishes a 
 | Frame Pacer | Local JSON settings can be saved; no FPS cap or ETW telemetry is active. | Settings only |
 | Phenoix Asset Packs | Imports hash-checked, data-only archives with a durable install journal; interrupted swaps roll back on next start and previous versions are retained as backups. Packs are unsigned. | Transactional importer |
 | FFlag Catalogue | Compares two user-selected scalar JSON snapshots; never writes Roblox settings. | Basic viewer |
-| Audio Bus | Opens Windows per-app volume settings. Phenoix does not control mixer values itself. | Windows shortcut |
+| Audio Bus | Reads and adjusts the official Roblox Player's active Core Audio session; other apps and system master volume are untouched. | Implemented |
 | Screenshot Effects | Five non-destructive presets write new PNG files. | Basic processor |
 | Input Guard | No keyboard hook is installed. | Planned |
 | Activity Sanitiser | No Discord RPC integration is active. | Planned |
@@ -86,7 +86,7 @@ The current app has usable local-first tools:
 - **Data-only packs:** import .phenoixpack theme/profile archives after size, path, file-type and SHA-256 checks. Installs use a durable journal, recover interrupted swaps on next start, and retain the previous version as a backup. Packs are unsigned and never executed.
 - **Network Helper:** check TCP reachability for three fixed Roblox HTTPS hosts on port 443. This is not a game-ping measurement.
 - **Crash Forensics:** create a small, opt-in redacted diagnostics ZIP without memory dumps.
-- **Audio Bus shortcut:** open Windows per-app volume settings. Windows still controls the actual mixer values.
+- **Audio Bus:** read and adjust the official Roblox Player's active Windows audio session. Other applications and the system master volume are left untouched; Windows still owns the session.
 - **RAM Parker:** optionally lower the official Roblox Player process to below-normal priority for the current session. The previous value is restored on normal Phenoix close; forced termination may require a manual reset in Task Manager.
 
 The app does not read Roblox passwords, cookies, tokens or private-server codes.

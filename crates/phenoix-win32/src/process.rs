@@ -284,6 +284,21 @@ fn find_roblox_player_processes() -> Result<Vec<u32>, PriorityError> {
     }
 }
 
+pub(crate) fn is_official_player_process_id(process_id: u32) -> bool {
+    let access = PROCESS_QUERY_LIMITED_INFORMATION;
+    // SAFETY: only limited process-query rights are requested. No memory or thread rights.
+    let handle = unsafe { OpenProcess(access, 0, process_id) };
+    if handle.is_null() {
+        return false;
+    }
+    let guard = ProcessPriorityGuard {
+        handle,
+        previous_class: 0,
+        active: false,
+    };
+    guard.matches_official_player().unwrap_or(false)
+}
+
 fn is_official_player_path(path: &Path, local_app_data: &Path) -> bool {
     let Some(executable) = path.file_name().and_then(|name| name.to_str()) else {
         return false;

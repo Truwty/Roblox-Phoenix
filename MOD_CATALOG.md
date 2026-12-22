@@ -11,7 +11,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
 | Phenoix Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
-| Audio Bus | Windows per-app volume settings shortcut only. |
+| Audio Bus | Reads/sets the active official Roblox Player Core Audio session volume; does not alter other apps or master volume. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
 | Input Guard | Not implemented. |
 | Activity Sanitiser | Not implemented. |
@@ -82,7 +82,9 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/audio_bus.schema.json. Defaults: enabled=false, duck_on_voice=false, mute_on_focus_loss=false, game_volume=100, companion_volume=100, restore_on_exit=true. Volume values are 0–100; fade duration 0–2000 ms.
 
-**Current runtime:** the Modules page opens Windows per-app volume settings via ms-settings:apps-volume. Phenoix does not yet enumerate or modify Core Audio sessions, duck other applications or persist mixer values.
+**Current runtime:** the Modules page enumerates Core Audio sessions, matches each process ID back to the current user's official RobloxPlayerBeta.exe under Roblox\\Versions\\version-*, and reads or sets that session's simple volume. Every matching active session for Roblox Player is adjusted. The master endpoint volume and other processes are never changed. The operation runs in a dedicated COM-initialised worker thread. The Windows Settings shortcut remains available as a fallback.
+
+**Not implemented:** session notifications, automatic session re-attachment when Roblox starts a new session, per-device profiles and persistence of a preferred volume.
 
 **Failure/rollback:** if the session disappears, stop adjusting it and retain the last user preference. If COM initialisation fails, disable the companion and show the Windows mixer shortcut. Always attempt to restore prior volume during normal teardown.
 
