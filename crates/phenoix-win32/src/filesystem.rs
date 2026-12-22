@@ -4,7 +4,6 @@
 //! Narrow Windows filesystem helpers for crash-safe same-volume replacement.
 
 use std::{
-    ffi::OsStr,
     io,
     iter::once,
     os::windows::ffi::OsStrExt,
@@ -49,11 +48,10 @@ pub fn replace_file_atomically(source: &Path, destination: &Path) -> io::Result<
 mod tests {
     use super::*;
     use std::fs;
-    use uuid::Uuid;
 
     #[test]
     fn replacement_overwrites_existing_file_and_removes_staging_file() {
-        let root = std::env::temp_dir().join(format!("phenoix-replace-{}", Uuid::now_v7()));
+        let root = std::env::temp_dir().join(format!("phenoix-replace-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
         fs::create_dir_all(&root).expect("create temp directory");
         let source = root.join("staged.tmp");
         let destination = root.join("record.dpapi");
@@ -69,7 +67,7 @@ mod tests {
 
     #[test]
     fn replacement_creates_destination_when_missing() {
-        let root = std::env::temp_dir().join(format!("phenoix-replace-new-{}", Uuid::now_v7()));
+        let root = std::env::temp_dir().join(format!("phenoix-replace-new-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()));
         fs::create_dir_all(&root).expect("create temp directory");
         let source = root.join("staged.tmp");
         let destination = root.join("record.dpapi");
