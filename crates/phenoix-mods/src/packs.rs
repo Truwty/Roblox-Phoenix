@@ -442,7 +442,7 @@ mod tests {
     #[test]
     fn archive_install_rejects_symbolic_links() {
         use std::io::{Cursor, Write};
-        use zip::{write::SimpleFileOptions, ZipWriter};
+        use zip::{ZipWriter, write::SimpleFileOptions};
 
         let nonce = Uuid::now_v7();
         let root = std::env::temp_dir().join(format!("phenoix-pack-link-{nonce}"));
@@ -468,10 +468,13 @@ mod tests {
             .write_all(&serde_json::to_vec(&manifest).expect("manifest"))
             .expect("write manifest");
         writer
-            .add_symlink("theme.json", "../outside.json", SimpleFileOptions::default())
+            .add_symlink(
+                "theme.json",
+                "../outside.json",
+                SimpleFileOptions::default(),
+            )
             .expect("write symlink");
-        fs::write(&archive, writer.finish().expect("finish").into_inner())
-            .expect("write archive");
+        fs::write(&archive, writer.finish().expect("finish").into_inner()).expect("write archive");
 
         assert!(matches!(
             install_archive(&archive, &root, PackKind::Theme),
