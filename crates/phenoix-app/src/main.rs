@@ -364,19 +364,28 @@ impl PhenoixApp {
             return;
         }
         if let Err(error) = fs::create_dir_all(&self.data_dir) {
-            self.set_status(format!("Could not access application data folder: {error}"), true);
+            self.set_status(
+                format!("Could not access application data folder: {error}"),
+                true,
+            );
             return;
         }
 
         let destination = self.data_dir.join("screenshot-directory.txt");
         let temporary = self.data_dir.join(format!(
             "screenshot-directory-{}.tmp",
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
         ));
         let backup = self.data_dir.join("screenshot-directory.txt.bak");
         let write_result = (|| -> std::io::Result<()> {
             use std::io::Write as _;
-            let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)?;
             file.write_all(value.as_bytes())?;
             file.sync_all()?;
             drop(file);
@@ -401,7 +410,9 @@ impl PhenoixApp {
 
         match write_result {
             Ok(()) => self.set_status("Screenshot folder preference saved.", false),
-            Err(error) => self.set_status(format!("Could not save screenshot folder: {error}"), true),
+            Err(error) => {
+                self.set_status(format!("Could not save screenshot folder: {error}"), true)
+            }
         }
     }
 
@@ -467,7 +478,10 @@ impl PhenoixApp {
         let count = found.len();
         self.screenshot_entries = found;
         self.screenshot_scan_error = None;
-        self.set_status(format!("Found {count} image files in the selected folder."), false);
+        self.set_status(
+            format!("Found {count} image files in the selected folder."),
+            false,
+        );
     }
 
     fn show_screenshot_file(&mut self, path: &Path) {
@@ -478,7 +492,9 @@ impl PhenoixApp {
                 .spawn()
             {
                 Ok(_) => self.set_status("Opened screenshot location in File Explorer.", false),
-                Err(error) => self.set_status(format!("Could not open File Explorer: {error}"), true),
+                Err(error) => {
+                    self.set_status(format!("Could not open File Explorer: {error}"), true)
+                }
             }
         }
         #[cfg(not(windows))]
@@ -666,7 +682,11 @@ impl PhenoixApp {
                 .color(Color32::from_rgb(163, 159, 149)),
         );
         ui.add_space(14.0);
-        ui.label(RichText::new(self.screenshot_dir.clone()).monospace().small());
+        ui.label(
+            RichText::new(self.screenshot_dir.clone())
+                .monospace()
+                .small(),
+        );
         ui.horizontal(|ui| {
             if primary_button(ui, "Scan selected folder") {
                 self.refresh_screenshots();
