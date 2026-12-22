@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
-use phenoix_accounts::{AccountStore, LaunchProfileStore};
+use phenoix_accounts::{AccountStore, ConfigProfileStore, ConfigScope, LaunchProfileStore};
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
 use std::{
@@ -19,17 +19,19 @@ enum Section {
     Accounts,
     Modules,
     Profiles,
+    Configuration,
     Screenshots,
     Diagnostics,
     Settings,
 }
 
 impl Section {
-    const ALL: [(Self, &'static str); 7] = [
+    const ALL: [(Self, &'static str); 8] = [
         (Self::Home, "Home"),
         (Self::Accounts, "Accounts"),
         (Self::Modules, "Modules"),
-        (Self::Profiles, "Profiles"),
+        (Self::Profiles, "Experiences"),
+        (Self::Configuration, "Config"),
         (Self::Screenshots, "Screenshots"),
         (Self::Diagnostics, "Diagnostics"),
         (Self::Settings, "Settings"),
@@ -41,6 +43,7 @@ impl Section {
             Self::Accounts => "Account profiles",
             Self::Modules => "Feature library",
             Self::Profiles => "Saved experiences",
+            Self::Configuration => "Feature configuration",
             Self::Screenshots => "Screenshot Vault",
             Self::Diagnostics => "Diagnostics",
             Self::Settings => "Settings",
@@ -88,6 +91,13 @@ struct PhenoixApp {
     pack_kind: phenoix_mods::packs::PackKind,
     pack_import: Option<phenoix_mods::packs::InstalledPack>,
     pack_error: Option<String>,
+    config_store: Option<ConfigProfileStore>,
+    config_storage_error: Option<String>,
+    config_feature_id: String,
+    config_scope: ConfigScope,
+    config_json: String,
+    config_preview: Option<String>,
+    config_error: Option<String>,
 }
 
 impl PhenoixApp {
@@ -98,6 +108,11 @@ impl PhenoixApp {
             Ok(store) => (Some(store), None),
             Err(error) => (None, Some(error.to_string())),
         };
+        let (config_store, config_storage_error) =
+            match ConfigProfileStore::open(data_dir.join("feature-configs.json")) {
+                Ok(store) => (Some(store), None),
+                Err(error) => (None, Some(error.to_string())),
+            };
         let (launch_profiles, launch_profile_error) =
             match LaunchProfileStore::open(data_dir.join("launch-profiles.json")) {
                 Ok(store) => (Some(store), None),
@@ -142,6 +157,13 @@ impl PhenoixApp {
             pack_kind: phenoix_mods::packs::PackKind::Theme,
             pack_import: None,
             pack_error: None,
+            config_store,
+            config_storage_error,
+            config_feature_id: "frame_pacer".to_owned(),
+            config_scope: ConfigScope::Base,
+            config_json: "{\n  \"target\": 120,\n  \"telemetry\": true\n}".to_owned(),
+            config_preview: None,
+            config_error: None,
         }
     }
 
@@ -459,6 +481,77 @@ impl PhenoixApp {
                 self.pack_error = Some(error.to_string());
                 self.set_status("Pack import was rejected. No files were installed.", true);
             }
+        }
+    }
+
+    fn save_feature_config(&mut self) {
+        let feature_id = self.config_feature_id.trim().to_owned();
+        let config = match serde_json::from_str::<serde_json::Value>(&self.config_json) {
+            Ok(value) => value,
+            Err(error) => {
+                self.config_error = Some(format!("Invalid JSON: {error}"));
+                self.set_status("Configuration was not saved.", true);
+                return;
+            }
+        };
+        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let place_id = self
+            .launch_profiles
+            .as_ref()
+            .and_then(LaunchProfileStore::active_profile)
+            .map(|profile| profile.place_id);
+        let Some(store) = self.config_store.as_mut() else {
+            self.config_error = Some(
+                self.config_storage_error
+                    .clone()
+                    .unwrap_or_else(|| "Configuration storage is unavailable.".to_owned()),
+            );
+            return;
+        };
+
+        match store.save(
+            self.config_scope,
+            account_id,
+            place_id,
+            &feature_id,
+            config,
+        ) {
+            Ok(()) => {
+                self.config_error = None;
+                self.config_preview = None;
+                self.set_status("Feature configuration saved locally.", false);
+            }
+            Err(error) => {
+                self.config_error = Some(error.to_string());
+                self.set_status("Configuration was not saved.", true);
+            }
+        }
+    }
+
+    fn preview_feature_config(&mut self) {
+        let feature_id = self.config_feature_id.trim();
+        let account_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let place_id = self
+            .launch_profiles
+            .as_ref()
+            .and_then(LaunchProfileStore::active_profile)
+            .map(|profile| profile.place_id);
+        let Some(store) = self.config_store.as_ref() else {
+            self.config_error = Some(
+                self.config_storage_error
+                    .clone()
+                    .unwrap_or_else(|| "Configuration storage is unavailable.".to_owned()),
+            );
+            return;
+        };
+        let resolved = store.resolve(feature_id, account_id, place_id);
+        match serde_json::to_string_pretty(&resolved) {
+            Ok(preview) => {
+                self.config_preview = Some(preview);
+                self.config_error = None;
+                self.set_status("Resolved Base → Account → Game configuration.", false);
+            }
+            Err(error) => self.config_error = Some(error.to_string()),
         }
     }
 
@@ -1093,6 +1186,97 @@ impl PhenoixApp {
             });
     }
 
+    fn render_configuration(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Feature configuration").size(24.0).strong());
+        ui.label(
+            RichText::new("Configure Phenoix-owned feature settings using Base → Account → Game inheritance. Values are local JSON data and never written into Roblox files.")
+                .color(Color32::from_rgb(163, 159, 149)),
+        );
+        ui.add_space(16.0);
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(25, 25, 23))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(16.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("CONFIGURATION TARGET").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label("Feature ID");
+                        ui.add_sized(
+                            [220.0, 34.0],
+                            TextEdit::singleline(&mut self.config_feature_id)
+                                .hint_text("e.g. frame_pacer"),
+                        );
+                    });
+                    ui.vertical(|ui| {
+                        ui.label("Layer");
+                        egui::ComboBox::from_id_salt("configuration-scope")
+                            .selected_text(match self.config_scope {
+                                ConfigScope::Base => "Base",
+                                ConfigScope::Account => "Account",
+                                ConfigScope::Game => "Game",
+                            })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut self.config_scope, ConfigScope::Base, "Base");
+                                ui.selectable_value(&mut self.config_scope, ConfigScope::Account, "Account");
+                                ui.selectable_value(&mut self.config_scope, ConfigScope::Game, "Game");
+                            });
+                    });
+                });
+                ui.add_space(6.0);
+                let account = self.active_profile()
+                    .map(|profile| format!("{} (@{})", profile.display_name, profile.username))
+                    .unwrap_or_else(|| "No selected account".to_owned());
+                let game = self.launch_profiles
+                    .as_ref()
+                    .and_then(LaunchProfileStore::active_profile)
+                    .map(|profile| format!("{} · place {}", profile.name, profile.place_id))
+                    .unwrap_or_else(|| "No selected experience".to_owned());
+                ui.label(RichText::new(format!("Account layer: {account}")).small().color(Color32::from_rgb(163, 159, 149)));
+                ui.label(RichText::new(format!("Game layer: {game}")).small().color(Color32::from_rgb(163, 159, 149)));
+                ui.add_space(12.0);
+                ui.label(RichText::new("JSON OBJECT").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.add(
+                    TextEdit::multiline(&mut self.config_json)
+                        .code_editor()
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(9),
+                );
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if primary_button(ui, "Save layer") {
+                        self.save_feature_config();
+                    }
+                    if ui.button("Preview resolved config").clicked() {
+                        self.preview_feature_config();
+                    }
+                });
+                if let Some(error) = &self.config_error {
+                    ui.add_space(6.0);
+                    ui.colored_label(Color32::LIGHT_RED, error);
+                }
+                if let Some(preview) = &self.config_preview {
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("RESOLVED: BASE → ACCOUNT → GAME").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                    ui.add(
+                        TextEdit::multiline(&mut preview.as_str())
+                            .code_editor()
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(9)
+                            .interactive(false),
+                    );
+                }
+            });
+
+        if let Some(error) = &self.config_storage_error {
+            ui.add_space(10.0);
+            ui.colored_label(Color32::LIGHT_RED, format!("Configuration storage error: {error}"));
+        }
+    }
+
     fn render_profiles(&mut self, ui: &mut egui::Ui) {
         ui.label(
             RichText::new("Saved experience profiles")
@@ -1329,6 +1513,7 @@ impl eframe::App for PhenoixApp {
                         Section::Accounts => self.render_accounts(ui),
                         Section::Modules => self.render_modules(ui),
                         Section::Profiles => self.render_profiles(ui),
+                        Section::Configuration => self.render_configuration(ui),
                         Section::Screenshots => self.render_screenshots(ui),
                         Section::Diagnostics => self.render_diagnostics(ui),
                         Section::Settings => self.render_settings(ui),
