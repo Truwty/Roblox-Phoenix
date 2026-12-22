@@ -622,8 +622,9 @@ mod tests {
             }]
         });
 
-        let page = parse_search(&payload);
+        let page = parse_search(&payload, "test-session".to_owned());
         assert_eq!(page.games.len(), 1);
         assert_eq!(page.games[0].name, "Valid");
+        assert_eq!(page.session_id, "test-session");
     }
 }
