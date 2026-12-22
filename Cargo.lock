@@ -1721,6 +1721,7 @@ dependencies = [
  "phenoix-accounts",
  "phenoix-core",
  "phenoix-diag",
+ "phenoix-ipc",
  "phenoix-launch",
  "phenoix-mods",
  "phenoix-win32",
@@ -1752,6 +1753,8 @@ dependencies = [
 name = "phenoix-ipc"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "url",
 ]
@@ -1815,6 +1818,7 @@ dependencies = [
 name = "phenoix-win32"
 version = "0.1.0"
 dependencies = [
+ "phenoix-ipc",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
 ]

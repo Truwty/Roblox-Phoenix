@@ -7,8 +7,8 @@
 use std::{
     io,
     mem::size_of,
-    ptr::{null, null_mut},
     process::{Child, Command},
+    ptr::{null, null_mut},
     sync::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering},
@@ -17,44 +17,41 @@ use std::{
     time::Duration,
 };
 
-use thiserror::Error;
 use phenoix_ipc::{
-    BrokerCommand, BrokerRequest, BrokerResponse, MAX_FRAME_BYTES, PROTOCOL_VERSION,
-    decode_frame, encode_frame,
+    BrokerCommand, BrokerRequest, BrokerResponse, MAX_FRAME_BYTES, PROTOCOL_VERSION, decode_frame,
+    encode_frame,
 };
+use thiserror::Error;
 use windows_sys::Win32::{
-    Foundation::{
-        CloseHandle, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
-    },
+    Foundation::{CloseHandle, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM},
     Storage::FileSystem::{
-        CreateFileW, ReadFile, WriteFile, FILE_ATTRIBUTE_NORMAL, GENERIC_READ, GENERIC_WRITE,
-        OPEN_EXISTING,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING, ReadFile,
+        WriteFile,
     },
     System::{
+        Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+            TH32CS_SNAPPROCESS,
+        },
+        LibraryLoader::GetModuleHandleW,
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_ACCESS_DUPLEX,
             PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
-        },
-        LibraryLoader::GetModuleHandleW,
-        Diagnostics::ToolHelp::{
-            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
-            TH32CS_SNAPPROCESS,
         },
         Threading::{CreateMutexW, GetCurrentProcessId},
     },
     UI::{
         Shell::{
-            NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
-            Shell_NotifyIconW,
+            NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
         },
         WindowsAndMessaging::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
-            GetWindowThreadProcessId, IsWindowVisible, LoadIconW, PostMessageW, PostQuitMessage,
-            RegisterClassW, SetForegroundWindow, ShowWindow, TrackPopupMenu, TranslateMessage,
-            WNDCLASSW, MSG, MF_STRING, SW_RESTORE, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE,
+            GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW, MF_STRING, MSG,
+            PostMessageW, PostQuitMessage, RegisterClassW, SW_RESTORE, SetForegroundWindow,
+            ShowWindow, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE,
             WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP,
-            WS_OVERLAPPED, IDI_APPLICATION,
+            WNDCLASSW, WS_OVERLAPPED,
         },
     },
 };
@@ -437,12 +434,17 @@ fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse
             match super::launcher::open_place(place_id) {
                 Ok(()) => {
                     state.park_ui();
-                    (true, format!("Opened Roblox place {place_id} using the official handler."))
+                    (
+                        true,
+                        format!("Opened Roblox place {place_id} using the official handler."),
+                    )
                 }
                 Err(error) => (false, format!("Could not open Roblox place: {error}")),
             }
         }
-        BrokerCommand::OpenPlace { .. } => (false, "Place ID must be greater than zero.".to_owned()),
+        BrokerCommand::OpenPlace { .. } => {
+            (false, "Place ID must be greater than zero.".to_owned())
+        }
         BrokerCommand::Park => {
             state.park_ui();
             (true, "Phenoix UI parked.".to_owned())
@@ -467,9 +469,10 @@ fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse
 
 impl BrokerState {
     fn open_ui(&self) -> Result<(), BrokerError> {
-        let mut worker = self.worker.lock().map_err(|_| {
-            BrokerError::Io(io::Error::other("UI worker state mutex is poisoned"))
-        })?;
+        let mut worker = self
+            .worker
+            .lock()
+            .map_err(|_| BrokerError::Io(io::Error::other("UI worker state mutex is poisoned")))?;
         if let Some(child) = worker.as_mut() {
             if child.try_wait()?.is_none() {
                 focus_process_window(child.id());

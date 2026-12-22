@@ -5,9 +5,9 @@ use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
 use phenoix_accounts::{AccountStore, ConfigProfileStore, ConfigScope, LaunchProfileStore};
 use phenoix_core::AccountProfile;
 use phenoix_diag::export::{ExportText, build_redacted_zip};
-use phenoix_launch::recover_incomplete_transactions;
 #[cfg(windows)]
 use phenoix_ipc::BrokerCommand;
+use phenoix_launch::recover_incomplete_transactions;
 use std::{
     fs,
     path::{Path, PathBuf},

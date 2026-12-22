@@ -58,17 +58,31 @@ pub struct BrokerResponse {
 
 impl BrokerRequest {
     pub fn new(request_id: u64, command: BrokerCommand) -> Self {
-        Self { version: PROTOCOL_VERSION, request_id, command }
+        Self {
+            version: PROTOCOL_VERSION,
+            request_id,
+            command,
+        }
     }
 }
 
 impl BrokerResponse {
     pub fn success(request_id: u64, message: impl Into<String>) -> Self {
-        Self { version: PROTOCOL_VERSION, request_id, ok: true, message: message.into() }
+        Self {
+            version: PROTOCOL_VERSION,
+            request_id,
+            ok: true,
+            message: message.into(),
+        }
     }
 
     pub fn failure(request_id: u64, message: impl Into<String>) -> Self {
-        Self { version: PROTOCOL_VERSION, request_id, ok: false, message: message.into() }
+        Self {
+            version: PROTOCOL_VERSION,
+            request_id,
+            ok: false,
+            message: message.into(),
+        }
     }
 }
 
@@ -92,7 +106,11 @@ pub fn decode_frame<T: for<'de> Deserialize<'de>>(frame: &[u8]) -> Result<T, Ipc
     if frame.len() < 4 {
         return Err(IpcError::InvalidFrameLength);
     }
-    let length = u32::from_le_bytes(frame[..4].try_into().map_err(|_| IpcError::InvalidFrameLength)?) as usize;
+    let length = u32::from_le_bytes(
+        frame[..4]
+            .try_into()
+            .map_err(|_| IpcError::InvalidFrameLength)?,
+    ) as usize;
     if length == 0 {
         return Err(IpcError::InvalidFrameLength);
     }
@@ -121,7 +139,9 @@ pub fn parse_phenoix_uri(input: &str) -> Result<PhenoixCommand, IpcError> {
     }
 
     match url.host_str() {
-        Some("focus") if url.query().is_none() && url.path().is_empty() => Ok(PhenoixCommand::Focus),
+        Some("focus") if url.query().is_none() && url.path().is_empty() => {
+            Ok(PhenoixCommand::Focus)
+        }
         Some("launch") if url.path().is_empty() => {
             let mut place_id = None;
             for (key, value) in url.query_pairs() {
@@ -131,7 +151,9 @@ pub fn parse_phenoix_uri(input: &str) -> Result<PhenoixCommand, IpcError> {
                 place_id = Some(value.parse::<u64>().map_err(|_| IpcError::InvalidPlaceId)?);
             }
             Ok(PhenoixCommand::OpenPlace {
-                place_id: place_id.filter(|value| *value > 0).ok_or(IpcError::InvalidPlaceId)?,
+                place_id: place_id
+                    .filter(|value| *value > 0)
+                    .ok_or(IpcError::InvalidPlaceId)?,
             })
         }
         _ => Err(IpcError::UnsupportedUri),
@@ -144,7 +166,10 @@ mod tests {
 
     #[test]
     fn parses_only_phenoix_owned_commands() {
-        assert_eq!(parse_phenoix_uri("phenoix://focus").unwrap(), PhenoixCommand::Focus);
+        assert_eq!(
+            parse_phenoix_uri("phenoix://focus").unwrap(),
+            PhenoixCommand::Focus
+        );
         assert_eq!(
             parse_phenoix_uri("phenoix://launch?place_id=1818").unwrap(),
             PhenoixCommand::OpenPlace { place_id: 1818 }
@@ -166,14 +191,26 @@ mod tests {
 
     #[test]
     fn rejects_incomplete_oversized_and_trailing_frames() {
-        assert_eq!(decode_frame::<BrokerRequest>(&[]), Err(IpcError::InvalidFrameLength));
-        assert_eq!(decode_frame::<BrokerRequest>(&[4, 0, 0, 0, b'x']), Err(IpcError::InvalidFrameLength));
+        assert_eq!(
+            decode_frame::<BrokerRequest>(&[]),
+            Err(IpcError::InvalidFrameLength)
+        );
+        assert_eq!(
+            decode_frame::<BrokerRequest>(&[4, 0, 0, 0, b'x']),
+            Err(IpcError::InvalidFrameLength)
+        );
         let mut oversized = (MAX_FRAME_BYTES as u32 + 1).to_le_bytes().to_vec();
         oversized.resize(4 + MAX_FRAME_BYTES + 1, 0);
-        assert_eq!(decode_frame::<BrokerRequest>(&oversized), Err(IpcError::FrameTooLarge));
+        assert_eq!(
+            decode_frame::<BrokerRequest>(&oversized),
+            Err(IpcError::FrameTooLarge)
+        );
         let mut frame = encode_frame(&BrokerRequest::new(1, BrokerCommand::Focus)).unwrap();
         frame.push(0);
-        assert_eq!(decode_frame::<BrokerRequest>(&frame), Err(IpcError::InvalidFrameLength));
+        assert_eq!(
+            decode_frame::<BrokerRequest>(&frame),
+            Err(IpcError::InvalidFrameLength)
+        );
     }
 
     #[test]
@@ -181,6 +218,9 @@ mod tests {
         let unknown = br#"{"version":1,"request_id":1,"command":"focus","extra":true}"#;
         let mut frame = (unknown.len() as u32).to_le_bytes().to_vec();
         frame.extend_from_slice(unknown);
-        assert_eq!(decode_frame::<BrokerRequest>(&frame), Err(IpcError::InvalidFrame));
+        assert_eq!(
+            decode_frame::<BrokerRequest>(&frame),
+            Err(IpcError::InvalidFrame)
+        );
     }
 }
