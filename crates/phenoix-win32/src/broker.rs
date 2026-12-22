@@ -56,10 +56,10 @@ use windows_sys::Win32::{
             DestroyWindow, DispatchMessageW, EnumWindows, GetCursorPos, GetMessageW,
             GetWindowTextW, GetWindowThreadProcessId, IDI_APPLICATION, IsWindowVisible, LoadIconW,
             MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MF_STRING, MSG, MessageBoxW, PostMessageW,
-            PostQuitMessage,
-            RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow, TPM_RIGHTBUTTON,
-            TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY,
-            WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW, WS_OVERLAPPED,
+            PostQuitMessage, RegisterClassW, SW_RESTORE, SetForegroundWindow, ShowWindow,
+            TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND,
+            WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW,
+            WS_OVERLAPPED,
         },
     },
 };
@@ -655,7 +655,10 @@ fn handle_request(
             if state.record_worker_failure(client_process_id, &message) {
                 (true, "Dashboard startup failure recorded.".to_owned())
             } else {
-                (false, "Dashboard failure report came from an unrecognised worker.".to_owned())
+                (
+                    false,
+                    "Dashboard failure report came from an unrecognised worker.".to_owned(),
+                )
             }
         }
         BrokerCommand::Park => {
@@ -780,7 +783,10 @@ impl BrokerState {
 
     fn stop_ui_worker(&self, process_id: u32) {
         if let Ok(mut worker) = self.worker.lock() {
-            if worker.as_ref().is_some_and(|child| child.id() == process_id) {
+            if worker
+                .as_ref()
+                .is_some_and(|child| child.id() == process_id)
+            {
                 if let Some(mut child) = worker.take() {
                     let _ = child.kill();
                     let _ = child.wait();
@@ -848,9 +854,7 @@ fn wait_for_worker_window(
             let child = worker
                 .as_mut()
                 .filter(|child| child.id() == process_id)
-                .ok_or_else(|| {
-                    BrokerError::Io(io::Error::other("UI worker handle disappeared"))
-                })?;
+                .ok_or_else(|| BrokerError::Io(io::Error::other("UI worker handle disappeared")))?;
             child.try_wait()?
         };
         if let Some(status) = status {
@@ -956,7 +960,9 @@ fn remove_tray_icon(hwnd: HWND) {
 }
 
 fn show_startup_error(hwnd: HWND, error: &BrokerError) {
-    let message = wide(&format!("Phoinex could not start its dashboard.\n\n{error}"));
+    let message = wide(&format!(
+        "Phoinex could not start its dashboard.\n\n{error}"
+    ));
     let title = wide("Phoinex startup error");
     // SAFETY: message and title remain alive for the duration of MessageBoxW.
     unsafe {
