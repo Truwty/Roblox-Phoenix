@@ -42,7 +42,7 @@ struct ScreenshotEntry {
 
 #[derive(Debug)]
 enum CatalogWorkerMessage {
-    Discovered(Result<Vec<roblox_catalog::CatalogSort>, String>),
+    Discovered(Result<roblox_catalog::CatalogDiscovery, String>),
     SortContent {
         sort_id: String,
         append: bool,
@@ -773,23 +773,23 @@ impl PhoinexApp {
             .name("phoinex-roblox-discover".to_owned())
             .spawn(move || {
                 let discovery = roblox_catalog::discover_sorts();
-                let first_sort_games = discovery
+                let first_sort = discovery
                     .as_ref()
                     .ok()
-                    .and_then(|sorts| sorts.first())
-                    .map(|sort| sort.games.clone())
-                    .unwrap_or_default();
-
-                let first_sort_id = discovery
-                    .as_ref()
-                    .ok()
-                    .and_then(|sorts| sorts.first())
+                    .and_then(|catalogue| catalogue.sorts.first())
                     .map(|sort| sort.sort_id.clone());
+                let session_id = discovery
+                    .as_ref()
+                    .ok()
+                    .map(|catalogue| catalogue.session_id.clone());
+
                 let _ = sender.send(CatalogWorkerMessage::Discovered(discovery));
                 context.request_repaint();
 
-                if let Some(sort_id) = first_sort_id {
-                    if let Ok(page) = roblox_catalog::get_sort_content(&sort_id, None, None) {
+                if let (Some(sort_id), Some(session_id)) = (first_sort, session_id) {
+                    if let Ok(page) =
+                        roblox_catalog::get_sort_content(&sort_id, None, Some(&session_id))
+                    {
                         let games = page.games.clone();
                         let _ = sender.send(CatalogWorkerMessage::SortContent {
                             sort_id,
@@ -843,12 +843,7 @@ impl PhoinexApp {
             self.catalog_games = sort.games.clone();
         }
 
-        let session_id = if append {
-            self.catalog_sort_session_id.clone()
-        } else {
-            self.catalog_sort_session_id = None;
-            None
-        };
+        let session_id = self.catalog_sort_session_id.clone();
         let sender = self.catalog_sender.clone();
         let worker_sort_id = sort_id.clone();
         let result = std::thread::Builder::new()
@@ -980,7 +975,8 @@ impl PhoinexApp {
                     match result {
                         Ok(sorts) => {
                             self.catalog_error = None;
-                            self.catalog_sorts = sorts;
+                            self.catalog_sorts = sorts.sorts;
+                            self.catalog_sort_session_id = Some(sorts.session_id);
                             if !self.catalog_is_search {
                                 self.catalog_selected_sort = 0;
                                 self.catalog_games = self
