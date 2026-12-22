@@ -1,8 +1,8 @@
-pub mod export;
-
 #![forbid(unsafe_code)]
 
 //! Redaction utilities. Diagnostics never collect cookies, tokens, or hardware identifiers.
+
+pub mod export;
 
 /// Redacts exact known secret values before a line enters any log or export.
 pub fn redact_known_secrets(input: &str, secrets: &[&str]) -> String {
