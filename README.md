@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.0.1-FF7A1A?style=flat-square" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/version-1.0.2-FF7A1A?style=flat-square" alt="Version 1.0.2" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF7A1A?style=flat-square" alt="MIT licence" /></a>
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="#-download-phoinex-10">Download</a> ·
+  <a href="#-download-phoinex-102">Download</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-screens">Screens</a> ·
   <a href="#-security--roblox-integrity">Security</a> ·
@@ -38,20 +38,20 @@ Phoinex does not replace Roblox. Roblox authentication, game execution, catalogu
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
-## 🚀 Download Phoinex 1.0
+## 🚀 Download Phoinex 1.0.2
 
-The first public release is distributed as a portable Windows x64 ZIP.
+The current public release includes a portable Windows x64 ZIP and a standalone executable.
 
-1. Open the [Phoinex v1.0.1 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.0.1).
-2. Download **RobloxPhoinex-windows-x64.zip**.
+1. Open the [Phoinex v1.0.2 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.0.2).
+2. Download **RobloxPhoinex-windows-x64.zip** for the complete portable folder, or **RobloxPhoinex.exe** for a standalone run.
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**.
 
-The portable package includes the executable, README, licence, security/build notes, artwork and a SHA-256 checksum file. Keep the **portable.flag** file beside the executable: its presence selects the portable data folder. Do not run the executable from inside the ZIP preview.
+The portable ZIP includes the executable, README, licence, security/build notes, artwork, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
 
-**Release build:** community build, unsigned. The executable is not Authenticode-signed. Windows SmartScreen may show its normal unsigned-app warning. Check the published SHA-256 checksum before running it.
+[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.0.2/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.0.2/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.0.2/SHA256SUMS.txt)
 
-[View releases and assets](https://github.com/Truwty/Roblox-Phoenix/releases)
+[View all releases](https://github.com/Truwty/Roblox-Phoenix/releases)
 
 ## 🖥️ Screens
 
@@ -73,10 +73,10 @@ The following are **Phoinex interface concept renders** included to show the lay
 
 ### Launchpad and navigation
 
-- **Launchpad** — open the official Roblox client, open Roblox in your browser, and continue from saved public experiences.
+- **Launchpad** — open the official Roblox client, open Roblox in your browser, and continue from saved public experiences. The Continue Playing list puts recently launched saved experiences first.
 - **Games** — create, select, launch and remove named public place-ID shortcuts. Private-server access codes are not accepted.
 - **Players** — store local username, display-name and public numeric User ID labels. Selecting a label changes Phoinex's local preference only; it does not sign in to Roblox or switch the identity authenticated in the official client.
-- **Communities** — quick links to the two Phoinex support servers and official Roblox Communities.
+- **Communities** — quick links to the two Phoinex support servers and official Roblox Communities, plus persistent custom bookmarks for approved public Discord, Yapin and Roblox Communities links.
 - **Marketplace** — opens the official Roblox Marketplace / Creator Store externally. Phoinex does not reproduce catalogue discovery.
 - **Chat** — opens the official Roblox messaging destination externally. Phoinex does not read, send or automate messages.
 - **Local search** — searches your saved Phoinex account labels, saved experience names/place IDs and local tool/page names. It does not search Roblox's global player base or catalogue.
@@ -105,7 +105,7 @@ Metrics refresh about once per second while the Phoinex window is active. Access
 | Tool | What it does |
 |---|---|
 | Feature library | Lists the built-in feature modules and their current implementation status. |
-| Feature configuration | Stores Phoinex-owned JSON configuration at Base, Account and Game scope, then validates the merged result against the embedded schema. |
+| Feature configuration | Stores Phoinex-owned JSON configuration at Base, Account and Game scope, validates the merged result against the embedded schema, and supports feature-only data share codes. Imports load into the editor and still require Save-layer validation. |
 | Screenshot Vault | Recursively indexes images inside a folder you choose. It has depth, entry, size and pixel limits; does not follow symlinks; loads previews only when requested. |
 | Screenshot Effects | Creates a new processed PNG from a selected image using a preset. The source image is not overwritten. |
 | Data-only packs | Imports supported theme/profile archives with size, path, file-type and SHA-256 checks, durable transactions, recovery and previous-version backups. Archives are not executable plugins. |
@@ -121,7 +121,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex 1.0 uses a matte obsidian surface with warm orange and crimson accents. The logo is a custom vector mark and the application icon is bundled locally; no remote image or font download is required at runtime.
+Phoinex 1.0.2 uses a matte obsidian surface with warm orange and crimson accents. The logo is a custom vector mark and the application icon is bundled locally; no remote image or font download is required at runtime.
 
 | Token | Value |
 |---|---|

@@ -40,7 +40,7 @@ Extract the complete archive to a user-writable folder before running the execut
 
 ## Release automation
 
-Pushing a version tag in the form v1.0.1 triggers the Windows release workflow. It formats, tests, builds, creates the portable ZIP, calculates SHA-256 and attaches the executable, checksum and ZIP to a GitHub Release.
+Pushing a version tag in the form v1.0.2 triggers the Windows release workflow. It formats, tests, builds, creates the portable ZIP, calculates SHA-256 and attaches the executable, checksum and ZIP to a GitHub Release.
 
 Community releases are **unsigned** unless the maintainer separately configures Authenticode signing. Never describe an unsigned executable as signed.
 

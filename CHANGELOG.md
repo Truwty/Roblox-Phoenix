@@ -1,13 +1,18 @@
 # Changelog
 
-## Phoinex 1.0.1 — 22 December 2026
+## 1.0.2
 
-### Fixed
-- Quick Actions now exposes every primary destination, including Communities, Marketplace and Chat, plus the Process Monitor.
-- Shared metric, information and empty-state cards now use the approved smoked-charcoal panel colour and a consistent 8 px corner radius.
-- The native Windows window title now uses the exact **ROBLOX PHOINEX** wordmark.
+- Added persistent custom community bookmarks for supported public Discord, Yapin and Roblox Communities URLs, with strict HTTPS host/path validation.
+- Added recent-launch sorting to Continue Playing; launch timestamps are saved only after the official launch broker accepts the request.
+- Added bounded, data-only feature configuration share codes. Codes omit account identifiers; imports load into the editor and pass through existing schema validation before saving.
+- Updated release documentation and README hero art to 1.0.2; clarified portable ZIP and standalone executable data-folder behaviour.
+- Preserved legacy launch-profile JSON loading, existing local data paths, Roblox integrity boundaries and notification workflows.
 
-### Release
-- Version metadata and locked workspace package entries are updated to 1.0.1.
-- Existing local data directories and internal crate identifiers remain unchanged.
-- No Roblox client modification, authentication, gameplay automation or telemetry scope was added.
+## 1.0.1
+
+- Completed Quick Actions coverage and refined shared panel styling.
+- Updated native window title and release metadata.
+
+## 1.0.0
+
+- Initial public Windows x64 release of the unofficial native Phoinex companion.
