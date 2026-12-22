@@ -21,7 +21,7 @@ The sections below describe target capability and safety boundaries. They are no
 | RAM Parker | Not implemented. |
 | Modpack Profiles | Basic unsigned JSON-only data archive importer. |
 
-The configuration editor supports Base → Account → Game JSON-object merging. It currently checks object shape and size; it does not yet enforce every feature's JSON Schema. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
+The configuration editor supports Base → Account → Game JSON-object merging. Before saving a layer it validates the resulting merged configuration against the feature's embedded JSON Schema and safety invariants. Account/Game overrides may be partial; the resolved result must satisfy all required properties. The Audio Bus entry opens Windows Settings rather than controlling Core Audio sessions. Unsigned pack hashes verify file integrity only, not publisher identity.
 
 ---
 

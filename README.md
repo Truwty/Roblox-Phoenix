@@ -78,7 +78,7 @@ The current app has usable local-first tools:
 
 - **Account profiles:** create, select and delete local labels with username, display name and public numeric user ID. No Roblox credentials are stored and account switching stays in the official Roblox app.
 - **Saved experiences:** save a name and public place ID, then select or launch it through Roblox's registered URI handler. Private-server access codes are not accepted.
-- **Layered feature configuration:** save JSON objects at Base, Account or Game scope. Resolution follows Base → Account → Game, with later object keys overriding earlier ones. The editor checks JSON object shape and size; full per-feature schema enforcement is not yet wired in.
+- **Layered feature configuration:** save JSON objects at Base, Account or Game scope. Resolution follows Base → Account → Game, with later object keys overriding earlier ones. Saved configuration is validated against the embedded feature schema and safety invariants before it is written. Account/Game layers may be partial, but the merged Base → Account → Game result must be valid.
 - **Official launching:** open the official Roblox desktop handler, Roblox website or a numeric public Place ID.
 - **FFlag snapshot comparison:** compare two user-selected JSON objects and see added, removed and changed scalar keys. It never writes Roblox client settings.
 - **Screenshot Vault:** index up to 500 image files in one selected folder and reveal them in Explorer. No recursive scan or continuous watcher.
