@@ -125,13 +125,13 @@ Phoinex 1.1.0 uses a deep black surface with a gold, orange and crimson ember pa
 
 | Token | Value |
 |---|---|
-| Canvas | <code>#0F0D0C</code> |
-| Panel | <code>#181412</code> |
-| Primary accent | <code>#FF7A1A</code> |
-| Crimson | <code>#D9381E</code> |
-| Border | <code>#3A2920</code> |
-| Primary text | <code>#F5EFE6</code> |
-| Muted text | <code>#A58F7F</code> |
+| Canvas | <code>#0A0909</code> |
+| Panel | <code>#161210</code> |
+| Primary accent | <code>#F6B345</code> |
+| Crimson | <code>#C43827</code> |
+| Border | <code>#38271D</code> |
+| Primary text | <code>#F8F1E5</code> |
+| Muted text | <code>#A99584</code> |
 
 ## 🛡️ Security & Roblox integrity
 
@@ -232,6 +232,7 @@ Do not interpret an unimplemented catalogue specification as a working feature. 
 
 ## 🧭 Project documentation
 
+- [Desktop design system](DESIGN.md)
 - [Architecture and implementation contract](ARCHITECTURE.md)
 - [Built-in feature catalogue](MOD_CATALOG.md)
 - [Security model](SECURITY.md)
