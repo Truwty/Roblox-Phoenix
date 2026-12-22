@@ -210,7 +210,7 @@ pub fn run_broker() -> Result<(), BrokerError> {
     // so tray actions, second-instance focus requests and the privileged IPC path keep working.
     if let Err(error) = state.open_ui() {
         let message = wide(&format!(
-            "Phoinex could not open its dashboard.\\n\\n{error}"
+            "Phoinex could not open its dashboard.\n\n{error}"
         ));
         let title = wide("Phoinex startup error");
         // SAFETY: the message and title buffers remain alive for the duration of MessageBoxW.
