@@ -2766,10 +2766,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 }
 
+fn phenoix_window_icon() -> Option<std::sync::Arc<egui::IconData>> {
+    let decoded =
+        image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png")).ok()?;
+    let rgba = decoded.to_rgba8();
+    Some(std::sync::Arc::new(egui::IconData {
+        rgba: rgba.into_raw(),
+        width: 64,
+        height: 64,
+    }))
+}
+
 fn run_ui() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Roblox Phenoix")
+            .with_icon(phenoix_window_icon())
             .with_inner_size([1180.0, 780.0])
             .with_min_inner_size([900.0, 620.0]),
         ..Default::default()
