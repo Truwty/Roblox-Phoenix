@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-<title id="title">Roblox Phenoix phoenix mark</title>
-<g stroke="#281710" stroke-width="9" stroke-linejoin="round">
-<path fill="#C47C3D" d="M244 226C185 175 101 105 29 83c18 73 61 132 119 170-48 0-84 20-119 56 77 3 135 31 181 91l54-70z"/>
-<path fill="#C47C3D" d="M268 226c59-51 143-121 215-143-18 73-61 132-119 170 48 0 84 20 119 56-77 3-135 31-181 91l-54-70z"/>
-<path fill="#A9562D" d="M209 263c-42-17-82-43-112-79 51 14 94 36 133 68z"/>
-<path fill="#A9562D" d="M303 263c42-17 82-43 112-79-51 14-94 36-133 68z"/>
-<path fill="#E8A666" d="M232 191c-29-28-46-64-52-106 36 22 62 51 78 86 4-41 20-76 50-107 5 51-8 94-38 128 25-10 48-12 71-7-28 21-57 31-90 30l-18 45-18-45c-33 1-62-9-90-30 23-5 46-3 71 7z"/>
-<path fill="#C47C3D" d="M256 222c-42 37-61 85-58 143l58 84 58-84c3-58-16-106-58-143z"/>
-<path fill="#F5D5AF" d="M256 262c-23 29-33 61-30 96l30 44 30-44c3-35-7-67-30-96z"/>
-</g><path d="M252 218l24 4-20 20-19-20z" fill="#FFF2D9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Phoinex flame mark</title>
+  <desc id="desc">Three angular orange and crimson wings forming a rising phoenix flame.</desc>
+  <defs>
+    <linearGradient id="ember" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9A38"/><stop offset=".55" stop-color="#FF7A1A"/><stop offset="1" stop-color="#D9381E"/></linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFE1B2"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient>
+  </defs>
+  <path fill="url(#ember)" d="M245 420C202 377 137 344 56 342c47-40 86-60 148-62C130 245 77 181 49 87c92 42 163 94 211 157 48-63 119-115 211-157-28 94-81 158-155 193 62 2 101 22 148 62-81 2-146 35-189 78-5-51-10-83-19-112-9 29-14 61-19 112z"/>
+  <path fill="#D9381E" d="M171 326c-35-24-77-41-129-48 45-18 88-24 135-17 40 7 70 22 91 45-38-1-68 5-97 20z"/>
+  <path fill="#D9381E" d="M341 326c35-24 77-41 129-48-45-18-88-24-135-17-40 7-70 22-91 45 38-1 68 5 97 20z"/>
+  <path fill="url(#core)" d="M256 37c-10 52-41 91-83 118 38-5 66 6 83 34 17-28 45-39 83-34-42-27-73-66-83-118z"/>
+  <path fill="#FFF1DD" d="M256 198c-27 34-39 72-35 112l35 50 35-50c4-40-8-78-35-112z"/>
+  <path fill="#FF7A1A" d="M256 283l-18 66 18 73 18-73z"/>
 </svg>

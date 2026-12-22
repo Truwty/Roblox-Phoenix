@@ -1,6 +1,6 @@
-# Contributing to Roblox Phenoix
+# Contributing to ROBLOX PHOINEX
 
-Thanks for taking an interest in Roblox Phenoix. The project is a native Rust Windows companion launcher. Contributions should improve usability, reliability, performance or security without modifying the Roblox client.
+Thanks for taking an interest in Roblox Phoinex. The project is a native Rust Windows companion launcher. Contributions should improve usability, reliability, performance or security without modifying the Roblox client.
 
 ## Development environment
 
@@ -32,7 +32,7 @@ CI repeats formatting, the complete workspace test suite and the Windows x64 rel
 
 - Keep unsafe Rust inside `phenoix-win32`. Every unsafe block must have a precise safety comment.
 - Keep domain contracts and state transitions in `phenoix-core`.
-- Keep user-owned persistent data under the Phenoix data directory.
+- Keep user-owned persistent data under the Phoinex data directory.
 - Use atomic file replacement and backup/recovery paths for persistent updates.
 - Validate all external input, archive paths, sizes, versions and hashes before writing.
 - Never execute code from imported packs. Packs are data only.

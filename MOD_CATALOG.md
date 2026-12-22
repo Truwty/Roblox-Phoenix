@@ -9,7 +9,7 @@ The sections below describe target capability and safety boundaries. They are no
 | Feature | Current runtime |
 |---|---|
 | Frame Pacer | Generic local settings only; no ETW telemetry or FPS cap. |
-| Phenoix Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
+| Phoinex Asset Packs | Unsigned data-only importer with durable write-ahead journal, startup rollback recovery and retained previous-version backups. |
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
 | Audio Bus | Active official Roblox Player Core Audio session read/set compiles and passes Windows CI; live mixer-isolation test remains pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
@@ -28,11 +28,11 @@ The configuration editor supports Base → Account → Game JSON-object merging.
 
 
 Capability tiers:
-- launcher_managed: documented launch orchestration and Phenoix-owned data only.
+- launcher_managed: documented launch orchestration and Phoinex-owned data only.
 - external_companion: separate process or documented Windows API; no code runs inside Roblox.
 - dev_sandbox_only: disabled by default and only for local Roblox Studio/test scenarios with an explicit warning acknowledgment.
 
-A feature called a "mod" in the UI is a Phenoix feature package. It is not permission to modify Roblox.
+A feature called a "mod" in the UI is a Phoinex feature package. It is not permission to modify Roblox.
 
 ## 1. Frame Pacer & FPS Cap Controller
 
@@ -48,15 +48,15 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Safety:** target presets are advisory; user applies any supported setting through Roblox's official UI or a supported GPU settings UI.
 
-## 2. Texture & Asset Pack Manager → Phenoix Asset Pack Manager
+## 2. Texture & Asset Pack Manager → Phoinex Asset Pack Manager
 
 **Tier:** launcher_managed.
 
 **Config:** schemas/mods/asset_pack_manager.schema.json. Defaults: active_pack="default", verify_sha256=true, retain_backup=true, cache_limit_mib=16. Targets are an enum: phenoix_ui, personal_desktop, exported_screenshots. A pack can never select the Roblox install, game content folders, Roblox caches or client runtime directories.
 
-**Execution:** parse a versioned manifest; reject unknown fields; resolve every path beneath the pack's canonical root; verify each file's SHA-256; stage to a Phenoix-owned temporary directory; create a byte-identical backup of the previous Phenoix theme assets; atomically replace the Phenoix-owned destination; commit the transaction journal. A corrupt file is quarantined under Phenoix data and excluded. Restore copies the backup into a new temp file and atomically replaces the Phenoix-owned destination.
+**Execution:** parse a versioned manifest; reject unknown fields; resolve every path beneath the pack's canonical root; verify each file's SHA-256; stage to a Phoinex-owned temporary directory; create a byte-identical backup of the previous Phoinex theme assets; atomically replace the Phoinex-owned destination; commit the transaction journal. A corrupt file is quarantined under Phoinex data and excluded. Restore copies the backup into a new temp file and atomically replaces the Phoinex-owned destination.
 
-**Failure/rollback:** hash mismatch rejects the entire pack; traversal, reparse-point escape, duplicate case-folded path and file-size overflow reject the archive. If the Nth file fails, rollback every prior Phenoix-owned file in reverse order. On crash, the startup journal restores byte-identical backups.
+**Failure/rollback:** hash mismatch rejects the entire pack; traversal, reparse-point escape, duplicate case-folded path and file-size overflow reject the archive. If the Nth file fails, rollback every prior Phoinex-owned file in reverse order. On crash, the startup journal restores byte-identical backups.
 
 **Resource budget:** no game-time CPU or FPS cost; import hash work is disk-bound. Thumbnail cache is at most 8 MiB RAM and 16 MiB disk.
 
@@ -68,9 +68,9 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/fflag_catalog.schema.json. Defaults: mode="read_only", show_unknown=false, compare_source="user_import", writes_to_roblox=false. All four presets (Performance, Competitive, Visuals, Custom) are stored as documentation-only recommendations. The writes_to_roblox field is a const false and cannot be unlocked.
 
-**Execution:** accept only a user-selected JSON snapshot; parse with a streaming reader; validate a size cap; use a typed catalogue for known public/documented values; intern repeated flag names into symbol IDs; compare two user-selected snapshots and display additions/removals/value changes. Unknown names are labelled unknown, not applied. "Factory reset" means clear the Phenoix viewer's imported snapshot, not change Roblox configuration.
+**Execution:** accept only a user-selected JSON snapshot; parse with a streaming reader; validate a size cap; use a typed catalogue for known public/documented values; intern repeated flag names into symbol IDs; compare two user-selected snapshots and display additions/removals/value changes. Unknown names are labelled unknown, not applied. "Factory reset" means clear the Phoinex viewer's imported snapshot, not change Roblox configuration.
 
-**Failure/rollback:** malformed or oversized JSON is rejected without changing the last valid snapshot. Import writes only to the Phenoix data root via atomic replacement. Unknown keys remain data, not instructions.
+**Failure/rollback:** malformed or oversized JSON is rejected without changing the last valid snapshot. Import writes only to the Phoinex data root via atomic replacement. Unknown keys remain data, not instructions.
 
 **Resource budget:** 0 MiB while closed; load the diff index only when the drawer opens; cap imported snapshots at 16 MiB.
 
@@ -98,7 +98,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/screenshot_effects.schema.json. Defaults: enabled=false, profile="neutral", output_format="png", quality=90, process_queue_when_game_idle=true. Profiles are neutral, high_contrast, warm, monochrome and custom; strength 0–100.
 
-**Current runtime:** applies Grayscale, Sepia, Warm, Cool or High Contrast to a user-selected PNG/JPEG/WEBP/BMP/GIF image and writes a new PNG in Phenoix-owned processed-screenshots storage. Alpha is preserved and the source is never overwritten. Effect-specific before/after panes and output metadata are not implemented; Screenshot Vault has a separate on-demand preview.
+**Current runtime:** applies Grayscale, Sepia, Warm, Cool or High Contrast to a user-selected PNG/JPEG/WEBP/BMP/GIF image and writes a new PNG in Phoinex-owned processed-screenshots storage. Alpha is preserved and the source is never overwritten. Effect-specific before/after panes and output metadata are not implemented; Screenshot Vault has a separate on-demand preview.
 
 **Failure/rollback:** invalid image or unsupported pixel format leaves the source untouched. A partial output is written to a temp file and deleted if conversion fails. Output quota and free disk space are checked before processing.
 
@@ -170,7 +170,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/crash_forensics.schema.json. Defaults: enabled=true, export_requires_confirmation=true, max_log_mib=32, include_client_logs=false, redact_paths=true, redact_usernames=true. Each log file is capped at 32 MiB; total archive cap is 100 MiB.
 
-**Execution:** keep a fixed-size in-memory ring for Phenoix logs; read client logs only when the user opts in and selects the file; classify generic outcomes such as OOM, GPU device lost, network disconnect, clean exit and unknown client exit; redact tokens, cookies, paths, usernames and user-supplied identifiers before writing any export; create ZIP entries with generic names, not original paths. Do not inspect anti-cheat internals or generate detection fingerprints.
+**Execution:** keep a fixed-size in-memory ring for Phoinex logs; read client logs only when the user opts in and selects the file; classify generic outcomes such as OOM, GPU device lost, network disconnect, clean exit and unknown client exit; redact tokens, cookies, paths, usernames and user-supplied identifiers before writing any export; create ZIP entries with generic names, not original paths. Do not inspect anti-cheat internals or generate detection fingerprints.
 
 **Failure/rollback:** skip unreadable files; abort archive if redaction fails; write to temp ZIP, scan it, then atomically rename to final export. Remove temp material on failure.
 
@@ -184,9 +184,9 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Config:** schemas/mods/ram_manager.schema.json. Defaults: mode="default", game_priority="unchanged", trim_broker_on_park=true, affinity="advisory_only". Permitted game priority values are unchanged or below_normal; above_normal/high/realtime are rejected. Affinity choices are recommendations only.
 
-**Current runtime:** the Modules page has an explicit opt-in action that enumerates the exact RobloxPlayerBeta.exe image, re-checks the full path after opening each PID, and lowers only that process to BELOW_NORMAL_PRIORITY_CLASS. It requests only PROCESS_QUERY_LIMITED_INFORMATION and PROCESS_SET_INFORMATION. The previous class is restored by the button or on normal Phenoix shutdown, but only if the current value is still the one Phenoix set. A forced Phenoix termination cannot run the cleanup; use Task Manager to restore the class in that unusual case.
+**Current runtime:** the Modules page has an explicit opt-in action that enumerates the exact RobloxPlayerBeta.exe image, re-checks the full path after opening each PID, and lowers only that process to BELOW_NORMAL_PRIORITY_CLASS. It requests only PROCESS_QUERY_LIMITED_INFORMATION and PROCESS_SET_INFORMATION. The previous class is restored by the button or on normal Phoinex shutdown, but only if the current value is still the one Phoinex set. A forced Phoinex termination cannot run the cleanup; use Task Manager to restore the class in that unusual case.
 
-**Not implemented:** process monitoring, Job Object limits, broker working-set trimming and automatic priority restoration after a forced termination.
+**Phoinex 1.0 process monitor:** the separate Process Monitor page samples CPU time, working set, private bytes, uptime and foreground ownership using read-only Windows APIs and limited query rights. It does not inspect process memory. The detached HUD displays the same available metrics. FPS, frametime and in-game server ping remain unavailable. Job Object limits, broker working-set trimming and automatic priority restoration after forced termination are not implemented.
 
 **Failure/rollback:** OpenProcess denial or pre-existing job constraints leave the game untouched. If priority restore fails, record a warning and tell the user how to restore it in Task Manager. Do not retry repeatedly.
 
@@ -198,7 +198,7 @@ A feature called a "mod" in the UI is a Phenoix feature package. It is not permi
 
 **Tier:** launcher_managed.
 
-**Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_sha256=true, max_archive_mib=16, max_entries=128, executable payloads=false. Inheritance is base → account → game, with later layers overriding only schema-approved Phenoix keys.
+**Config:** schemas/modpack_profiles.schema.json. Defaults: active_pack="default", verify_sha256=true, max_archive_mib=16, max_entries=128, executable payloads=false. Inheritance is base → account → game, with later layers overriding only schema-approved Phoinex keys.
 
 **Current runtime:** unsigned JSON-only profile and theme archives can be installed by the bounded data-only importer. The importer verifies SHA-256 against the manifest, but does not verify publisher signatures or establish who created the archive. Ed25519 publisher signing, dependency resolution and conflict UI are not implemented. Directory installation, previous-version restore and interrupted-swap recovery use the durable transaction journal. Retained backups remain visible after restart and are revalidated before restoring.
 

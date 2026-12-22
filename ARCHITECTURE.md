@@ -4,7 +4,7 @@ This document is the normative design for the Windows release. The current sourc
 
 ## 1. Product and trust boundaries
 
-- Product string: Roblox Phenoix; executable: RobloxPhenoix.exe; data folder: %LOCALAPPDATA%\RobloxPhenoix\.
+- Product string: Roblox Phoinex; executable: RobloxPhoinex.exe; data folder: %LOCALAPPDATA%\RobloxPhoinex\.
 - Portable mode is selected only by a zero-byte portable.flag beside the executable. Data then lives in .\phenoix_data\.
 - Target: x64 Windows 10/11, MSVC ABI, Rust 1.100.1, Edition 2024.
 - Distribution: one PE executable. No Electron, Chromium, WebView2, Tauri runtime, Python, Node, helper DLL, driver, or VC++ redistributable installer. Windows system DLLs are operating-system components, not bundled runtimes.
@@ -12,9 +12,9 @@ This document is the normative design for the Windows release. The current sourc
 
 ### Non-negotiable Roblox boundary
 
-Phenoix never modifies the Roblox installation, client files, client memory, client process code, rendering pipeline, security settings, or internal feature flags. It does not inject DLLs, manually map modules, hook Roblox APIs, inspect game memory, spoof a debugger/VM, install a driver, or evade Hyperion/Byfron. It does not collect Roblox cookies or session tokens.
+Phoinex never modifies the Roblox installation, client files, client memory, client process code, rendering pipeline, security settings, or internal feature flags. It does not inject DLLs, manually map modules, hook Roblox APIs, inspect game memory, spoof a debugger/VM, install a driver, or evade Hyperion/Byfron. It does not collect Roblox cookies or session tokens.
 
-Roblox's published third-party-program guidance disallows changing the Roblox app, its files or memory, including replacing images, sounds, fonts, cursors or themes. That rules out the literal client-side implementation of texture swaps, internal FFlag writes and ReShade injection. Phenoix retains equivalents only when they operate on Phenoix UI assets, user-owned exported screenshots, documented settings, or separate Windows APIs. See SECURITY.md.
+Roblox's published third-party-program guidance disallows changing the Roblox app, its files or memory, including replacing images, sounds, fonts, cursors or themes. That rules out the literal client-side implementation of texture swaps, internal FFlag writes and ReShade injection. Phoinex retains equivalents only when they operate on Phoinex UI assets, user-owned exported screenshots, documented settings, or separate Windows APIs. See SECURITY.md.
 
 ## 2. Workspace and crate boundaries
 
@@ -42,7 +42,7 @@ Target tree:
     │   ├── phenoix-accounts/              # metadata-only account profiles
     │   ├── phenoix-vault/                 # zeroising secret wrapper; DPAPI boundary
     │   ├── phenoix-mods/                  # static feature descriptors and pack resolver
-    │   ├── phenoix-launch/                # official URL launch and Phenoix transactions
+    │   ├── phenoix-launch/                # official URL launch and Phoinex transactions
     │   ├── phenoix-update/                # signed manifest and rollback updater
     │   ├── phenoix-ipc/                   # SID-scoped pipe, mutex and phenoix:// router
     │   ├── phenoix-diag/                  # ring buffer, redaction, opt-in export
@@ -78,7 +78,7 @@ No unsupported benchmark claim such as "exactly half the RAM" is treated as fact
 The same executable has two process roles:
 
 1. Normal invocation starts the broker. It obtains the per-user/session mutex, creates the tray icon, owns the named-pipe listener, dispatches official launch requests, and supervises UI workers.
-2. Tray click starts the same RobloxPhenoix.exe as --ui --parent-pid <pid>. The UI worker owns the HWND, egui context, font atlas and GL context.
+2. Tray click starts the same RobloxPhoinex.exe as --ui --parent-pid <pid>. The UI worker owns the HWND, egui context, font atlas and GL context.
 3. Park/close exits the UI worker. Process exit destroys the window, swapchain and GL context completely. The broker remains resident with tray, IPC, bounded logs and metadata.
 4. Game launch can ask the broker to park the UI worker before forwarding the user's official Roblox URL to the OS protocol handler.
 5. The worker verifies its parent PID and one-time nonce over the SID-protected pipe. It does not take the broker's single-instance mutex.
@@ -95,45 +95,47 @@ This same-image broker/worker design satisfies the single-EXE requirement while 
 
 ### UI component structure
 
-    PhenoixWindow
-    ├── CustomTitlebar (brand, title, minimise, snap, close)
-    ├── NavigationRail
-    │   ├── Accounts
-    │   ├── Library
-    │   ├── Mods
-    │   ├── Profiles
-    │   ├── Diagnostics
-    │   └── Settings
-    ├── ContentHost
-    │   ├── AccountsView
-    │   ├── FeatureLibraryView
-    │   ├── ModConfigDrawer
-    │   ├── ProfileResolverView
-    │   ├── DiagnosticsView
-    │   └── SettingsView
-    └── StatusBar (RSS MiB, selected profile, client state, update state)
+    PhoinexWindow (standard native Windows chrome)
+    ├── Header (wordmark, local search, profile label, Quick Actions)
+    ├── Expandable NavigationRail
+    │   ├── Launchpad
+    │   ├── Games
+    │   ├── Players
+    │   ├── Communities
+    │   ├── Marketplace (official web hand-off)
+    │   ├── Chat (official web hand-off)
+    │   └── Tools (Monitor, Library, Configurations, Vault, Diagnostics, Settings)
+    ├── ContentHost (local-only search or active page)
+    ├── Local Toast Overlay
+    └── StatusBar (safe-action state and integrity boundary)
 
-Win32 handles the custom titlebar, DWM backdrop, system menu, snap-layout hit testing (WM_NCHITTEST returning HTMAXBUTTON only for the max-button hit zone), DPI changes and tray. Mica is optional; fallback is solid charcoal. A GDI text-only diagnostic window is the fallback if GL initialisation fails.
+The current application uses the standard native Windows title bar and window chrome. The egui content area owns the expandable navigation rail, header search, local action drawer, page host and status/toast layer. A detached native egui viewport is available for the optional second-screen monitor HUD. The application icon and all brand artwork are bundled locally.
 
 ## 4. Theme tokens and layout rules
 
-All measurements use a 4/8-point rhythm. Borders are 1 physical pixel after DPI scaling. Corner radius is 4 px for controls and panels.
+All measurements use a 4/8-point rhythm. Borders are 1 physical pixel after DPI scaling. Card radius is 8 px; controls use compact radii and maintain clear focus outlines.
 
 | Token | Hex | Use |
 |---|---:|---|
-| bg.canvas | #11110F | Main canvas |
-| bg.panel | #181816 | Navigation and panels |
-| bg.elevated | #20201D | Inputs and selected rows |
-| border.subtle | #34332F | Hairline separators |
-| text.primary | #E9E7E1 | Main content |
-| text.muted | #9A978E | Hints and metadata |
-| accent.phoenix | #C47C3D | Selected state and primary action |
-| accent.hover | #D08B4D | Hover/focus accent |
+| bg.canvas | #0F0D0C | Main canvas |
+| bg.panel | #181412 | Navigation and panels |
+| bg.elevated | #211713 | Inputs and selected rows |
+| border.subtle | #3A2920 | Hairline separators |
+| text.primary | #F5EFE6 | Main content |
+| text.muted | #A58F7F | Hints and metadata |
+| accent.ember | #FF7A1A | Selected state and primary action |
+| accent.hover | #FF9A38 | Hover/focus accent |
 | state.success | #789477 | Verified/healthy |
 | state.warning | #C49A54 | Caution |
-| state.danger | #C4554D | Destructive/failure |
+| state.danger | #D9381E | Destructive/failure |
 
 Use Segoe UI for prose and Cascadia Mono/monospace for telemetry, hashes and identifiers. Numeric columns are right-aligned and use tabular/monospaced glyphs. Do not ship unlicensed font files. Avoid animated gradients, neon glows, decorative glass cards and over-rounded surfaces.
+
+### Phoinex 1.0 process monitor and detached HUD
+
+The Process Monitor page samples only the verified official RobloxPlayerBeta.exe process. It uses OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes and GetProcessMemoryInfo to display CPU time delta, working set, private bytes, process uptime and foreground ownership. The UI refresh interval is approximately one second, and CPU history is a short local ring buffer. No process memory is read and no memory/thread/termination access flags are requested. The Focus action enumerates visible top-level windows owned by the verified PID and requests Windows foreground focus. The Mute/Restore action uses the existing per-session Core Audio interface and does not change other applications or master volume.
+
+The optional detachable HUD is another native egui viewport. It displays only telemetry actually supplied by the Windows process and audio APIs. FPS, frame time, in-game ping and inferred AFK state remain unavailable and must not be fabricated. The Network Helper result is endpoint connectivity only, not game server ping. Local search is confined to Phoinex-owned metadata, tools and saved public place shortcuts.
 
 ## 5. Working-set budget
 
@@ -171,19 +173,19 @@ AccountProfile is local metadata only:
 - last_played_at_unix: optional i64
 - auth_state: NotLinked, ManualVerificationRequired, Unknown
 
-The requested Valid, ExpiringSoon, Invalidated and HTTP-429 token-health states are intentionally not implemented: Phenoix holds no Roblox session tokens and must not simulate credential validation. A selected profile is a Phenoix preference label, not proof that the official Roblox client is signed into that identity.
+The requested Valid, ExpiringSoon, Invalidated and HTTP-429 token-health states are intentionally not implemented: Phoinex holds no Roblox session tokens and must not simulate credential validation. A selected profile is a Phoinex preference label, not proof that the official Roblox client is signed into that identity.
 
 ### Switching UX
 
 - Ctrl+K opens a command palette for local profile metadata.
 - Tray lists profile labels and can open the official Roblox sign-in/account page for manual switching.
 - Guarded profiles require confirmation before activating non-default companions or OS settings.
-- Place re-open uses a validated public place URL only. Phenoix does not scrape the active client for JobId/private-server codes or automate session transfer.
+- Place re-open uses a validated public place URL only. Phoinex does not scrape the active client for JobId/private-server codes or automate session transfer.
 - Health checks are user-initiated and use documented public endpoints or the official browser/client flow only.
 
 ### Vault
 
-Use current-user Windows DPAPI (CryptProtectData/CryptUnprotectData) through phenoix-win32, with purpose entropy b"RobloxPhenoix::Vault::v1". Do not use machine scope. Store encrypted user-owned values such as private-server bookmark URLs; never Roblox auth cookies, browser cookies, passwords or session tokens.
+Use current-user Windows DPAPI (CryptProtectData/CryptUnprotectData) through phenoix-win32, with purpose entropy b"RobloxPhoinex::Vault::v1". Do not use machine scope. Store encrypted user-owned values such as private-server bookmark URLs; never Roblox auth cookies, browser cookies, passwords or session tokens.
 
 SecretBox owns Zeroizing<Vec<u8>>, exposes bytes only through an explicit borrow, and implements Debug as SecretBox([REDACTED]). Plaintext is never logged, serialised, copied to clipboard automatically, or written to crash dumps. DPAPI failure is a hard failure; never fall back to plaintext.
 
@@ -210,35 +212,35 @@ The platform-independent trait lives in phenoix-core:
         fn on_process_exit(&self, exit_code: Option<u32>, cfg: &ModConfig) -> Result<(), ModError>;
     }
 
-No feature receives a writable handle to RobloxPlayerBeta.exe. Spawn callbacks receive a PID for read-only process metadata and external Windows operations only. LauncherManaged is limited to Phenoix-owned staging and documented launch URIs. ExternalCompanion uses a separate process or documented Windows APIs. DevSandboxOnly cannot activate against production Roblox.
+No feature receives a writable handle to RobloxPlayerBeta.exe. Spawn callbacks receive a PID for read-only process metadata and external Windows operations only. LauncherManaged is limited to Phoinex-owned staging and documented launch URIs. ExternalCompanion uses a separate process or documented Windows APIs. DevSandboxOnly cannot activate against production Roblox.
 
 ### Transaction protocol
 
 1. Validate all configs and tiers before side effects.
-2. Create a transaction directory beneath the Phenoix data root with a random transaction ID.
-3. For each Phenoix-owned file write, persist a backup, hash, intended destination and undo record; flush the journal before replacement.
+2. Create a transaction directory beneath the Phoinex data root with a random transaction ID.
+3. For each Phoinex-owned file write, persist a backup, hash, intended destination and undo record; flush the journal before replacement.
 4. Register in-memory rollback operations in reverse order.
 5. Commit the journal only after all preparation succeeds.
 6. On a returned error, std::mem::DropGuard executes undo operations in reverse order.
 7. With panic=abort, destructors do not run after a crash. On next broker startup, replay any uncommitted durable journal and restore byte-identical backups.
 8. Remove backup material only after a committed marker has been flushed.
 
-DropGuard handles ordinary returned-error rollback. It cannot run after abort or power loss. All transactions are restricted to Phenoix-owned paths under the canonicalised data root.
+DropGuard handles ordinary returned-error rollback. It cannot run after abort or power loss. All transactions are restricted to Phoinex-owned paths under the canonicalised data root.
 
 ## 8. State machines
 
 ### Launch
 
 Legal path:
-Idle → ValidatingAccount → ResolvingModpack → PreparingCompanions → SpawningOfficialClient → Monitoring → RevertingPhenoixChanges → Idle
+Idle → ValidatingAccount → ResolvingModpack → PreparingCompanions → SpawningOfficialClient → Monitoring → RevertingPhoinexChanges → Idle
 
-Any pre-spawn error goes to RevertingPhenoixChanges and then Idle. Client exit tears down companions and returns to Idle. Invalid transitions return InvalidTransition { from, to }; they are not silently coerced. Launch hands a validated public Roblox URL to ShellExecuteExW; it never patches the client or writes internal flags.
+Any pre-spawn error goes to RevertingPhoinexChanges and then Idle. Client exit tears down companions and returns to Idle. Invalid transitions return InvalidTransition { from, to }; they are not silently coerced. Launch hands a validated public Roblox URL to ShellExecuteExW; it never patches the client or writes internal flags.
 
 ### Account switch
 
 Active(A) → GuardingCheck → LoadingMetadata(B) → AwaitingOfficialSignIn(B) → Active(B)
 
-Cancellation or browser launch failure retains Active(A). Phenoix profile activation and Roblox authentication are separate state.
+Cancellation or browser launch failure retains Active(A). Phoinex profile activation and Roblox authentication are separate state.
 
 ### Update
 
@@ -254,11 +256,11 @@ Only phenoix-win32 may call these APIs. Every safe wrapper validates lengths, ow
 |---|---|---|
 | DPAPI | CryptProtectData, CryptUnprotectData | Current-user scope, purpose entropy, zeroise output buffers |
 | Credential storage | CredWriteW, CredReadW, CredDeleteW | Generic credentials only; no Roblox tokens |
-| Process metrics | OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessMemoryInfo | Read-only query rights |
+| Process metrics | OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION), GetProcessTimes, GetProcessMemoryInfo | Read-only query rights; no VM access |
 | Process priority | GetPriorityClass, SetPriorityClass | Optional BELOW_NORMAL only; restore original |
-| Job Objects | CreateJobObjectW, SetInformationJobObject | Phenoix workers only unless safe assignment is confirmed |
+| Job Objects | CreateJobObjectW, SetInformationJobObject | Phoinex workers only unless safe assignment is confirmed |
 | Audio | IAudioSessionControl2, ISimpleAudioVolume | Per-session volume; no audio injection/hook |
-| Window | DwmSetWindowAttribute, WM_NCHITTEST, SetWindowPos | Own window only |
+| Window | GetForegroundWindow, EnumWindows, SetForegroundWindow, ShowWindow | Verify exact Roblox process path; focus request only |
 | Tray | Shell_NotifyIconW | Own icon/menu; remove on shutdown |
 | File watcher | ReadDirectoryChangesW | User-selected screenshot folder only |
 | File swap | MoveFileExW, ReplaceFileW, FlushFileBuffers | Same-volume verified staging |
@@ -271,11 +273,11 @@ Never use PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, hooks into R
 
 The initial broker implementation uses a per-session mutex, a local named pipe and a bounded protocol:
 
-- Mutex: Local\RobloxPhenoix.Broker.v1.
-- Pipe: \\.\pipe\RobloxPhenoix.Broker.v1; the server uses the current process token's default DACL and PIPE_REJECT_REMOTE_CLIENTS. The worker validates that its OS parent PID is the broker that launched it.
+- Mutex: Local\RobloxPhoinex.Broker.v1.
+- Pipe: \\.\pipe\RobloxPhoinex.Broker.v1; the server uses the current process token's default DACL and PIPE_REJECT_REMOTE_CLIENTS. The worker validates that its OS parent PID is the broker that launched it.
 - Messages are length-prefixed UTF-8 JSON, maximum 16 KiB, versioned and reject unknown fields.
 - Commands: Focus, OpenPlace, Park and Exit. Roblox launch requests are handed to the official Roblox URI handler.
-- Only Phenoix-owned phenoix:// URIs are parsed; Roblox's roblox-player: association is never intercepted.
+- Only Phoinex-owned phenoix:// URIs are parsed; Roblox's roblox-player: association is never intercepted.
 
 Remaining hardening: replace the inherited default DACL with an explicit current-user SID + SYSTEM ACL, add a one-time worker nonce handshake, add a bounded per-client pipe timeout and implement OS-level UI worker supervision/restart. Do not log full URI query strings; private-server links can contain secrets.
 
@@ -296,7 +298,7 @@ A detached Ed25519 signature covers the exact raw bytes of update-manifest.json.
       "exe_sha256": "64 lowercase hexadecimal characters",
       "exe_size": 12345678,
       "min_os_build": 19045,
-      "download_url": "https://releases.example.invalid/RobloxPhenoix.exe",
+      "download_url": "https://releases.example.invalid/RobloxPhoinex.exe",
       "release_notes": "..."
     }
 
@@ -304,7 +306,7 @@ The example host is not a real download endpoint. Production metadata must use t
 
 ### Safe swap
 
-1. Stream to %LOCALAPPDATA%\RobloxPhenoix\updates\<version>\RobloxPhenoix.new.exe; enforce size during download and hash incrementally.
+1. Stream to %LOCALAPPDATA%\RobloxPhoinex\updates\<version>\RobloxPhoinex.new.exe; enforce size during download and hash incrementally.
 2. Verify detached Ed25519 signature against the public key pinned in the installed EXE. Private signing key exists only in release automation.
 3. Copy the running EXE to a temporary swapper image in updates, then spawn that copy as --apply-update --parent-pid <pid> --staged <path> --target <path> --nonce <nonce>. It is the same EXE, not a separate runtime.
 4. Broker exits. Swapper waits for the exact parent process handle to signal within 10 seconds; do not trust a PID alone because it may be reused.
@@ -322,9 +324,9 @@ The optional Presence feature uses Discord desktop's local IPC named pipe and ba
 
 ## 12. Data layout
 
-Default root: %LOCALAPPDATA%\RobloxPhenoix\
+Default root: %LOCALAPPDATA%\RobloxPhoinex\
 
-    RobloxPhenoix/
+    RobloxPhoinex/
     ├── config/accounts.json
     ├── config/profiles/
     ├── config/preferences.json
@@ -332,7 +334,7 @@ Default root: %LOCALAPPDATA%\RobloxPhenoix\
     ├── sessions/<account-uuid>/cache/
     ├── sessions/<account-uuid>/logs/
     ├── cache/thumbs/                 # <=16 MiB disk
-    ├── transactions/                 # journal/backups, Phenoix-owned paths only
+    ├── transactions/                 # journal/backups, Phoinex-owned paths only
     ├── diagnostics/                  # opt-in export staging
     └── updates/                      # staged image and previous version
 

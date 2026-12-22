@@ -7,17 +7,22 @@
 use std::{mem::size_of, path::Path};
 use thiserror::Error;
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE},
+    Foundation::{CloseHandle, GetLastError, FILETIME, HANDLE, HWND, LPARAM, INVALID_HANDLE_VALUE},
     System::{
         Diagnostics::ToolHelp::{
             CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
             TH32CS_SNAPPROCESS,
         },
+        ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX},
         Threading::{
-            BELOW_NORMAL_PRIORITY_CLASS, GetPriorityClass, OpenProcess,
+            BELOW_NORMAL_PRIORITY_CLASS, GetPriorityClass, GetProcessTimes, OpenProcess,
             PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, QueryFullProcessImageNameW,
             SetPriorityClass,
         },
+    },
+    UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, IsWindowVisible,
+        SetForegroundWindow, ShowWindow, SW_RESTORE,
     },
 };
 
@@ -29,6 +34,10 @@ const PROCESS_IMAGE_BUFFER_UNITS: usize = 32_768;
 pub enum PriorityError {
     #[error("Roblox Player is not running")]
     NoRunningClient,
+    #[error("Roblox Player has no visible top-level window")]
+    NoPlayerWindow,
+    #[error("Windows did not allow Roblox Player to be focused")]
+    FocusDenied,
     #[error("{operation} failed with Windows error {code}")]
     Windows { operation: &'static str, code: u32 },
 }
@@ -36,7 +45,7 @@ pub enum PriorityError {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PriorityRestoreReport {
     pub restored: usize,
-    /// Processes whose priority changed after Phenoix lowered them are left untouched.
+    /// Processes whose priority changed after Phoinex lowered them are left untouched.
     pub changed_elsewhere: usize,
 }
 
@@ -55,7 +64,7 @@ impl PrioritySession {
         self.already_below_normal
     }
 
-    /// Restores only processes that are still at the priority class Phenoix applied.
+    /// Restores only processes that are still at the priority class Phoinex applied.
     /// Manual priority changes made after activation are never overwritten.
     pub fn restore(self) -> Result<PriorityRestoreReport, PriorityError> {
         let mut report = PriorityRestoreReport::default();
@@ -145,7 +154,7 @@ impl ProcessPriorityGuard {
 impl Drop for ProcessPriorityGuard {
     fn drop(&mut self) {
         if self.active {
-            // Best-effort restoration on normal Phenoix shutdown. Forced process termination
+            // Best-effort restoration on normal Phoinex shutdown. Forced process termination
             // cannot run Drop; Windows then closes the handle but does not restore the class.
             let _ = self.restore_if_unchanged();
         }
@@ -373,4 +382,163 @@ mod tests {
 
         let _ = fs::remove_dir_all(root);
     }
+}
+
+
+/// Verified, read-only process telemetry for the official Roblox Player.
+#[derive(Debug, Clone, Copy)]
+pub struct ProcessMetrics {
+    pub process_id: u32,
+    pub working_set_bytes: u64,
+    pub private_bytes: u64,
+    /// Cumulative user + kernel CPU time in 100-nanosecond units.
+    pub cpu_time_100ns: u64,
+    pub uptime_seconds: u64,
+    pub is_foreground: bool,
+}
+
+fn filetime_value(value: FILETIME) -> u64 {
+    ((value.dwHighDateTime as u64) << 32) | value.dwLowDateTime as u64
+}
+
+fn uptime_seconds_from_creation(creation: FILETIME) -> u64 {
+    const WINDOWS_EPOCH_OFFSET_100NS: u64 = 116_444_736_000_000_000;
+    let unix_100ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+        .min(u128::from(u64::MAX)) as u64 / 100;
+    let now = unix_100ns.saturating_add(WINDOWS_EPOCH_OFFSET_100NS);
+    now.saturating_sub(filetime_value(creation)) / 10_000_000
+}
+
+/// Samples working set, private bytes and cumulative CPU time without VM access.
+pub fn read_running_roblox_metrics() -> Result<Vec<ProcessMetrics>, PriorityError> {
+    let process_ids = find_roblox_player_processes()?;
+    let mut foreground_process_id = 0u32;
+    let foreground_window = unsafe { GetForegroundWindow() };
+    if !foreground_window.is_null() {
+        // SAFETY: the foreground window is returned by the operating system.
+        unsafe { GetWindowThreadProcessId(foreground_window, &mut foreground_process_id) };
+    }
+
+    let mut metrics = Vec::with_capacity(process_ids.len());
+    for process_id in process_ids {
+        // SAFETY: only PROCESS_QUERY_LIMITED_INFORMATION is requested. The handle is
+        // never used to read memory, write memory, suspend threads or terminate the process.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id) };
+        if handle.is_null() {
+            continue;
+        }
+        let guard = ProcessPriorityGuard {
+            handle,
+            previous_class: 0,
+            active: false,
+        };
+        if !guard.matches_official_player()? {
+            continue;
+        }
+
+        let mut creation = unsafe { std::mem::zeroed::<FILETIME>() };
+        let mut _exit = unsafe { std::mem::zeroed::<FILETIME>() };
+        let mut kernel = unsafe { std::mem::zeroed::<FILETIME>() };
+        let mut user = unsafe { std::mem::zeroed::<FILETIME>() };
+        // SAFETY: guard owns a limited-query process handle and all output pointers are valid.
+        if unsafe { GetProcessTimes(handle, &mut creation, &mut _exit, &mut kernel, &mut user) } == 0 {
+            return Err(last_error("GetProcessTimes"));
+        }
+
+        // SAFETY: zeroed is the correct initial state for this C output structure; cb is set
+        // to the exact size required by GetProcessMemoryInfo.
+        let mut memory = unsafe { std::mem::zeroed::<PROCESS_MEMORY_COUNTERS_EX>() };
+        memory.cb = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+        // SAFETY: the function accepts PROCESS_MEMORY_COUNTERS_EX and the process handle has
+        // PROCESS_QUERY_LIMITED_INFORMATION. No PROCESS_VM_READ rights are requested.
+        if unsafe {
+            GetProcessMemoryInfo(
+                handle,
+                (&mut memory as *mut PROCESS_MEMORY_COUNTERS_EX).cast(),
+                memory.cb,
+            )
+        } == 0 {
+            return Err(last_error("GetProcessMemoryInfo"));
+        }
+
+        let cpu_time_100ns = filetime_value(kernel).saturating_add(filetime_value(user));
+        metrics.push(ProcessMetrics {
+            process_id,
+            working_set_bytes: memory.WorkingSetSize as u64,
+            private_bytes: memory.PrivateUsage as u64,
+            cpu_time_100ns,
+            uptime_seconds: uptime_seconds_from_creation(creation),
+            is_foreground: foreground_process_id == process_id,
+        });
+    }
+
+    if metrics.is_empty() {
+        Err(PriorityError::NoRunningClient)
+    } else {
+        Ok(metrics)
+    }
+}
+
+struct WindowSearch {
+    process_id: u32,
+    window: Option<HWND>,
+}
+
+unsafe extern "system" fn find_player_window(window: HWND, parameter: LPARAM) -> i32 {
+    // SAFETY: EnumWindows passes the exact LPARAM supplied by focus_running_roblox.
+    let search = unsafe { &mut *(parameter as *mut WindowSearch) };
+    let mut process_id = 0u32;
+    // SAFETY: window is a top-level HWND provided by EnumWindows and process_id is writable.
+    unsafe { GetWindowThreadProcessId(window, &mut process_id) };
+    // SAFETY: these APIs accept the currently enumerated top-level window.
+    if process_id == search.process_id && unsafe { IsWindowVisible(window) } != 0 {
+        search.window = Some(window);
+        return 0;
+    }
+    1
+}
+
+/// Requests foreground focus for a visible window owned by the verified official client.
+pub fn focus_running_roblox() -> Result<(), PriorityError> {
+    let process_ids = find_roblox_player_processes()?;
+    for process_id in process_ids {
+        // SAFETY: the handle is limited to querying process information.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id) };
+        if handle.is_null() {
+            continue;
+        }
+        let guard = ProcessPriorityGuard {
+            handle,
+            previous_class: 0,
+            active: false,
+        };
+        if !guard.matches_official_player()? {
+            continue;
+        }
+
+        let mut search = WindowSearch {
+            process_id,
+            window: None,
+        };
+        // SAFETY: callback and LPARAM remain valid for this synchronous enumeration.
+        let _ = unsafe {
+            EnumWindows(
+                Some(find_player_window),
+                (&mut search as *mut WindowSearch) as LPARAM,
+            )
+        };
+        if let Some(window) = search.window {
+            // SAFETY: the HWND was returned by EnumWindows. Restoring and foregrounding it
+            // does not send input to the game or alter its state.
+            unsafe { ShowWindow(window, SW_RESTORE) };
+            if unsafe { SetForegroundWindow(window) } != 0 {
+                return Ok(());
+            }
+            return Err(PriorityError::FocusDenied);
+        }
+    }
+    Err(PriorityError::NoPlayerWindow)
 }

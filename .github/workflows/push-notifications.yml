@@ -49,9 +49,9 @@ jobs:
           title = message.splitlines()[0][:240]
 
           payload = {
-              "username": "Phenoix Build Bot",
+              "username": "Phoinex Build Bot",
               "embeds": [{
-                  "title": "🚀 Roblox Phenoix · Repository update",
+                  "title": "🚀 ROBLOX PHOINEX · Repository update",
                   "description": title,
                   "url": compare_url,
                   "color": 12811325,
@@ -62,7 +62,7 @@ jobs:
                       {"name": "Commit", "value": f"[{commit[:7]}]({compare_url})", "inline": True},
                       {"name": "Actions", "value": f"[View workflow run]({run_url})", "inline": True},
                   ],
-                  "footer": {"text": "Roblox Phenoix · GitHub push notifications"},
+                  "footer": {"text": "ROBLOX PHOINEX · GitHub push notifications"},
                   "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               }]
           }

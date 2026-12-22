@@ -2,11 +2,11 @@
 
 ## Scope
 
-Roblox Phenoix is a local Windows companion and launcher. It is not an executor, cheat, exploit, client patcher, anti-cheat bypass, credential manager for Roblox accounts, or Roblox replacement client.
+Roblox Phoinex is a local Windows companion and launcher. It is not an executor, cheat, exploit, client patcher, anti-cheat bypass, credential manager for Roblox accounts, or Roblox replacement client.
 
 ## Roblox integrity boundary
 
-The official Roblox third-party-program guidance says third-party tools must not change how Roblox runs, displays content, or protects user data. It explicitly lists changing the Roblox application, files or memory and replacing images, sounds, fonts, cursors or themes. Phenoix therefore:
+The official Roblox third-party-program guidance says third-party tools must not change how Roblox runs, displays content, or protects user data. It explicitly lists changing the Roblox application, files or memory and replacing images, sounds, fonts, cursors or themes. Phoinex therefore:
 
 - never opens Roblox with PROCESS_VM_READ, PROCESS_VM_WRITE or PROCESS_CREATE_THREAD;
 - never injects, maps, hooks or patches client code;
@@ -20,7 +20,7 @@ Any contribution that crosses these boundaries is rejected, regardless of whethe
 
 ## Assets and features
 
-The phrase "mod" means a Phenoix configuration or external companion feature. Texture packs target Phenoix UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing LWIN/RWIN while the official Roblox Player is foreground. The callback compares only the virtual-key code to those two values, never logs or stores keyboard events, and passes all other events to the next hook.
+The phrase "mod" means a Phoinex configuration or external companion feature. Texture packs target Phoinex UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing LWIN/RWIN while the official Roblox Player is foreground. The callback compares only the virtual-key code to those two values, never logs or stores keyboard events, and passes all other events to the next hook.
 
 ## Threat model
 
@@ -46,7 +46,7 @@ Out of scope:
 
 ## Account and vault rules
 
-Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phenoix does not claim that a local profile selection proves the currently signed-in Roblox identity.
+Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phoinex does not claim that a local profile selection proves the currently signed-in Roblox identity.
 
 The vault uses current-user DPAPI with product/version-specific optional entropy. Private-server bookmark URLs are encrypted at rest. Plaintext is wrapped in Zeroizing<Vec<u8>> and Debug always returns a fixed redacted string. Do not use machine-scope DPAPI. A DPAPI failure must not fall back to plaintext.
 
@@ -63,7 +63,7 @@ A .phenoixpack is data-only. Import code must:
 1. enforce archive, entry-count and uncompressed-size bounds;
 2. reject absolute paths, drive prefixes, '..', ADS colons, symlinks and reparse-point escapes;
 3. reject duplicate case-folded paths on Windows;
-4. canonicalise each destination under the Phenoix data root;
+4. canonicalise each destination under the Phoinex data root;
 5. allow only a fixed set of schema-approved data extensions;
 6. verify publisher signature where present and require explicit local trust for unsigned packs;
 7. parse JSON with deny_unknown_fields / additionalProperties=false;
@@ -73,7 +73,7 @@ A valid Ed25519 signature proves the package came from the signer and was not al
 
 ## IPC and URI security
 
-The named pipe and single-instance mutex use protected explicit DACLs granting access only to their owner and SYSTEM. Remote pipe clients are rejected. The UI child must be the broker's direct OS child and must present a one-time nonce issued in its private process environment before the UI is started. Protocol messages are length-prefixed, versioned, <=16 KiB and schema-validated. Local pipe connections and partial-request reads are limited to five seconds. URI routing registers only the Phenoix-owned phenoix:// scheme; Roblox's roblox-player: association is never replaced. Do not log complete URI query strings.
+The named pipe and single-instance mutex use protected explicit DACLs granting access only to their owner and SYSTEM. Remote pipe clients are rejected. The UI child must be the broker's direct OS child and must present a one-time nonce issued in its private process environment before the UI is started. Protocol messages are length-prefixed, versioned, <=16 KiB and schema-validated. Local pipe connections and partial-request reads are limited to five seconds. URI routing registers only the Phoinex-owned phenoix:// scheme; Roblox's roblox-player: association is never replaced. Do not log complete URI query strings.
 
 ## Update security
 
@@ -91,3 +91,8 @@ Report vulnerabilities privately to the repository owner rather than publishing 
 ### Discord Rich Presence
 
 The optional Activity Sanitiser communicates only with the local Discord desktop IPC named pipe. It uses the user's own public Discord Application ID for basic SET_ACTIVITY, requests no OAuth token or Discord credentials, and sends only user-approved activity text and fields. URL-like and private-server-like text is rejected. No Roblox server/private-server link or query parameter is collected or transmitted.
+
+
+## Process monitoring and window focus
+
+The Process Monitor accepts only the official RobloxPlayerBeta.exe in the current user's canonical Roblox Versions directory. For telemetry it requests PROCESS_QUERY_LIMITED_INFORMATION and uses Windows process-time and process-memory-counter APIs. It never requests PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, suspend/resume or terminate access. Window focus enumerates visible top-level windows and asks Windows to foreground the verified process window; it does not send keyboard or mouse events. Audio mute/restore is scoped to the Roblox Core Audio session.

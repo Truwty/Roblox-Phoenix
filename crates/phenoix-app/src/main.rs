@@ -8,12 +8,14 @@ use phenoix_diag::export::{ExportText, build_redacted_zip};
 #[cfg(windows)]
 use phenoix_ipc::BrokerCommand;
 use phenoix_launch::recover_incomplete_transactions;
+#[cfg(windows)]
+use std::collections::{HashMap, VecDeque};
 use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
     sync::mpsc::{self, Receiver, TryRecvError},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tracing_subscriber::EnvFilter;
 
@@ -21,9 +23,13 @@ use tracing_subscriber::EnvFilter;
 enum Section {
     #[default]
     Home,
-    Accounts,
-    Modules,
     Profiles,
+    Accounts,
+    Communities,
+    Marketplace,
+    Chat,
+    Monitor,
+    Modules,
     Configuration,
     Screenshots,
     Diagnostics,
@@ -31,23 +37,16 @@ enum Section {
 }
 
 impl Section {
-    const ALL: [(Self, &'static str); 8] = [
-        (Self::Home, "Home"),
-        (Self::Accounts, "Accounts"),
-        (Self::Modules, "Modules"),
-        (Self::Profiles, "Experiences"),
-        (Self::Configuration, "Config"),
-        (Self::Screenshots, "Screenshots"),
-        (Self::Diagnostics, "Diagnostics"),
-        (Self::Settings, "Settings"),
-    ];
-
     const fn title(self) -> &'static str {
         match self {
-            Self::Home => "Overview",
-            Self::Accounts => "Account profiles",
+            Self::Home => "Launchpad",
+            Self::Profiles => "Games",
+            Self::Accounts => "Players",
+            Self::Communities => "Communities",
+            Self::Marketplace => "Marketplace",
+            Self::Chat => "Chat",
+            Self::Monitor => "Process monitor",
             Self::Modules => "Feature library",
-            Self::Profiles => "Saved experiences",
             Self::Configuration => "Feature configuration",
             Self::Screenshots => "Screenshot Vault",
             Self::Diagnostics => "Diagnostics",
@@ -62,6 +61,15 @@ struct ScreenshotEntry {
     name: String,
     size_bytes: u64,
     modified_unix: u64,
+}
+
+
+#[cfg(windows)]
+#[derive(Debug, Clone)]
+struct MonitorRow {
+    metrics: phenoix_win32::process::ProcessMetrics,
+    cpu_percent: Option<f32>,
+    cpu_history: Vec<f32>,
 }
 
 const MAX_SCREENSHOT_DEPTH: usize = 5;
@@ -247,8 +255,12 @@ fn scan_screenshot_directory(
     Ok((found, truncated))
 }
 
-struct PhenoixApp {
+struct PhoinexApp {
     section: Section,
+    search_query: String,
+    nav_expanded: bool,
+    quick_actions_open: bool,
+    brand_texture: Option<egui::TextureHandle>,
     data_dir: PathBuf,
     accounts: Option<AccountStore>,
     storage_error: Option<String>,
@@ -259,6 +271,7 @@ struct PhenoixApp {
     screenshot_dir: String,
     status: String,
     status_is_error: bool,
+    toast_at: Option<Instant>,
     last_export: Option<PathBuf>,
     network_results: Option<Vec<phenoix_mods::network::EndpointProbe>>,
     network_receiver: Option<Receiver<Vec<phenoix_mods::network::EndpointProbe>>>,
@@ -315,10 +328,24 @@ struct PhenoixApp {
     #[cfg(windows)]
     presence_session: Option<phenoix_win32::presence::DiscordPresenceSession>,
     #[cfg(windows)]
+    monitor_rows: Vec<MonitorRow>,
+    #[cfg(windows)]
+    process_cpu_samples: HashMap<u32, (Instant, u64)>,
+    #[cfg(windows)]
+    process_cpu_history: HashMap<u32, VecDeque<f32>>,
+    #[cfg(windows)]
+    monitor_error: Option<String>,
+    #[cfg(windows)]
+    last_process_refresh: Option<Instant>,
+    #[cfg(windows)]
+    hud_open: bool,
+    #[cfg(windows)]
+    mute_restore_volume: Option<u8>,
+    #[cfg(windows)]
     presence_error: Option<String>,
 }
 
-impl PhenoixApp {
+impl PhoinexApp {
     fn new() -> Self {
         let data_dir = data_directory();
         let (startup_status, startup_status_is_error) = match recover_incomplete_transactions(
@@ -356,7 +383,7 @@ impl PhenoixApp {
             Ok(backups) => (backups, None),
             Err(error) => (Vec::new(), Some(error.to_string())),
         };
-        let default_screenshot_dir = dirs_pictures().join("Roblox Phenoix");
+        let default_screenshot_dir = dirs_pictures().join("Roblox Phoinex");
         #[cfg(windows)]
         let presence_app_id = fs::read_to_string(data_dir.join("discord-application-id.txt"))
             .ok()
@@ -370,6 +397,10 @@ impl PhenoixApp {
 
         Self {
             section: Section::Home,
+            search_query: String::new(),
+            nav_expanded: false,
+            quick_actions_open: false,
+            brand_texture: None,
             data_dir,
             accounts,
             storage_error,
@@ -380,6 +411,7 @@ impl PhenoixApp {
             screenshot_dir,
             status: startup_status,
             status_is_error: startup_status_is_error,
+            toast_at: None,
             last_export: None,
             network_results: None,
             network_receiver: None,
@@ -439,6 +471,20 @@ impl PhenoixApp {
             #[cfg(windows)]
             presence_session: None,
             #[cfg(windows)]
+            monitor_rows: Vec::new(),
+            #[cfg(windows)]
+            process_cpu_samples: HashMap::new(),
+            #[cfg(windows)]
+            process_cpu_history: HashMap::new(),
+            #[cfg(windows)]
+            monitor_error: None,
+            #[cfg(windows)]
+            last_process_refresh: None,
+            #[cfg(windows)]
+            hud_open: false,
+            #[cfg(windows)]
+            mute_restore_volume: None,
+            #[cfg(windows)]
             presence_error: None,
         }
     }
@@ -485,6 +531,7 @@ impl PhenoixApp {
     fn set_status(&mut self, message: impl Into<String>, is_error: bool) {
         self.status = message.into();
         self.status_is_error = is_error;
+        self.toast_at = Some(Instant::now());
     }
 
     fn profiles(&self) -> Vec<AccountProfile> {
@@ -572,7 +619,7 @@ impl PhenoixApp {
             Ok(response) if response.ok => self.set_status(response.message, false),
             Ok(response) => self.set_status(response.message, true),
             Err(error) => self.set_status(
-                format!("Could not contact the Phenoix broker: {error}"),
+                format!("Could not contact the Phoinex broker: {error}"),
                 true,
             ),
         }
@@ -777,7 +824,7 @@ impl PhenoixApp {
             "No"
         };
         let report = format!(
-            "Roblox Phenoix diagnostics\nVersion: {}\nOS: {}\nArchitecture: {}\nTimestamp (UTC): {}\nLocal profile count: {}\nLocal profile selected: {}\nAccount identifiers: Not collected\nData directory: [REDACTED]\nRoblox credentials: Not collected\nProcess memory: Not collected\n",
+            "Roblox Phoinex diagnostics\nVersion: {}\nOS: {}\nArchitecture: {}\nTimestamp (UTC): {}\nLocal profile count: {}\nLocal profile selected: {}\nAccount identifiers: Not collected\nData directory: [REDACTED]\nRoblox credentials: Not collected\nProcess memory: Not collected\n",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
@@ -1265,16 +1312,442 @@ impl PhenoixApp {
         self.set_status(format!("Screenshot: {}", path.display()), false);
     }
 
+
+
+    #[cfg(windows)]
+    fn refresh_process_metrics(&mut self) {
+        use std::collections::HashSet;
+
+        if self.last_process_refresh.is_some_and(|last| last.elapsed() < Duration::from_millis(850)) {
+            return;
+        }
+        self.last_process_refresh = Some(Instant::now());
+
+        match phenoix_win32::process::read_running_roblox_metrics() {
+            Ok(metrics) => {
+                let now = Instant::now();
+                let mut active_processes = HashSet::new();
+                let mut rows = Vec::with_capacity(metrics.len());
+
+                for metric in metrics {
+                    active_processes.insert(metric.process_id);
+                    let cpu_percent = self
+                        .process_cpu_samples
+                        .get(&metric.process_id)
+                        .and_then(|(previous_time, previous_cpu)| {
+                            let elapsed = now.duration_since(*previous_time).as_secs_f64();
+                            if elapsed <= 0.001 {
+                                None
+                            } else {
+                                let delta = metric.cpu_time_100ns.saturating_sub(*previous_cpu);
+                                Some((delta as f64 / 10_000_000.0 / elapsed * 100.0) as f32)
+                            }
+                        });
+                    self.process_cpu_samples.insert(
+                        metric.process_id,
+                        (now, metric.cpu_time_100ns),
+                    );
+
+                    let history = self
+                        .process_cpu_history
+                        .entry(metric.process_id)
+                        .or_default();
+                    if let Some(value) = cpu_percent {
+                        history.push_back(value.clamp(0.0, 100.0));
+                        while history.len() > 28 {
+                            history.pop_front();
+                        }
+                    }
+
+                    rows.push(MonitorRow {
+                        metrics: metric,
+                        cpu_percent,
+                        cpu_history: history.iter().copied().collect(),
+                    });
+                }
+
+                self.process_cpu_samples
+                    .retain(|process_id, _| active_processes.contains(process_id));
+                self.process_cpu_history
+                    .retain(|process_id, _| active_processes.contains(process_id));
+                self.monitor_rows = rows;
+                self.monitor_error = None;
+            }
+            Err(phenoix_win32::process::PriorityError::NoRunningClient) => {
+                self.monitor_rows.clear();
+                self.process_cpu_samples.clear();
+                self.process_cpu_history.clear();
+                self.monitor_error = Some("No verified official Roblox Player process is running.".to_owned());
+            }
+            Err(error) => {
+                self.monitor_error = Some(format!("Process telemetry is unavailable: {error}"));
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn focus_roblox(&mut self) {
+        match phenoix_win32::process::focus_running_roblox() {
+            Ok(()) => self.set_status("Requested Windows focus for the verified Roblox Player window.", false),
+            Err(error) => self.set_status(format!("Could not focus Roblox: {error}"), true),
+        }
+    }
+
+    #[cfg(windows)]
+    fn toggle_roblox_mute(&mut self) {
+        match phenoix_win32::audio::read_roblox_volume_percent() {
+            Ok(current) if current > 0 => {
+                match phenoix_win32::audio::set_roblox_volume_percent(0) {
+                    Ok(_) => {
+                        self.mute_restore_volume = Some(current);
+                        self.audio_volume_percent = 0.0;
+                        self.set_status("Muted the Roblox Player audio session only.", false);
+                    }
+                    Err(error) => self.set_status(format!("Could not mute Roblox audio: {error}"), true),
+                }
+            }
+            Ok(_) => {
+                let restore = self.mute_restore_volume.take().unwrap_or(100);
+                match phenoix_win32::audio::set_roblox_volume_percent(restore) {
+                    Ok(_) => {
+                        self.audio_volume_percent = f32::from(restore);
+                        self.set_status(format!("Restored Roblox Player audio to {restore}%. Other applications were not changed."), false);
+                    }
+                    Err(error) => self.set_status(format!("Could not restore Roblox audio: {error}"), true),
+                }
+            }
+            Err(error) => self.set_status(format!("Could not read the Roblox audio session: {error}"), true),
+        }
+    }
+
+    #[cfg(windows)]
+    fn render_process_monitor(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Roblox Player monitor").size(24.0).strong());
+        ui.label(RichText::new("Read-only metrics for the verified official Windows Player process. Phoinex never reads process memory or changes game code.").color(Color32::from_rgb(165, 154, 143)));
+        ui.add_space(12.0);
+        ui.horizontal_wrapped(|ui| {
+            if primary_button(ui, "Focus Roblox") {
+                self.focus_roblox();
+            }
+            if ui.button("Mute / restore audio").clicked() {
+                self.toggle_roblox_mute();
+            }
+            if ui.button(if self.hud_open { "HUD is open" } else { "Open second-screen HUD" }).clicked() {
+                self.hud_open = true;
+            }
+            if ui.button("Refresh now").clicked() {
+                self.last_process_refresh = None;
+                self.refresh_process_metrics();
+            }
+        });
+        ui.add_space(12.0);
+
+        if let Some(error) = &self.monitor_error {
+            empty_panel(ui, "Roblox Player not detected", error);
+        } else if self.monitor_rows.is_empty() {
+            empty_panel(ui, "Waiting for telemetry", "Start the official Roblox Player to see process metrics here.");
+        }
+
+        for row in self.monitor_rows.clone() {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(24, 20, 18))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(16.0)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("ROBLOX PLAYER").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            let (label, color) = if row.metrics.is_foreground {
+                                ("FOREGROUND", Color32::from_rgb(133, 176, 137))
+                            } else {
+                                ("RUNNING", Color32::from_rgb(165, 154, 143))
+                            };
+                            ui.label(RichText::new(label).small().strong().color(color));
+                        });
+                    });
+                    ui.label(RichText::new(format!("PID {}", row.metrics.process_id)).small().monospace().color(Color32::from_rgb(165, 154, 143)));
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        metric_card(ui, "CPU · ONE CORE", &row.cpu_percent.map(|value| format!("{value:.1}%")).unwrap_or_else(|| "—".to_owned()), "Process CPU time delta");
+                        metric_card(ui, "WORKING SET", &format_bytes(row.metrics.working_set_bytes), "Resident memory");
+                        metric_card(ui, "UPTIME", &format_duration(row.metrics.uptime_seconds), "Since process start");
+                    });
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(format!("CPU history  {}", sparkline(&row.cpu_history))).monospace().color(Color32::from_rgb(255, 122, 26)));
+                    ui.label(RichText::new(format!("Private bytes · {}", format_bytes(row.metrics.private_bytes))).small().color(Color32::from_rgb(165, 154, 143)));
+                });
+            ui.add_space(8.0);
+        }
+
+        ui.add_space(8.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("METRICS THAT ARE NOT AVAILABLE").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label("FPS / frame time  —  not available; no reliable, non-invasive Roblox frame telemetry provider is enabled.");
+                ui.label("Game server ping  —  not available; the Network Helper checks fixed public HTTPS endpoints and is not an in-game ping.");
+                ui.label("AFK state  —  not inferred. Phoinex does not watch player input or activity.");
+                if ui.button("Open feature library / connectivity tools").clicked() {
+                    self.section = Section::Modules;
+                }
+            });
+    }
+
+    #[cfg(windows)]
+    fn render_monitor_hud(&mut self, context: &egui::Context) {
+        if !self.hud_open {
+            return;
+        }
+
+        let title = "Phoinex · Live HUD";
+        let viewport = egui::ViewportId::from_hash_of("phoinex-live-hud");
+        let rows = self.monitor_rows.clone();
+        let account = self.active_profile()
+            .map(|profile| profile.display_name)
+            .unwrap_or_else(|| "No local profile".to_owned());
+        let mut close_requested = false;
+
+        context.show_viewport_immediate(
+            viewport,
+            egui::ViewportBuilder::default()
+                .with_title(title)
+                .with_inner_size([340.0, 250.0])
+                .with_min_inner_size([300.0, 210.0])
+                .with_resizable(true),
+            |hud, _class| {
+                hud.ctx().set_visuals(egui::Visuals::dark());
+                if hud.input(|input| input.viewport().close_requested()) {
+                    close_requested = true;
+                }
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::new().fill(Color32::from_rgb(15, 13, 12)).inner_margin(14.0))
+                    .show(hud, |hud| {
+                        hud.horizontal(|hud| {
+                            hud.label(RichText::new("✦ PHOINEX").strong().color(Color32::from_rgb(255, 122, 26)));
+                            hud.with_layout(egui::Layout::right_to_left(Align::Center), |hud| {
+                                hud.label(RichText::new("LIVE").small().strong().color(Color32::from_rgb(133, 176, 137)));
+                            });
+                        });
+                        hud.separator();
+                        hud.label(RichText::new(account).strong().color(Color32::from_rgb(245, 239, 230)));
+                        if let Some(row) = rows.first() {
+                            hud.horizontal_wrapped(|hud| {
+                                hud.label(RichText::new(format!("CPU {}", row.cpu_percent.map(|v| format!("{v:.1}%")).unwrap_or_else(|| "—".to_owned()))).monospace());
+                                hud.label(RichText::new(format!("RAM {}", format_bytes(row.metrics.working_set_bytes))).monospace());
+                            });
+                            hud.label(RichText::new(format!("UPTIME {}", format_duration(row.metrics.uptime_seconds))).monospace().color(Color32::from_rgb(165, 154, 143)));
+                            hud.label(RichText::new(if row.metrics.is_foreground { "WINDOW · FOREGROUND" } else { "WINDOW · BACKGROUND" }).small().color(Color32::from_rgb(165, 154, 143)));
+                            hud.label(RichText::new(sparkline(&row.cpu_history)).monospace().color(Color32::from_rgb(255, 122, 26)));
+                        } else {
+                            hud.label("Roblox Player not detected.");
+                        }
+                        hud.separator();
+                        hud.label(RichText::new("FPS —     GAME PING —     AFK —").small().monospace().color(Color32::from_rgb(165, 154, 143)));
+                        if hud.button("Close HUD").clicked() {
+                            close_requested = true;
+                        }
+                    });
+            },
+        );
+
+        if close_requested {
+            self.hud_open = false;
+        }
+    }
+
+    fn render_communities(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Community spaces").size(24.0).strong());
+        ui.label(RichText::new("Official Phoinex support destinations. These links open externally; the launcher does not read messages, track members or automate social activity.").color(Color32::from_rgb(165, 154, 143)));
+        ui.add_space(18.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("DISCORD SUPPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.add_space(5.0);
+                ui.label(RichText::new("Announcements, help and community discussion.").color(Color32::from_rgb(245, 239, 230)));
+                ui.hyperlink_to("Join the Phoinex Discord support server", "https://discord.gg/Qbgcjfk5S7");
+            });
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("YAPIN SUPPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.add_space(5.0);
+                ui.label(RichText::new("A second support and community destination.").color(Color32::from_rgb(245, 239, 230)));
+                ui.hyperlink_to("Open the Phoinex Yapin server", "https://yapin.gg/invite/SNZR");
+            });
+        ui.add_space(14.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(16.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("ROBLOX COMMUNITIES").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label("Browse and manage Roblox communities on Roblox itself.");
+                ui.hyperlink_to("Open official Roblox Communities", "https://www.roblox.com/communities");
+            });
+    }
+
+    fn render_marketplace(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Marketplace").size(24.0).strong());
+        ui.label(RichText::new("Use Roblox's official marketplace in your browser. Phoinex does not mirror catalogue discovery, scrape listings or handle trades.").color(Color32::from_rgb(165, 154, 143)));
+        ui.add_space(18.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("ROBLOX AVATAR SHOP").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.add_space(6.0);
+                ui.label("Browse avatar items and accessories on the official Roblox website.");
+                ui.hyperlink_to("Open Roblox Marketplace", "https://www.roblox.com/catalog");
+            });
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("CREATOR STORE").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.add_space(6.0);
+                ui.label("Creator assets and tools stay on Roblox's official destination.");
+                ui.hyperlink_to("Open Roblox Creator Store", "https://create.roblox.com/store");
+            });
+    }
+
+    fn render_chat(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Chat").size(24.0).strong());
+        ui.label(RichText::new("Continue conversations through Roblox's official website or application. Phoinex does not read, send or automate messages.").color(Color32::from_rgb(165, 154, 143)));
+        ui.add_space(18.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(24, 20, 18))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(18.0)
+            .show(ui, |ui| {
+                ui.label(RichText::new("ROBLOX MESSAGES").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.add_space(6.0);
+                ui.label("Open the official Roblox messaging destination in your default browser.");
+                ui.hyperlink_to("Open Roblox Messages", "https://www.roblox.com/messages");
+            });
+    }
+
+    fn render_local_search(&mut self, ui: &mut egui::Ui, query: &str) {
+        ui.label(RichText::new("Local search").size(22.0).strong());
+        ui.label(RichText::new("Results are limited to your saved Phoinex data and built-in pages. Roblox catalogue, chat and global player searches are not queried.").small().color(Color32::from_rgb(165, 154, 143)));
+        ui.add_space(12.0);
+
+        let accounts = self.profiles();
+        let games = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
+        let mut found = false;
+
+        for profile in accounts {
+            let haystack = format!("{} {} {}", profile.display_name, profile.username, profile.user_id).to_ascii_lowercase();
+            if haystack.contains(query) {
+                found = true;
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(24, 20, 18))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .inner_margin(12.0)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&profile.display_name).strong());
+                                ui.label(RichText::new(format!("@{} · {}", profile.username, profile.user_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                                if ui.button("Open Players").clicked() {
+                                    self.section = Section::Accounts;
+                                    self.search_query.clear();
+                                }
+                            });
+                        });
+                    });
+            }
+        }
+
+        for game in games {
+            let haystack = format!("{} {}", game.name, game.place_id).to_ascii_lowercase();
+            if haystack.contains(query) {
+                found = true;
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(24, 20, 18))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .inner_margin(12.0)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&game.name).strong());
+                                ui.label(RichText::new(format!("Public place ID · {}", game.place_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                                if primary_button(ui, "Launch") {
+                                    self.launch_saved_profile(game.id);
+                                    self.search_query.clear();
+                                }
+                                if ui.button("Open Games").clicked() {
+                                    self.section = Section::Profiles;
+                                    self.search_query.clear();
+                                }
+                            });
+                        });
+                    });
+            }
+        }
+
+        for (section, label) in [
+            (Section::Home, "Launchpad"),
+            (Section::Profiles, "Games"),
+            (Section::Accounts, "Players"),
+            (Section::Communities, "Communities"),
+            (Section::Marketplace, "Marketplace"),
+            (Section::Chat, "Chat"),
+            (Section::Monitor, "Process monitor"),
+            (Section::Modules, "Feature library"),
+            (Section::Configuration, "Feature configuration"),
+            (Section::Screenshots, "Screenshot Vault"),
+            (Section::Diagnostics, "Diagnostics"),
+            (Section::Settings, "Settings"),
+        ] {
+            if label.to_ascii_lowercase().contains(query) {
+                found = true;
+                if ui.button(format!("Open {label}")).clicked() {
+                    self.section = section;
+                    self.search_query.clear();
+                }
+            }
+        }
+
+        if !found {
+            empty_panel(ui, "No local matches", "Try a saved account label, saved experience name, place ID or Phoinex tool name.");
+        }
+    }
+
     fn render_home(&mut self, ui: &mut egui::Ui) {
         let active = self.active_profile();
         ui.label(
             RichText::new("Your Roblox setup, in one place.")
                 .size(24.0)
                 .strong()
-                .color(Color32::from_rgb(237, 233, 225)),
+                .color(Color32::from_rgb(245, 239, 230)),
         );
         ui.add_space(4.0);
-        ui.label(RichText::new("A native companion launcher. Your account labels stay local; Roblox authentication stays official.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(RichText::new("A native companion launcher. Your account labels stay local; Roblox authentication stays official.").color(Color32::from_rgb(165, 154, 143)));
         ui.add_space(22.0);
 
         ui.horizontal(|ui| {
@@ -1291,18 +1764,18 @@ impl PhenoixApp {
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(18.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("READY TO PLAY").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("READY TO PLAY").small().strong().color(Color32::from_rgb(255, 122, 26)));
                 ui.add_space(8.0);
                 if let Some(profile) = active {
                     ui.label(RichText::new(format!("Selected profile · {} (@{})", profile.display_name, profile.username)).size(18.0).strong());
-                    ui.label(RichText::new("This is a local label. It does not sign you into or switch your Roblox account.").small().color(Color32::from_rgb(163, 159, 149)));
+                    ui.label(RichText::new("This is a local label; it does not authenticate or switch your Roblox account.").small().color(Color32::from_rgb(165, 154, 143)));
                 } else {
                     ui.label(RichText::new("No local profile selected").size(18.0).strong());
-                    ui.label(RichText::new("Add a profile if you want Phenoix to remember a display name and public user ID.").small().color(Color32::from_rgb(163, 159, 149)));
+                    ui.label(RichText::new("Add a profile if you want Phoinex to remember a display name and public user ID.").small().color(Color32::from_rgb(165, 154, 143)));
                 }
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
@@ -1314,7 +1787,7 @@ impl PhenoixApp {
                     }
                 });
                 ui.add_space(12.0);
-                ui.label(RichText::new("Join a public experience by place ID").small().color(Color32::from_rgb(163, 159, 149)));
+                ui.label(RichText::new("Join a public experience by place ID").small().color(Color32::from_rgb(165, 154, 143)));
                 ui.horizontal(|ui| {
                     ui.add_sized([220.0, 34.0], TextEdit::singleline(&mut self.place_id).hint_text("Place ID"));
                     if primary_button(ui, "Play") {
@@ -1322,6 +1795,41 @@ impl PhenoixApp {
                     }
                 });
             });
+
+
+        let saved_experiences = self.launch_profiles.as_ref().map(LaunchProfileStore::list).unwrap_or_default();
+        if !saved_experiences.is_empty() {
+            ui.add_space(16.0);
+            egui::Frame::new()
+                .fill(Color32::from_rgb(24, 20, 18))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(16.0)
+                .show(ui, |ui| {
+                    ui.label(RichText::new("CONTINUE PLAYING").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                    ui.add_space(8.0);
+                    for game in saved_experiences.iter().take(3) {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&game.name).strong());
+                                ui.label(RichText::new(format!("Public place ID · {}", game.place_id)).small().color(Color32::from_rgb(165, 154, 143)));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                                if primary_button(ui, "Launch") {
+                                    self.launch_saved_profile(game.id);
+                                }
+                                if ui.button("Select").clicked() {
+                                    self.activate_launch_profile(game.id);
+                                }
+                            });
+                        });
+                        ui.separator();
+                    }
+                    if ui.button("Manage saved experiences").clicked() {
+                        self.section = Section::Profiles;
+                    }
+                });
+        }
 
         ui.add_space(14.0);
         ui.horizontal(|ui| {
@@ -1333,12 +1841,12 @@ impl PhenoixApp {
 
     fn render_accounts(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Account profiles").size(24.0).strong());
-        ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(165, 154, 143)));
         ui.add_space(16.0);
 
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -1346,7 +1854,7 @@ impl PhenoixApp {
                     RichText::new("ADD A PROFILE")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -1383,7 +1891,7 @@ impl PhenoixApp {
             RichText::new("SAVED PROFILES")
                 .small()
                 .strong()
-                .color(Color32::from_rgb(163, 159, 149)),
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(8.0);
 
@@ -1396,13 +1904,13 @@ impl PhenoixApp {
             empty_panel(
                 ui,
                 "No profiles saved yet",
-                "Add a profile above. Phenoix only stores the values you enter.",
+                "Add a profile above. Phoinex only stores the values you enter.",
             );
         }
         for profile in profiles {
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -1415,7 +1923,7 @@ impl PhenoixApp {
                                     profile.username, profile.user_id
                                 ))
                                 .small()
-                                .color(Color32::from_rgb(163, 159, 149)),
+                                .color(Color32::from_rgb(165, 154, 143)),
                             );
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1427,7 +1935,7 @@ impl PhenoixApp {
                                     RichText::new("SELECTED")
                                         .small()
                                         .strong()
-                                        .color(Color32::from_rgb(196, 124, 61)),
+                                        .color(Color32::from_rgb(255, 122, 26)),
                                 );
                             } else if ui.button("Select").clicked() {
                                 self.activate_account(profile.id);
@@ -1442,8 +1950,8 @@ impl PhenoixApp {
     fn render_screenshots(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Screenshot Vault").size(24.0).strong());
         ui.label(
-            RichText::new("Browse image files in the folder you selected. Phenoix does not scan Roblox installation folders or read image contents during indexing.")
-                .color(Color32::from_rgb(163, 159, 149)),
+            RichText::new("Browse image files in the folder you selected. Phoinex does not scan Roblox installation folders or read image contents during indexing.")
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(14.0);
         ui.label(
@@ -1474,7 +1982,7 @@ impl PhenoixApp {
         for entry in self.screenshot_entries.clone() {
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
                 .corner_radius(egui::CornerRadius::same(6))
                 .inner_margin(10.0)
                 .show(ui, |ui| {
@@ -1497,7 +2005,7 @@ impl PhenoixApp {
                                 entry.path.display()
                             ))
                             .small()
-                            .color(Color32::from_rgb(163, 159, 149)),
+                            .color(Color32::from_rgb(165, 154, 143)),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             if ui.button("Show").clicked() {
@@ -1518,7 +2026,7 @@ impl PhenoixApp {
             ui.add_space(12.0);
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -1530,7 +2038,7 @@ impl PhenoixApp {
                             ))
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(196, 124, 61)),
+                            .color(Color32::from_rgb(255, 122, 26)),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             close_preview = ui.button("Close preview").clicked();
@@ -1548,7 +2056,7 @@ impl PhenoixApp {
         ui.label(
             RichText::new("Read-only recursive index, depth capped at 5 and 500 files. Previews are loaded only when requested, limited to 32 MiB per source file and 4096 × 4096 pixels, then downscaled. Watch mode is not implemented.")
                 .small()
-                .color(Color32::from_rgb(163, 159, 149)),
+                .color(Color32::from_rgb(165, 154, 143)),
         );
     }
 
@@ -1556,7 +2064,7 @@ impl PhenoixApp {
         ui.label(RichText::new("Feature library").size(24.0).strong());
         ui.label(
             RichText::new("The registry and JSON configuration schemas are embedded. Every row shows the actual runtime status; written specifications are not presented as finished features.")
-                .color(Color32::from_rgb(163, 159, 149)),
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(14.0);
 
@@ -1567,7 +2075,7 @@ impl PhenoixApp {
                 "Planned",
             ),
             (
-                "Phenoix Asset Packs",
+                "Phoinex Asset Packs",
                 "Hash-checked data-only theme archive import.",
                 "Basic import",
             ),
@@ -1626,7 +2134,7 @@ impl PhenoixApp {
         for (index, (name, description, state)) in features.into_iter().enumerate() {
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -1634,14 +2142,14 @@ impl PhenoixApp {
                         ui.label(
                             RichText::new(format!("{:02}", index + 1))
                                 .monospace()
-                                .color(Color32::from_rgb(196, 124, 61)),
+                                .color(Color32::from_rgb(255, 122, 26)),
                         );
                         ui.vertical(|ui| {
                             ui.label(RichText::new(name).strong());
                             ui.label(
                                 RichText::new(description)
                                     .small()
-                                    .color(Color32::from_rgb(163, 159, 149)),
+                                    .color(Color32::from_rgb(165, 154, 143)),
                             );
                         });
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -1653,7 +2161,7 @@ impl PhenoixApp {
                             {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
-                                Color32::from_rgb(196, 124, 61)
+                                Color32::from_rgb(255, 122, 26)
                             };
                             ui.label(RichText::new(state).small().color(color));
                         });
@@ -1665,21 +2173,21 @@ impl PhenoixApp {
         ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("PHENOIX DATA PACKS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(255, 122, 26)));
                 ui.label(
                     RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
                 egui::ComboBox::from_label("Pack type")
                     .selected_text(self.pack_kind.label())
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Theme, "Phenoix theme assets");
+                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Theme, "Phoinex theme assets");
                         ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Profile, "Modpack profile data");
                     });
                 if primary_button(ui, "Verify and install data pack") {
@@ -1693,7 +2201,7 @@ impl PhenoixApp {
                     RichText::new("SAVED PREVIOUS VERSIONS")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 if let Some(error) = &self.pack_backup_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
@@ -1701,7 +2209,7 @@ impl PhenoixApp {
                     ui.label(
                         RichText::new("No previous pack versions are currently saved.")
                             .small()
-                            .color(Color32::from_rgb(163, 159, 149)),
+                            .color(Color32::from_rgb(165, 154, 143)),
                     );
                 } else {
                     let selected_text = self
@@ -1756,7 +2264,7 @@ impl PhenoixApp {
                         ui.label(
                             RichText::new(format!("Previous version backed up at {}", backup.display()))
                                 .small()
-                                .color(Color32::from_rgb(163, 159, 149)),
+                                .color(Color32::from_rgb(165, 154, 143)),
                         );
                     }
                 }
@@ -1765,15 +2273,15 @@ impl PhenoixApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(255, 122, 26)));
                 ui.label(
                     RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
                 egui::ComboBox::from_label("Effect preset")
@@ -1797,15 +2305,15 @@ impl PhenoixApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(255, 122, 26)));
                 ui.label(
-                    RichText::new("Compare two JSON snapshots you choose. Phenoix does not search for or write Roblox configuration.")
+                    RichText::new("Compare two JSON snapshots you choose. Phoinex does not search for or write Roblox configuration.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 ui.add_space(8.0);
                 ui.label("Baseline JSON path");
@@ -1829,12 +2337,12 @@ impl PhenoixApp {
                         let (label, color) = match change.kind {
                             phenoix_mods::fflag::ChangeKind::Added => ("ADDED", Color32::from_rgb(133, 176, 137)),
                             phenoix_mods::fflag::ChangeKind::Removed => ("REMOVED", Color32::LIGHT_RED),
-                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(196, 124, 61)),
+                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(255, 122, 26)),
                         };
                         let before = change.before.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         let after = change.after.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         ui.label(RichText::new(format!("{label}  {}", change.key)).strong().color(color));
-                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(163, 159, 149)));
+                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(165, 154, 143)));
                     }
                 }
             });
@@ -1842,15 +2350,15 @@ impl PhenoixApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(163, 159, 149)));
+                ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(255, 122, 26)));
+                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(165, 154, 143)));
                 ui.add_space(8.0);
                 if self.network_receiver.is_some() {
-                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(163, 159, 149)));
+                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(165, 154, 143)));
                 } else if primary_button(ui, "Test Roblox endpoints") {
                     self.start_network_probe(ui.ctx().clone());
                 }
@@ -1876,15 +2384,15 @@ impl PhenoixApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(196, 124, 61)));
+                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(255, 122, 26)));
                 ui.label(
                     RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 #[cfg(windows)]
                 {
@@ -1920,7 +2428,7 @@ impl PhenoixApp {
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -1928,14 +2436,14 @@ impl PhenoixApp {
                     RichText::new("RAM PARKER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.label(
                     RichText::new(
-                        "Optional: lower the exact Roblox Player process to Windows below-normal priority. This can reduce game responsiveness. No process memory, game files, threads or client settings are changed. Phenoix restores the previous priority on normal close; forced termination may require a manual reset in Task Manager.",
+                        "Optional: lower the exact Roblox Player process to Windows below-normal priority. This can reduce game responsiveness. No process memory, game files, threads or client settings are changed. Phoinex restores the previous priority on normal close; forced termination may require a manual reset in Task Manager.",
                     )
                     .small()
-                    .color(Color32::from_rgb(163, 159, 149)),
+                    .color(Color32::from_rgb(165, 154, 143)),
                 );
                 #[cfg(windows)]
                 {
@@ -1951,13 +2459,13 @@ impl PhenoixApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
             });
         ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -1965,12 +2473,12 @@ impl PhenoixApp {
                     RichText::new("INPUT GUARD")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.label(
                     RichText::new("Explicitly suppresses only the left/right Windows keys while the official Roblox Player owns the foreground. Other keys are passed straight through and are never logged or stored.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 #[cfg(windows)]
                 {
@@ -1987,7 +2495,7 @@ impl PhenoixApp {
                             .color(if active {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
-                                Color32::from_rgb(163, 159, 149)
+                                Color32::from_rgb(165, 154, 143)
                             }),
                     );
                 }
@@ -1995,14 +2503,14 @@ impl PhenoixApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
             });
 
         ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -2010,12 +2518,12 @@ impl PhenoixApp {
                     RichText::new("ACTIVITY SANITISER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.label(
                     RichText::new("Uses Discord's local desktop IPC. It never reads Discord credentials and never sends server or private-server links.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 #[cfg(windows)]
                 {
@@ -2070,7 +2578,7 @@ impl PhenoixApp {
                         .color(if self.presence_session.is_some() {
                             Color32::from_rgb(133, 176, 137)
                         } else {
-                            Color32::from_rgb(163, 159, 149)
+                            Color32::from_rgb(165, 154, 143)
                         }),
                     );
                     if let Some(error) = &self.presence_error {
@@ -2082,7 +2590,7 @@ impl PhenoixApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
             });
     }
@@ -2215,14 +2723,14 @@ impl PhenoixApp {
     fn render_configuration(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Feature configuration").size(24.0).strong());
         ui.label(
-            RichText::new("Configure Phenoix-owned feature settings using Base → Account → Game inheritance. Values are local JSON data and never written into Roblox files.")
-                .color(Color32::from_rgb(163, 159, 149)),
+            RichText::new("Configure Phoinex-owned feature settings using Base → Account → Game inheritance. Values are local JSON data and never written into Roblox files.")
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(16.0);
 
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -2230,7 +2738,7 @@ impl PhenoixApp {
                     RichText::new("CONFIGURATION TARGET")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -2283,19 +2791,19 @@ impl PhenoixApp {
                 ui.label(
                     RichText::new(format!("Account layer: {account}"))
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 ui.label(
                     RichText::new(format!("Game layer: {game}"))
                         .small()
-                        .color(Color32::from_rgb(163, 159, 149)),
+                        .color(Color32::from_rgb(165, 154, 143)),
                 );
                 ui.add_space(12.0);
                 ui.label(
                     RichText::new("JSON OBJECT")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.add(
                     TextEdit::multiline(&mut self.config_json)
@@ -2328,7 +2836,7 @@ impl PhenoixApp {
                         RichText::new("RESOLVED: BASE → ACCOUNT → GAME")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(196, 124, 61)),
+                            .color(Color32::from_rgb(255, 122, 26)),
                     );
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
@@ -2353,12 +2861,12 @@ impl PhenoixApp {
                 .size(24.0)
                 .strong(),
         );
-        ui.label(RichText::new("Save named shortcuts to public Roblox experiences. Each profile contains a display name and numeric place ID only — no private-server access codes or account credentials.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(RichText::new("Save named shortcuts to public Roblox experiences. Each profile contains a display name and numeric place ID only — no private-server access codes or account credentials.").color(Color32::from_rgb(165, 154, 143)));
         ui.add_space(16.0);
 
         egui::Frame::new()
             .fill(Color32::from_rgb(25, 25, 23))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -2366,7 +2874,7 @@ impl PhenoixApp {
                     RichText::new("CREATE A SAVED EXPERIENCE")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(196, 124, 61)),
+                        .color(Color32::from_rgb(255, 122, 26)),
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -2398,7 +2906,7 @@ impl PhenoixApp {
             RichText::new("SAVED EXPERIENCES")
                 .small()
                 .strong()
-                .color(Color32::from_rgb(163, 159, 149)),
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(8.0);
         let profiles = self
@@ -2420,7 +2928,7 @@ impl PhenoixApp {
         for profile in profiles {
             egui::Frame::new()
                 .fill(Color32::from_rgb(25, 25, 23))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+                .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
                 .corner_radius(egui::CornerRadius::same(7))
                 .inner_margin(12.0)
                 .show(ui, |ui| {
@@ -2430,7 +2938,7 @@ impl PhenoixApp {
                             ui.label(
                                 RichText::new(format!("Public place ID · {}", profile.place_id))
                                     .small()
-                                    .color(Color32::from_rgb(163, 159, 149)),
+                                    .color(Color32::from_rgb(165, 154, 143)),
                             );
                         });
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -2445,7 +2953,7 @@ impl PhenoixApp {
                                     RichText::new("SELECTED")
                                         .small()
                                         .strong()
-                                        .color(Color32::from_rgb(196, 124, 61)),
+                                        .color(Color32::from_rgb(255, 122, 26)),
                                 );
                             } else if ui.button("Select").clicked() {
                                 self.activate_launch_profile(profile.id);
@@ -2465,13 +2973,13 @@ impl PhenoixApp {
 
     fn render_diagnostics(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Diagnostics").size(24.0).strong());
-        ui.label(RichText::new("Create a small, opt-in diagnostic bundle. Phenoix does not collect process memory, Roblox cookies, passwords or hardware IDs.").color(Color32::from_rgb(163, 159, 149)));
+        ui.label(RichText::new("Create a small, opt-in diagnostic bundle. Phoinex does not collect process memory, Roblox cookies, passwords or hardware IDs.").color(Color32::from_rgb(165, 154, 143)));
         ui.add_space(16.0);
-        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(196, 124, 61)));
+        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
+            ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(255, 122, 26)));
             ui.add_space(6.0);
             ui.label("Includes application version, OS architecture, selected-profile count and timestamp.");
-            ui.label(RichText::new("Review the archive before sharing it with anyone.").small().color(Color32::from_rgb(163, 159, 149)));
+            ui.label(RichText::new("Review the archive before sharing it with anyone.").small().color(Color32::from_rgb(165, 154, 143)));
             ui.add_space(12.0);
             if primary_button(ui, "Create diagnostics ZIP") {
                 self.export_diagnostics();
@@ -2487,11 +2995,11 @@ impl PhenoixApp {
         ui.label(RichText::new("Settings").size(24.0).strong());
         ui.label(
             RichText::new("Local storage and quick access.")
-                .color(Color32::from_rgb(163, 159, 149)),
+                .color(Color32::from_rgb(165, 154, 143)),
         );
         ui.add_space(16.0);
-        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(196, 124, 61)));
+        egui::Frame::new().fill(Color32::from_rgb(25, 25, 23)).stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
+            ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(255, 122, 26)));
             ui.label(RichText::new(self.data_dir.display().to_string()).monospace());
             ui.horizontal(|ui| {
                 if ui.button("Open data folder").clicked() {
@@ -2505,9 +3013,9 @@ impl PhenoixApp {
                 }
             });
             ui.add_space(12.0);
-            ui.label(RichText::new("SCREENSHOT LOCATION").small().strong().color(Color32::from_rgb(196, 124, 61)));
+            ui.label(RichText::new("SCREENSHOT LOCATION").small().strong().color(Color32::from_rgb(255, 122, 26)));
             ui.add_sized([520.0, 34.0], TextEdit::singleline(&mut self.screenshot_dir));
-            ui.label(RichText::new("This folder is user-selected. Phenoix does not read the Roblox installation directory.").small().color(Color32::from_rgb(163, 159, 149)));
+            ui.label(RichText::new("This folder is user-selected. Phoinex does not read the Roblox installation directory.").small().color(Color32::from_rgb(165, 154, 143)));
         });
         if let Some(error) = &self.storage_error {
             ui.add_space(10.0);
@@ -2516,99 +3024,302 @@ impl PhenoixApp {
     }
 }
 
-impl eframe::App for PhenoixApp {
+impl eframe::App for PhoinexApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.collect_network_probe();
-        let bg = Color32::from_rgb(17, 17, 15);
-        let panel = Color32::from_rgb(24, 24, 22);
-        let elevated = Color32::from_rgb(32, 32, 29);
-        let border = Color32::from_rgb(52, 51, 47);
-        let text = Color32::from_rgb(233, 231, 225);
-        let muted = Color32::from_rgb(154, 151, 142);
-        let copper = Color32::from_rgb(196, 124, 61);
+        if self.brand_texture.is_none() {
+            if let Ok(decoded) = image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png")) {
+                let rgba = decoded.to_rgba8();
+                let dimensions = [rgba.width() as usize, rgba.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+                self.brand_texture = Some(ui.ctx().load_texture(
+                    "phoinex-brand-mark",
+                    color_image,
+                    egui::TextureOptions::LINEAR,
+                ));
+            }
+        }
+        let brand_texture = self.brand_texture.clone();
+        #[cfg(windows)]
+        self.refresh_process_metrics();
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
+
+        let bg = Color32::from_rgb(15, 13, 12);
+        let panel = Color32::from_rgb(24, 20, 18);
+        let elevated = Color32::from_rgb(39, 29, 23);
+        let border = Color32::from_rgb(58, 41, 32);
+        let text = Color32::from_rgb(245, 239, 230);
+        let muted = Color32::from_rgb(165, 154, 143);
+        let accent = Color32::from_rgb(255, 122, 26);
+        let accent_dark = Color32::from_rgb(72, 34, 20);
         ui.ctx().set_visuals(egui::Visuals::dark());
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(bg).inner_margin(18.0))
+            .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
             .show(ui, |ui| {
+                let available = ui.available_size();
+                let nav_width = if self.nav_expanded { 224.0 } else { 72.0 };
+
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("PHENOIX").strong().size(19.0).color(text));
-                    ui.label(
-                        RichText::new("NATIVE WINDOWS COMPANION")
-                            .small()
-                            .color(muted),
+                    let nav = ui.allocate_ui_with_layout(
+                        egui::vec2(nav_width, available.y),
+                        egui::Layout::top_down(Align::Min),
+                        |nav_ui| {
+                            egui::Frame::new()
+                                .fill(panel)
+                                .stroke(Stroke::new(1.0, border))
+                                .inner_margin(12.0)
+                                .show(nav_ui, |nav_ui| {
+                                    nav_ui.set_width((nav_width - 24.0).max(44.0));
+                                    nav_ui.horizontal(|ui| {
+                                        if let Some(texture) = &brand_texture {
+                                            ui.image((texture.id(), egui::vec2(36.0, 36.0)));
+                                        } else {
+                                            ui.label(RichText::new("✦").size(24.0).strong().color(accent));
+                                        }
+                                        if self.nav_expanded {
+                                            ui.label(RichText::new("PHOINEX").size(17.0).strong().color(text));
+                                        }
+                                    });
+                                    nav_ui.add_space(18.0);
+
+                                    if self.nav_expanded {
+                                        nav_ui.label(RichText::new("WORKSPACE").small().strong().color(muted));
+                                        nav_ui.add_space(6.0);
+                                    }
+
+                                    for (section, label, glyph) in [
+                                        (Section::Home, "Launchpad", "⌂"),
+                                        (Section::Profiles, "Games", "▣"),
+                                        (Section::Accounts, "Players", "◎"),
+                                        (Section::Communities, "Communities", "◈"),
+                                        (Section::Marketplace, "Marketplace", "◇"),
+                                        (Section::Chat, "Chat", "↗"),
+                                    ] {
+                                        let selected = self.section == section;
+                                        let button_label = if self.nav_expanded {
+                                            format!("{glyph}   {label}")
+                                        } else {
+                                            glyph.to_owned()
+                                        };
+                                        let button_width = nav_ui.available_width();
+                                        if nav_ui.add_sized(
+                                            [button_width, 38.0],
+                                            egui::Button::new(
+                                                RichText::new(button_label)
+                                                    .strong()
+                                                    .color(if selected { accent } else { text }),
+                                            )
+                                            .fill(if selected { accent_dark } else { panel })
+                                            .stroke(Stroke::new(1.0, if selected { accent } else { border }))
+                                            .corner_radius(egui::CornerRadius::same(7)),
+                                        ).clicked() {
+                                            self.section = section;
+                                            self.quick_actions_open = false;
+                                        }
+                                        nav_ui.add_space(4.0);
+                                    }
+
+                                    nav_ui.add_space(16.0);
+                                    nav_ui.separator();
+                                    nav_ui.add_space(10.0);
+                                    if self.nav_expanded {
+                                        nav_ui.label(RichText::new("TOOLS").small().strong().color(muted));
+                                        nav_ui.add_space(6.0);
+                                    }
+                                    for (section, label, glyph) in [
+                                        (Section::Monitor, "Process monitor", "▥"),
+                                        (Section::Modules, "Feature library", "▤"),
+                                        (Section::Configuration, "Configurations", "⚙"),
+                                        (Section::Screenshots, "Screenshot Vault", "▧"),
+                                        (Section::Diagnostics, "Diagnostics", "⌁"),
+                                        (Section::Settings, "Settings", "⚒"),
+                                    ] {
+                                        let selected = self.section == section;
+                                        let button_label = if self.nav_expanded {
+                                            format!("{glyph}   {label}")
+                                        } else {
+                                            glyph.to_owned()
+                                        };
+                                        let button_width = nav_ui.available_width();
+                                        if nav_ui.add_sized(
+                                            [button_width, 36.0],
+                                            egui::Button::new(
+                                                RichText::new(button_label)
+                                                    .color(if selected { accent } else { muted }),
+                                            )
+                                            .fill(if selected { accent_dark } else { panel })
+                                            .stroke(Stroke::new(1.0, if selected { accent } else { border }))
+                                            .corner_radius(egui::CornerRadius::same(7)),
+                                        ).clicked() {
+                                            self.section = section;
+                                            self.quick_actions_open = false;
+                                        }
+                                        nav_ui.add_space(3.0);
+                                    }
+
+                                    nav_ui.with_layout(egui::Layout::bottom_up(Align::Min), |ui| {
+                                        ui.add_space(8.0);
+                                        if self.nav_expanded {
+                                            ui.label(RichText::new("UNOFFICIAL WINDOWS COMPANION").small().color(muted));
+                                            ui.label(RichText::new("v1.0.0").monospace().small().color(accent));
+                                        } else {
+                                            ui.label(RichText::new("1.0").monospace().small().color(accent));
+                                        }
+                                    });
+                                });
+                        },
                     );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(
-                            RichText::new("v".to_owned() + env!("CARGO_PKG_VERSION"))
-                                .monospace()
-                                .small()
-                                .color(muted),
-                        );
-                    });
-                });
-                ui.add_space(12.0);
-                ui.separator();
-                ui.add_space(12.0);
-                ui.horizontal_wrapped(|ui| {
-                    for (section, label) in Section::ALL {
-                        let selected = self.section == section;
-                        let response = ui.add(
-                            egui::Button::new(RichText::new(label).color(if selected {
-                                copper
-                            } else {
-                                text
-                            }))
-                            .fill(if selected { elevated } else { panel })
-                            .stroke(Stroke::new(1.0, if selected { copper } else { border }))
-                            .corner_radius(egui::CornerRadius::same(5)),
-                        );
-                        if response.clicked() {
-                            self.section = section;
-                        }
-                    }
-                });
-                ui.add_space(22.0);
-                ui.label(
-                    RichText::new(self.section.title())
-                        .size(22.0)
-                        .strong()
-                        .color(text),
-                );
-                ui.add_space(12.0);
+                    self.nav_expanded = nav.response.hovered();
 
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| match self.section {
-                        Section::Home => self.render_home(ui),
-                        Section::Accounts => self.render_accounts(ui),
-                        Section::Modules => self.render_modules(ui),
-                        Section::Profiles => self.render_profiles(ui),
-                        Section::Configuration => self.render_configuration(ui),
-                        Section::Screenshots => self.render_screenshots(ui),
-                        Section::Diagnostics => self.render_diagnostics(ui),
-                        Section::Settings => self.render_settings(ui),
-                    });
+                    ui.add_space(10.0);
+                    let content_size = ui.available_size();
+                    ui.allocate_ui_with_layout(
+                        content_size,
+                        egui::Layout::top_down(Align::Min),
+                        |content| {
+                            content.set_min_width(content_size.x.max(420.0));
+                            content.set_min_height(content_size.y);
 
-                ui.add_space(10.0);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    let status_color = if self.status_is_error {
-                        Color32::LIGHT_RED
-                    } else {
-                        Color32::from_rgb(133, 176, 137)
-                    };
-                    ui.label(RichText::new(&self.status).small().color(status_color));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(
-                            RichText::new("NO INJECTION · NO CLIENT PATCHES")
-                                .monospace()
-                                .small()
-                                .color(muted),
-                        );
-                    });
+                            content.add_space(12.0);
+                            content.horizontal_wrapped(|bar| {
+                                bar.label(RichText::new("ROBLOX PHOINEX").strong().size(16.0).color(text));
+                                bar.label(RichText::new("UNOFFICIAL WINDOWS COMPANION").small().color(muted));
+                                bar.add_space(8.0);
+                                bar.add_sized(
+                                    [280.0, 34.0],
+                                    TextEdit::singleline(&mut self.search_query)
+                                        .hint_text("Search local profiles, games and tools…"),
+                                );
+                                if bar.button(if self.quick_actions_open { "Close actions" } else { "Quick actions" }).clicked() {
+                                    self.quick_actions_open = !self.quick_actions_open;
+                                }
+                                let local_profile_label = self.active_profile()
+                                    .map(|profile| profile.display_name)
+                                    .unwrap_or_else(|| "No local profile".to_owned());
+                                if bar.button(format!("◎ {local_profile_label}")).clicked() {
+                                    self.section = Section::Accounts;
+                                }
+                                bar.with_layout(Layout::right_to_left(Align::Center), |bar| {
+                                    bar.label(RichText::new("v1.0.0").monospace().small().color(accent));
+                                });
+                            });
+                            content.add_space(10.0);
+                            content.separator();
+
+                            if self.quick_actions_open {
+                                content.add_space(10.0);
+                                egui::Frame::new()
+                                    .fill(panel)
+                                    .stroke(Stroke::new(1.0, border))
+                                    .corner_radius(egui::CornerRadius::same(8))
+                                    .inner_margin(12.0)
+                                    .show(content, |actions| {
+                                        actions.horizontal_wrapped(|actions| {
+                                            actions.label(RichText::new("PHOINEX ACTIONS").small().strong().color(accent));
+                                            for (section, label) in [
+                                                (Section::Home, "Launchpad"),
+                                                (Section::Profiles, "Games"),
+                                                (Section::Accounts, "Players"),
+                                                (Section::Modules, "Feature library"),
+                                                (Section::Configuration, "Configurations"),
+                                                (Section::Screenshots, "Screenshot Vault"),
+                                                (Section::Diagnostics, "Diagnostics"),
+                                                (Section::Settings, "Settings"),
+                                            ] {
+                                                if actions.button(label).clicked() {
+                                                    self.section = section;
+                                                    self.quick_actions_open = false;
+                                                }
+                                            }
+                                        });
+                                        actions.label(RichText::new("Actions navigate Phoinex-owned pages only. No keypresses, gameplay automation or background macros are sent to Roblox.").small().color(muted));
+                                    });
+                            }
+
+                            content.add_space(18.0);
+                            content.label(RichText::new(self.section.title()).size(26.0).strong().color(text));
+                            content.add_space(12.0);
+
+                            let query = self.search_query.trim().to_ascii_lowercase();
+                            egui::ScrollArea::vertical()
+                                .auto_shrink([false, false])
+                                .show(content, |body| {
+                                    if !query.is_empty() {
+                                        self.render_local_search(body, &query);
+                                    } else {
+                                        match self.section {
+                                            Section::Home => self.render_home(body),
+                                            Section::Accounts => self.render_accounts(body),
+                                            Section::Modules => self.render_modules(body),
+                                            Section::Profiles => self.render_profiles(body),
+                                            Section::Configuration => self.render_configuration(body),
+                                            Section::Screenshots => self.render_screenshots(body),
+                                            Section::Diagnostics => self.render_diagnostics(body),
+                                            Section::Settings => self.render_settings(body),
+                                            Section::Communities => self.render_communities(body),
+                                            Section::Marketplace => self.render_marketplace(body),
+                                            Section::Chat => self.render_chat(body),
+                                            #[cfg(windows)]
+                                            Section::Monitor => self.render_process_monitor(body),
+                                            #[cfg(not(windows))]
+                                            Section::Monitor => empty_panel(body, "Process monitor", "Available in Windows x64 builds only."),
+                                        }
+                                    }
+                                });
+
+                            content.add_space(10.0);
+                            content.separator();
+                            content.horizontal_wrapped(|footer| {
+                                let status_color = if self.status_is_error {
+                                    Color32::from_rgb(217, 56, 30)
+                                } else {
+                                    Color32::from_rgb(133, 176, 137)
+                                };
+                                footer.label(RichText::new(&self.status).small().color(status_color));
+                                footer.with_layout(Layout::right_to_left(Align::Center), |footer| {
+                                    footer.label(RichText::new("NO INJECTION · NO CLIENT PATCHES").monospace().small().color(muted));
+                                });
+                            });
+                            content.add_space(8.0);
+                        },
+                    );
                 });
             });
+
+        if let Some(started) = self.toast_at {
+            let remaining = Duration::from_secs(4).saturating_sub(started.elapsed());
+            if remaining.is_zero() {
+                self.toast_at = None;
+            } else {
+                let message = self.status.clone();
+                let is_error = self.status_is_error;
+                let accent = if is_error {
+                    Color32::from_rgb(217, 56, 30)
+                } else {
+                    Color32::from_rgb(255, 122, 26)
+                };
+                egui::Area::new(egui::Id::new("phoinex-local-toast"))
+                    .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -18.0))
+                    .order(egui::Order::Foreground)
+                    .interactable(false)
+                    .show(ui.ctx(), |toast_ui| {
+                        egui::Frame::new()
+                            .fill(Color32::from_rgb(24, 20, 18))
+                            .stroke(Stroke::new(1.0, accent))
+                            .corner_radius(egui::CornerRadius::same(8))
+                            .inner_margin(12.0)
+                            .show(toast_ui, |toast_ui| {
+                                toast_ui.label(RichText::new(if is_error { "ACTION NEEDS ATTENTION" } else { "PHOINEX" }).small().strong().color(accent));
+                                toast_ui.label(RichText::new(message).color(Color32::from_rgb(245, 239, 230)));
+                            });
+                    });
+                ui.ctx().request_repaint_after(remaining.min(Duration::from_millis(250)));
+            }
+        }
+
+        #[cfg(windows)]
+        self.render_monitor_hud(ui.ctx());
     }
 }
 
@@ -2623,7 +3334,7 @@ fn data_directory() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join("RobloxPhenoix")
+        .join("RobloxPhoinex")
 }
 
 fn dirs_pictures() -> PathBuf {
@@ -2631,6 +3342,32 @@ fn dirs_pictures() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
         .join("Pictures")
+}
+
+
+fn format_duration(seconds: u64) -> String {
+    let days = seconds / 86_400;
+    let hours = (seconds % 86_400) / 3_600;
+    let minutes = (seconds % 3_600) / 60;
+    let seconds = seconds % 60;
+    if days > 0 {
+        format!("{days}d {hours:02}h {minutes:02}m")
+    } else if hours > 0 {
+        format!("{hours}h {minutes:02}m {seconds:02}s")
+    } else if minutes > 0 {
+        format!("{minutes}m {seconds:02}s")
+    } else {
+        format!("{seconds}s")
+    }
+}
+
+#[cfg(windows)]
+fn sparkline(values: &[f32]) -> String {
+    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    values.iter().map(|value| {
+        let index = ((*value / 100.0).clamp(0.0, 1.0) * 7.0).round() as usize;
+        BARS[index]
+    }).collect()
 }
 
 fn format_bytes(bytes: u64) -> String {
@@ -2650,9 +3387,9 @@ fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
         egui::Button::new(
             RichText::new(label)
                 .strong()
-                .color(Color32::from_rgb(17, 17, 15)),
+                .color(Color32::from_rgb(15, 13, 12)),
         )
-        .fill(Color32::from_rgb(196, 124, 61))
+        .fill(Color32::from_rgb(255, 122, 26))
         .corner_radius(egui::CornerRadius::same(5)),
     )
     .clicked()
@@ -2661,7 +3398,7 @@ fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
 fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
     egui::Frame::new()
         .fill(Color32::from_rgb(25, 25, 23))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
         .corner_radius(egui::CornerRadius::same(7))
         .inner_margin(12.0)
         .show(ui, |ui| {
@@ -2670,18 +3407,18 @@ fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
                 RichText::new(title)
                     .small()
                     .strong()
-                    .color(Color32::from_rgb(163, 159, 149)),
+                    .color(Color32::from_rgb(165, 154, 143)),
             );
             ui.label(
                 RichText::new(value)
                     .size(23.0)
                     .strong()
-                    .color(Color32::from_rgb(237, 233, 225)),
+                    .color(Color32::from_rgb(245, 239, 230)),
             );
             ui.label(
                 RichText::new(caption)
                     .small()
-                    .color(Color32::from_rgb(163, 159, 149)),
+                    .color(Color32::from_rgb(165, 154, 143)),
             );
         });
 }
@@ -2689,7 +3426,7 @@ fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
 fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
     egui::Frame::new()
         .fill(Color32::from_rgb(25, 25, 23))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(10.0)
         .show(ui, |ui| {
@@ -2697,12 +3434,12 @@ fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
                 RichText::new(title)
                     .strong()
                     .small()
-                    .color(Color32::from_rgb(196, 124, 61)),
+                    .color(Color32::from_rgb(255, 122, 26)),
             );
             ui.label(
                 RichText::new(caption)
                     .small()
-                    .color(Color32::from_rgb(163, 159, 149)),
+                    .color(Color32::from_rgb(165, 154, 143)),
             );
         });
 }
@@ -2710,7 +3447,7 @@ fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
 fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
     egui::Frame::new()
         .fill(Color32::from_rgb(25, 25, 23))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(54, 52, 47)))
+        .stroke(Stroke::new(1.0, Color32::from_rgb(58, 41, 32)))
         .corner_radius(egui::CornerRadius::same(7))
         .inner_margin(16.0)
         .show(ui, |ui| {
@@ -2718,7 +3455,7 @@ fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
             ui.label(
                 RichText::new(description)
                     .small()
-                    .color(Color32::from_rgb(163, 159, 149)),
+                    .color(Color32::from_rgb(165, 154, 143)),
             );
         });
 }
@@ -2743,7 +3480,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     )
                 })?;
             phenoix_win32::broker::validate_ui_parent(parent_pid)?;
-            let nonce = std::env::var("PHENOIX_WORKER_NONCE").map_err(|_| {
+            let nonce = std::env::var("PHOINEX_WORKER_NONCE").map_err(|_| {
                 std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
                     "UI worker is missing its broker nonce",
@@ -2780,16 +3517,16 @@ fn phenoix_window_icon() -> std::sync::Arc<egui::IconData> {
 fn run_ui() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Roblox Phenoix")
+            .with_title("Roblox Phoinex")
             .with_icon(phenoix_window_icon())
-            .with_inner_size([1180.0, 780.0])
-            .with_min_inner_size([900.0, 620.0]),
+            .with_inner_size([1440.0, 900.0])
+            .with_min_inner_size([1180.0, 760.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "Roblox Phenoix",
+        "Roblox Phoinex",
         options,
-        Box::new(|_creation_context| Ok(Box::new(PhenoixApp::new()))),
+        Box::new(|_creation_context| Ok(Box::new(PhoinexApp::new()))),
     )
 }
 

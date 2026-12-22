@@ -18,13 +18,13 @@ The script scripts/memory-soak.ps1 invokes the test-only CLI contract. The broke
 
 ## Test B — atomic rollback after feature 3 fails
 
-Use a temporary Phenoix-owned directory containing a byte-known baseline file. A fake feature 1 changes the file and registers an undo closure. Feature 2 changes a second file and registers its undo closure. Feature 3 injects a deterministic error after preparation begins. The transaction drops its DropGuard; assert both files are byte-identical to their pre-transaction SHA-256 hashes and that the journal is marked rolled back.
+Use a temporary Phoinex-owned directory containing a byte-known baseline file. A fake feature 1 changes the file and registers an undo closure. Feature 2 changes a second file and registers its undo closure. Feature 3 injects a deterministic error after preparation begins. The transaction drops its DropGuard; assert both files are byte-identical to their pre-transaction SHA-256 hashes and that the journal is marked rolled back.
 
 The integration test in crates/phenoix-launch/tests/atomic_rollback.rs exercises the reverse-order rollback primitive. A separate Windows crash-injection test must terminate the broker after the journal flush and confirm startup recovery restores the same hashes.
 
 ## Test C — reversible Roblox process priority
 
-On Windows, test with no Roblox Player running, then with the official RobloxPlayerBeta.exe running. The button must report no running client in the first case. In the second case, opt in, verify the process priority becomes BELOW_NORMAL, restore it, and verify its previous class returns. Change the priority manually after Phenoix lowers it; the restore action must leave that manual value untouched. Closing Phenoix normally must also restore any still-managed process. Do not test against a non-Roblox executable renamed to resemble the client.
+On Windows, test with no Roblox Player running, then with the official RobloxPlayerBeta.exe running. The button must report no running client in the first case. In the second case, opt in, verify the process priority becomes BELOW_NORMAL, restore it, and verify its previous class returns. Change the priority manually after Phoinex lowers it; the restore action must leave that manual value untouched. Closing Phoinex normally must also restore any still-managed process. Do not test against a non-Roblox executable renamed to resemble the client.
 
 The unit tests cover the exact RobloxPlayerBeta.exe filename and require its parent directory to be a version-* folder directly beneath the current user's %LOCALAPPDATA%\\Roblox\\Versions path. The live process transition remains a manual Windows acceptance test; forced termination cannot run Rust Drop cleanup.
 
@@ -40,7 +40,7 @@ On a Windows 10/11 test machine, enable Input Guard, then test LWIN/RWIN while t
 
 Feed synthetic values through the redaction pipeline:
 - auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;
-- user path: C:\Users\SyntheticUser\AppData\Local\RobloxPhenoix;
+- user path: C:\Users\SyntheticUser\AppData\Local\RobloxPhoinex;
 - hardware-like value: SYNTHETIC-HWID-001122334455;
 - bearer/access token marker and private-server link code.
 
@@ -61,7 +61,7 @@ Do not mark Test A or the end-to-end Test C as passed until the actual broker, w
 
 ## Test H — Pack previous-version restore
 
-Install version A of a test theme/profile, then install version B with the same pack ID. Use **Restore previous pack version** or select A under **Saved Previous Versions** and confirm A is active again. Restart Phenoix before restoring once and confirm the backup is still listed. Restore once more and confirm B returns. Corrupt a file in the backup before restoring; the operation must reject it and leave the currently installed version byte-identical. Try a backup path outside the pack area and a symlink/junction; both must be rejected.
+Install version A of a test theme/profile, then install version B with the same pack ID. Use **Restore previous pack version** or select A under **Saved Previous Versions** and confirm A is active again. Restart Phoinex before restoring once and confirm the backup is still listed. Restore once more and confirm B returns. Corrupt a file in the backup before restoring; the operation must reject it and leave the currently installed version byte-identical. Try a backup path outside the pack area and a symlink/junction; both must be rejected.
 
 ## Test I — Screenshot Vault recursive safety
 
@@ -69,4 +69,9 @@ Create a selected screenshot folder containing images at the root and in nested 
 
 ## Test G — Discord Presence Sanitiser
 
-On Windows, start the official Discord desktop app and create or select a Discord developer application. Enter its numeric Application ID in Activity Sanitiser, connect, and confirm the Rich Presence appears. This is still a manual integration check; passing CI does not prove the user's local Discord instance accepted the activity. Try all three privacy modes: Hidden must clear activity; Hide place ID must omit the ID even when its toggle is on; Full must still never emit any URL or private-server query. Confirm username is absent unless explicitly enabled. Close Phenoix while connected and confirm the RPC activity is cleared. Then close Discord and verify Phenoix reports a disconnected/error state without hanging the UI.
+On Windows, start the official Discord desktop app and create or select a Discord developer application. Enter its numeric Application ID in Activity Sanitiser, connect, and confirm the Rich Presence appears. This is still a manual integration check; passing CI does not prove the user's local Discord instance accepted the activity. Try all three privacy modes: Hidden must clear activity; Hide place ID must omit the ID even when its toggle is on; Full must still never emit any URL or private-server query. Confirm username is absent unless explicitly enabled. Close Phoinex while connected and confirm the RPC activity is cleared. Then close Discord and verify Phoinex reports a disconnected/error state without hanging the UI.
+
+
+## Test J — Phoinex 1.0 process monitor and detached HUD
+
+On Windows 10/11 x64, launch the official Roblox Player and verify that the Process Monitor identifies only the exact executable under the current user's canonical Roblox Versions version-* directory. Compare working-set and private-byte readings with Task Manager; verify uptime advances and CPU percentage is derived from successive process-time samples. Confirm the foreground indicator follows the Player window. Use Focus to request foreground focus and confirm no input is injected. Mute and restore audio while another application is playing; confirm only the Roblox session changes. Drag the detached HUD to a second monitor, unplug/reconnect that display, and close the HUD independently. Confirm FPS, frametime, in-game ping and AFK remain shown as unavailable. This is a manual acceptance test and is not considered passed merely because CI compiles the code.
