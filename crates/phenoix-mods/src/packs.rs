@@ -288,14 +288,14 @@ fn validate_backup_tree(
     depth: usize,
     entry_count: &mut usize,
 ) -> Result<(), PackError> {
-    if depth > 24 {
+    if depth > 128 {
         return Err(PackError::TooManyFiles);
     }
 
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         *entry_count += 1;
-        if *entry_count > MAX_PACK_FILES * 4 + 16 {
+        if *entry_count > MAX_PACK_FILES * 128 + 16 {
             return Err(PackError::TooManyFiles);
         }
 
@@ -659,6 +659,58 @@ mod tests {
             restore_backup(&replacement_backup, &root, PackKind::Theme).expect("restore replacement");
         assert_eq!(
             fs::read(restored_again.path.join("theme.json")).expect("read replacement"),
+            replacement
+        );
+
+        let _ = fs::remove_file(archive);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn restore_backup_rejects_tampered_file_without_changing_current_install() {
+        use std::io::{Cursor, Write};
+        use zip::{ZipWriter, write::SimpleFileOptions};
+
+        fn write_archive(path: &Path, contents: &[u8]) {
+            let manifest = PackManifest {
+                format_version: 1,
+                id: "tamper-theme".to_owned(),
+                name: "Tamper Theme".to_owned(),
+                version: "1.0.0".to_owned(),
+                kind: PackKind::Theme,
+                files: vec![PackFile {
+                    path: "theme.json".to_owned(),
+                    size_bytes: contents.len() as u64,
+                    sha256: format!("{:x}", Sha256::digest(contents)),
+                }],
+            };
+            let mut writer = ZipWriter::new(Cursor::new(Vec::<u8>::new()));
+            writer.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
+            writer.write_all(&serde_json::to_vec(&manifest).unwrap()).unwrap();
+            writer.start_file("theme.json", SimpleFileOptions::default()).unwrap();
+            writer.write_all(contents).unwrap();
+            fs::write(path, writer.finish().unwrap().into_inner()).unwrap();
+        }
+
+        let nonce = Uuid::now_v7();
+        let root = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}.phenoixpack"));
+        let original = br#"{"accent":"copper"}"#;
+        let replacement = br#"{"accent":"amber"}"#;
+
+        write_archive(&archive, original);
+        install_archive(&archive, &root, PackKind::Theme).expect("install original");
+        write_archive(&archive, replacement);
+        let installed = install_archive(&archive, &root, PackKind::Theme).expect("install replacement");
+        let backup = installed.backup_path.expect("original backup");
+        fs::write(backup.join("theme.json"), b"tampered").expect("tamper backup");
+
+        assert!(matches!(
+            restore_backup(&backup, &root, PackKind::Theme),
+            Err(PackError::HashMismatch)
+        ));
+        assert_eq!(
+            fs::read(installed.path.join("theme.json")).expect("read current install"),
             replacement
         );
 
