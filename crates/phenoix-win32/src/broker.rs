@@ -126,9 +126,11 @@ fn last_error(operation: &'static str) -> BrokerError {
 /// Starts the broker. A second invocation forwards Focus over the local named pipe and exits.
 pub fn run_broker() -> Result<(), BrokerError> {
     let mutex_name = wide(MUTEX_NAME);
-    // SAFETY: the name is NUL-terminated and the null security attributes request the
-    // current process token's default DACL. The handle remains owned until the message loop ends.
-    let mutex = unsafe { CreateMutexW(null(), 1, mutex_name.as_ptr()) };
+    let (mutex_security, mutex_descriptor) = create_pipe_security_attributes()?;
+    // SAFETY: the name and protected owner/SYSTEM security descriptor remain valid for the call.
+    let mutex = unsafe { CreateMutexW(&mutex_security, 1, mutex_name.as_ptr()) };
+    // The kernel copies the security descriptor as part of CreateMutexW.
+    unsafe { LocalFree(mutex_descriptor as _) };
     if mutex.is_null() {
         return Err(last_error("CreateMutexW"));
     }
