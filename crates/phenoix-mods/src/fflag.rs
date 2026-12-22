@@ -161,25 +161,47 @@ mod tests {
 
         let diff = compare_snapshots(&before, &after);
         assert_eq!(diff.total_changes, 3);
-        assert!(diff.changes.iter().any(|item| item.key == "Add" && item.kind == ChangeKind::Added));
-        assert!(diff.changes.iter().any(|item| item.key == "Remove" && item.kind == ChangeKind::Removed));
-        assert!(diff.changes.iter().any(|item| item.key == "Change" && item.kind == ChangeKind::Changed));
+        assert!(
+            diff.changes
+                .iter()
+                .any(|item| item.key == "Add" && item.kind == ChangeKind::Added)
+        );
+        assert!(
+            diff.changes
+                .iter()
+                .any(|item| item.key == "Remove" && item.kind == ChangeKind::Removed)
+        );
+        assert!(
+            diff.changes
+                .iter()
+                .any(|item| item.key == "Change" && item.kind == ChangeKind::Changed)
+        );
     }
 
     #[test]
     fn snapshot_import_rejects_nested_values_and_non_objects() {
         let path = temp_path("nested");
         fs::write(&path, br#"{"Nested":{"key":"value"}}"#).expect("write nested");
-        assert!(matches!(load_snapshot(&path), Err(SnapshotError::InvalidEntry)));
+        assert!(matches!(
+            load_snapshot(&path),
+            Err(SnapshotError::InvalidEntry)
+        ));
         fs::write(&path, br#"["not","an","object"]"#).expect("write array");
-        assert!(matches!(load_snapshot(&path), Err(SnapshotError::NotObject)));
+        assert!(matches!(
+            load_snapshot(&path),
+            Err(SnapshotError::NotObject)
+        ));
         let _ = fs::remove_file(path);
     }
 
     #[test]
     fn snapshot_import_accepts_scalar_json_values() {
         let path = temp_path("valid");
-        fs::write(&path, br#"{"Bool":true,"Number":120,"Text":"safe","Null":null}"#).expect("write");
+        fs::write(
+            &path,
+            br#"{"Bool":true,"Number":120,"Text":"safe","Null":null}"#,
+        )
+        .expect("write");
         let parsed = load_snapshot(&path).expect("parse");
         assert_eq!(parsed.len(), 4);
         let _ = fs::remove_file(path);
