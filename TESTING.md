@@ -2,6 +2,13 @@
 
 ## Release verification status
 
+### 1.1.3 dashboard-worker startup handshake
+
+On a clean Windows 10/11 x64 login, run RobloxPhoinex.exe. The broker must not report success merely because CreateProcess returned a child handle: it must wait until a visible top-level window owned by the child process has the exact title ROBLOX PHOINEX, then restore and foreground that window. The dashboard must appear without touching the tray. Launch the executable again and confirm the existing dashboard is focused.
+
+Inject or simulate worker failures at parent-PID validation, nonce authentication and eframe initialisation. The child must report its failure to the broker when the protected pipe is available; the broker must show a diagnostic dialog and must not remain silently resident with only a tray icon. If the worker stays alive but never creates the dashboard window, the broker must time out after 15 seconds, terminate that worker and report the timeout. Repeat Open from the tray after a failed start and confirm it can retry cleanly.
+
+
 ### 1.1.2 first-launch regression
 
 On a clean Windows login, run RobloxPhoinex.exe once. The main Phoinex dashboard must appear without clicking the notification-area icon. The tray icon must remain present while the dashboard is open. Launch the executable a second time; it must focus the existing dashboard instead of creating another broker or UI window. Close the dashboard and use the tray Open Phoniex command; the dashboard must return. Use tray Exit and confirm both the UI worker and broker terminate. If the broker cannot create the UI worker, a visible error dialog must appear instead of silently leaving only a tray icon.
