@@ -187,7 +187,9 @@ pub fn restore_backup(
     }
 
     let mut manifest_bytes = Vec::with_capacity(manifest_metadata.len() as usize);
-    File::open(&manifest_path)?.read_to_end(&mut manifest_bytes)?;
+    File::open(&manifest_path)?
+        .take(MAX_MANIFEST_BYTES + 1)
+        .read_to_end(&mut manifest_bytes)?;
     if manifest_bytes.len() as u64 > MAX_MANIFEST_BYTES {
         return Err(PackError::ManifestTooLarge);
     }
@@ -248,7 +250,9 @@ pub fn restore_backup(
         }
 
         let mut contents = Vec::with_capacity(entry.size_bytes as usize);
-        File::open(&canonical_source)?.read_to_end(&mut contents)?;
+        File::open(&canonical_source)?
+            .take(MAX_FILE_BYTES + 1)
+            .read_to_end(&mut contents)?;
         if contents.len() as u64 != entry.size_bytes {
             return Err(PackError::SizeMismatch);
         }
