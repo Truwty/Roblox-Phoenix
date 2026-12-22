@@ -1261,13 +1261,11 @@ impl PhenoixApp {
                 if let Some(preview) = &self.config_preview {
                     ui.add_space(12.0);
                     ui.label(RichText::new("RESOLVED: BASE → ACCOUNT → GAME").small().strong().color(Color32::from_rgb(196, 124, 61)));
-                    ui.add(
-                        TextEdit::multiline(&mut preview.as_str())
-                            .code_editor()
-                            .desired_width(f32::INFINITY)
-                            .desired_rows(9)
-                            .interactive(false),
-                    );
+                    egui::ScrollArea::vertical()
+                        .max_height(220.0)
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(preview).monospace());
+                        });
                 }
             });
 
