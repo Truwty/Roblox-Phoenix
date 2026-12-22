@@ -2,6 +2,11 @@
 
 ## Release verification status
 
+### 1.1.2 first-launch regression
+
+On a clean Windows login, run RobloxPhoinex.exe once. The main Phoinex dashboard must appear without clicking the notification-area icon. The tray icon must remain present while the dashboard is open. Launch the executable a second time; it must focus the existing dashboard instead of creating another broker or UI window. Close the dashboard and use the tray Open Phoniex command; the dashboard must return. Use tray Exit and confirm both the UI worker and broker terminate. If the broker cannot create the UI worker, a visible error dialog must appear instead of silently leaving only a tray icon.
+
+
 ### 1.1.0 baseline
 
 Windows CI can validate formatting, workspace tests, the release build and portable packaging. It cannot prove behaviour on a physical desktop with Roblox and Discord running.
