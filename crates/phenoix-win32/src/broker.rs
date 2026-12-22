@@ -22,6 +22,7 @@ use phenoix_ipc::{
     encode_frame,
 };
 use thiserror::Error;
+use uuid::Uuid;
 use windows_sys::Win32::{
     Foundation::{
         CloseHandle, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE,
@@ -92,12 +93,17 @@ pub enum BrokerError {
 #[derive(Default)]
 struct BrokerState {
     worker: Mutex<Option<Child>>,
+    worker_nonce: Mutex<Option<String>>,
     exiting: AtomicBool,
 }
 
 struct FindWindowContext {
     process_id: u32,
     window: isize,
+}
+
+fn take_worker_nonce(expected: &mut Option<String>, provided: &str) -> bool {
+    expected.take().is_some_and(|value| value == provided)
 }
 
 fn wide(value: &str) -> Vec<u16> {
@@ -252,6 +258,21 @@ pub fn validate_ui_parent(expected_parent_pid: u32) -> Result<(), BrokerError> {
         return Err(BrokerError::UntrustedWorker);
     }
     Ok(())
+}
+
+/// Performs the one-time worker attestation after the OS parent-PID check.
+pub fn authenticate_ui_worker(nonce: &str) -> Result<(), BrokerError> {
+    if nonce.is_empty() || nonce.len() > 64 {
+        return Err(BrokerError::UntrustedWorker);
+    }
+    let response = send_command(BrokerCommand::WorkerHello {
+        nonce: nonce.to_owned(),
+    })?;
+    if response.ok {
+        Ok(())
+    } else {
+        Err(BrokerError::UntrustedWorker)
+    }
 }
 
 /// Sends a bounded command to the current session's broker and validates its reply.
@@ -497,6 +518,13 @@ fn handle_request(state: &BrokerState, request: BrokerRequest) -> BrokerResponse
         BrokerCommand::OpenPlace { .. } => {
             (false, "Place ID must be greater than zero.".to_owned())
         }
+        BrokerCommand::WorkerHello { nonce } => {
+            if state.accept_worker_nonce(&nonce) {
+                (true, "Phenoix UI worker authenticated.".to_owned())
+            } else {
+                (false, "Phenoix UI worker authentication failed.".to_owned())
+            }
+        }
         BrokerCommand::Park => {
             state.park_ui();
             (true, "Phenoix UI parked.".to_owned())
@@ -534,13 +562,42 @@ impl BrokerState {
         *worker = None;
 
         let executable = std::env::current_exe().map_err(BrokerError::Io)?;
-        let child = Command::new(executable)
+        let nonce = Uuid::now_v7().to_string();
+        {
+            let mut expected = self.worker_nonce.lock().map_err(|_| {
+                BrokerError::Io(io::Error::other("UI worker nonce mutex is poisoned"))
+            })?;
+            *expected = Some(nonce.clone());
+        }
+
+        match Command::new(executable)
             .arg("--ui")
             .arg("--parent-pid")
             .arg(std::process::id().to_string())
-            .spawn()?;
-        *worker = Some(child);
-        Ok(())
+            .env("PHENOIX_WORKER_NONCE", &nonce)
+            .spawn()
+        {
+            Ok(child) => {
+                *worker = Some(child);
+                Ok(())
+            }
+            Err(error) => {
+                if let Ok(mut expected) = self.worker_nonce.lock() {
+                    *expected = None;
+                }
+                Err(BrokerError::Io(error))
+            }
+        }
+    }
+
+    fn accept_worker_nonce(&self, nonce: &str) -> bool {
+        if nonce.is_empty() || nonce.len() > 64 {
+            return false;
+        }
+        let Ok(mut expected) = self.worker_nonce.lock() else {
+            return false;
+        };
+        take_worker_nonce(&mut expected, nonce)
     }
 
     fn park_ui(&self) {

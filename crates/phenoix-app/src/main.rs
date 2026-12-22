@@ -2123,6 +2123,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     )
                 })?;
             phenoix_win32::broker::validate_ui_parent(parent_pid)?;
+            let nonce = std::env::var("PHENOIX_WORKER_NONCE").map_err(|_| {
+                std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "UI worker is missing its broker nonce",
+                )
+            })?;
+            phenoix_win32::broker::authenticate_ui_worker(&nonce)?;
             run_ui()?;
             return Ok(());
         }

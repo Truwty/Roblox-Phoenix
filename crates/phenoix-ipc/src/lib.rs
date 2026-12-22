@@ -37,6 +37,7 @@ pub enum BrokerCommand {
     OpenPlace { place_id: u64 },
     Park,
     Exit,
+    WorkerHello { nonce: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,6 +212,19 @@ mod tests {
             decode_frame::<BrokerRequest>(&frame),
             Err(IpcError::InvalidFrameLength)
         );
+    }
+
+    #[test]
+    fn worker_hello_round_trips_through_bounded_frame() {
+        let request = BrokerRequest::new(
+            7,
+            BrokerCommand::WorkerHello {
+                nonce: "0123456789abcdef0123456789abcdef".to_owned(),
+            },
+        );
+        let frame = encode_frame(&request).unwrap();
+        let decoded: BrokerRequest = decode_frame(&frame).unwrap();
+        assert_eq!(decoded, request);
     }
 
     #[test]

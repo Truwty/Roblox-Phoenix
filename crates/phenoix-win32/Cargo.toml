@@ -9,6 +9,7 @@ license.workspace = true
 thiserror.workspace = true
 windows-sys.workspace = true
 phenoix-ipc = { path = "../phenoix-ipc" }
+uuid.workspace = true
 windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com"] }
 
 [lints]
