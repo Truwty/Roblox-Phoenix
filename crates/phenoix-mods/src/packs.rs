@@ -806,8 +806,7 @@ mod tests {
 
         let nonce = Uuid::now_v7();
         let root = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}"));
-        let archive =
-            std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}.phenoixpack"));
+        let archive = std::env::temp_dir().join(format!("phenoix-pack-tamper-{nonce}.phenoixpack"));
         let original = br#"{"accent":"copper"}"#;
         let replacement = br#"{"accent":"amber"}"#;
 
