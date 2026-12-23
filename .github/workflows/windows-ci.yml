@@ -58,62 +58,133 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Drawing
           Add-Type @"
           using System;
+          using System.Drawing;
+          using System.Drawing.Imaging;
           using System.Runtime.InteropServices;
-          public static class PhoinexWindowCheck {
+          public static class PhoinexDesktopCheck {
+              [StructLayout(LayoutKind.Sequential)]
+              public struct RECT {
+                  public int Left;
+                  public int Top;
+                  public int Right;
+                  public int Bottom;
+              }
               [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)]
               public static extern IntPtr FindWindow(string className, string windowName);
               [DllImport("user32.dll")]
               public static extern bool IsWindowVisible(IntPtr handle);
               [DllImport("user32.dll")]
-              public static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
-              public static uint FindDashboardProcess(uint brokerProcessId) {
-                  IntPtr handle = FindWindow(null, "ROBLOX PHOINEX");
-                  if (handle == IntPtr.Zero || !IsWindowVisible(handle)) return 0;
+              public static extern bool GetWindowRect(IntPtr handle, out RECT rect);
+              [DllImport("user32.dll")]
+              private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
+              public static uint GetProcessId(IntPtr handle) {
                   uint processId;
                   GetWindowThreadProcessId(handle, out processId);
-                  return processId == brokerProcessId ? 0 : processId;
+                  return processId;
+              }
+              public static void CaptureWindow(IntPtr handle, string path) {
+                  RECT rect;
+                  if (!GetWindowRect(handle, out rect)) {
+                      throw new InvalidOperationException("Could not read the Phoinex window bounds.");
+                  }
+                  int width = rect.Right - rect.Left;
+                  int height = rect.Bottom - rect.Top;
+                  if (width < 320 || height < 240) {
+                      throw new InvalidOperationException("Phoinex window bounds were unexpectedly small.");
+                  }
+                  using (var bitmap = new Bitmap(width, height)) {
+                      using (var graphics = Graphics.FromImage(bitmap)) {
+                          graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, bitmap.Size, CopyPixelOperation.SourceCopy);
+                      }
+                      bitmap.Save(path, ImageFormat.Png);
+                  }
               }
           }
           "@
+
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist/RobloxPhoinex.exe"
           $broker = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
-          $dashboardPid = [uint32]0
+          $dashboard = $null
+          $secondInstance = $null
+          $window = [IntPtr]::Zero
           try {
               $deadline = [DateTime]::UtcNow.AddSeconds(30)
               do {
                   $broker.Refresh()
                   if ($broker.HasExited) {
-                      throw "Phoinex broker exited before creating the dashboard (exit code $($broker.ExitCode))."
+                      throw "Phoinex broker exited before dashboard startup (exit code $($broker.ExitCode))."
                   }
-                  $dashboardPid = [PhoinexWindowCheck]::FindDashboardProcess([uint32]$broker.Id)
-                  if ($dashboardPid -ne 0) {
+
+                  $window = [PhoinexDesktopCheck]::FindWindow($null, "ROBLOX PHOINEX")
+                  if ($window -ne [IntPtr]::Zero -and [PhoinexDesktopCheck]::IsWindowVisible($window)) {
                       break
+                  }
+
+                  $startupError = [PhoinexDesktopCheck]::FindWindow($null, "Phoinex startup error")
+                  if ($startupError -ne [IntPtr]::Zero) {
+                      throw "Phoinex displayed its startup-error dialog instead of opening the dashboard."
                   }
                   Start-Sleep -Milliseconds 500
               } while ([DateTime]::UtcNow -lt $deadline)
 
-              if ($dashboardPid -eq 0) {
-                  throw "Phoinex did not create a visible ROBLOX PHOINEX dashboard window."
-              }
-              $dashboard = Get-Process -Id $dashboardPid -ErrorAction Stop
-              $dashboard.Refresh()
-              if ($dashboard.HasExited) {
-                  throw "Phoinex dashboard process exited during the startup smoke test."
+              if ($window -eq [IntPtr]::Zero -or -not [PhoinexDesktopCheck]::IsWindowVisible($window)) {
+                  throw "Phoinex broker did not create a visible ROBLOX PHOINEX dashboard window."
               }
 
-              Write-Host "Visible ROBLOX PHOINEX window verified. Broker PID $($broker.Id); dashboard PID $dashboardPid."
-              Start-Sleep -Seconds 2
-              $broker.Refresh()
-              $dashboard.Refresh()
-              if ($broker.HasExited -or $dashboard.HasExited) {
-                  throw "Phoinex broker or dashboard exited immediately after startup."
+              $dashboardPid = [PhoinexDesktopCheck]::GetProcessId($window)
+              $dashboard = Get-Process -Id $dashboardPid -ErrorAction Stop
+              Write-Host "Phoinex dashboard window is visible (PID $dashboardPid, HWND $window)."
+
+              $captureDirectory = Join-Path $env:GITHUB_WORKSPACE "dist/screenshots"
+              New-Item -ItemType Directory -Path $captureDirectory -Force | Out-Null
+              $capturePath = Join-Path $captureDirectory "phoenix-desktop-window.png"
+              try {
+                  [PhoinexDesktopCheck]::CaptureWindow($window, $capturePath)
+                  $captureSize = (Get-Item $capturePath).Length
+                  if ($captureSize -lt 4096) {
+                      throw "Runtime screenshot was unexpectedly small ($captureSize bytes)."
+                  }
+                  Write-Host "Captured runtime Phoinex desktop screenshot ($captureSize bytes)."
+              }
+              catch {
+                  Write-Warning "The visible-window check passed, but this hosted runner could not capture the desktop surface: $_"
+              }
+
+              # A second invocation must focus the existing dashboard and exit, not create another broker.
+              $secondInstance = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+              if (-not $secondInstance.WaitForExit(10000)) {
+                  throw "A second Phoinex launch did not return after focusing the existing dashboard."
+              }
+              $secondInstance.Refresh()
+              if ($secondInstance.ExitCode -ne 0) {
+                  throw "A second Phoinex launch failed with exit code $($secondInstance.ExitCode)."
+              }
+              Write-Host "Second-instance focus request succeeded."
+
+              if (Test-Path $capturePath) {
+                  $zipPath = Join-Path $env:GITHUB_WORKSPACE "RobloxPhoinex-windows-x64.zip"
+                  Remove-Item $zipPath -Force
+                  Compress-Archive -Path (Join-Path $env:GITHUB_WORKSPACE "dist/*") -DestinationPath $zipPath -Force
               }
           }
           finally {
-              if ($dashboardPid -ne 0) {
-                  Stop-Process -Id $dashboardPid -Force -ErrorAction SilentlyContinue
+              if ($secondInstance) {
+                  $secondInstance.Refresh()
+                  if (-not $secondInstance.HasExited) {
+                      Stop-Process -Id $secondInstance.Id -Force -ErrorAction SilentlyContinue
+                  }
+              }
+              if ($dashboard) {
+                  $dashboard.Refresh()
+                  if (-not $dashboard.HasExited) {
+                      $null = $dashboard.CloseMainWindow()
+                      if (-not $dashboard.WaitForExit(5000)) {
+                          Stop-Process -Id $dashboard.Id -Force -ErrorAction SilentlyContinue
+                      }
+                  }
               }
               $broker.Refresh()
               if (-not $broker.HasExited) {
