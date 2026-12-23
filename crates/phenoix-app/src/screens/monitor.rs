@@ -78,9 +78,7 @@ impl PhoinexApp {
                                 .color(phenoix_ui::theme::MUTED),
                         );
                     });
-                    heading.with_layout(
-                        egui::Layout::right_to_left(Align::Center),
-                        |status| {
+                    heading.with_layout(egui::Layout::right_to_left(Align::Center), |status| {
                             status_badge(
                                 status,
                                 if row.metrics.is_foreground {
@@ -127,7 +125,12 @@ impl PhoinexApp {
                     );
                 });
                 panel.add_space(12.0);
-                sparkline_chart(panel, "CPU HISTORY · PERCENT OF ONE LOGICAL CORE", &row.cpu_history, 116.0);
+                sparkline_chart(
+                    panel,
+                    "CPU HISTORY · PERCENT OF ONE LOGICAL CORE",
+                    &row.cpu_history,
+                    116.0,
+                );
             });
             ui.add_space(10.0);
         }
@@ -146,9 +149,11 @@ impl PhoinexApp {
                     .color(phenoix_ui::theme::MUTED),
             );
             note.label(
-                RichText::new("AFK state is not inferred. Phoinex does not monitor player input or activity.")
-                    .small()
-                    .color(phenoix_ui::theme::MUTED),
+                RichText::new(
+                    "AFK state is not inferred. Phoinex does not monitor player input or activity.",
+                )
+                .small()
+                .color(phenoix_ui::theme::MUTED),
             );
             note.add_space(6.0);
             if secondary_button(note, "Open Feature Library") {
