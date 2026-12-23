@@ -443,10 +443,16 @@ impl PhoinexApp {
         ui.horizontal(|tabs| {
             let discover_selected = !self.games_library_view;
             let library_selected = self.games_library_view;
-            if tabs.selectable_label(discover_selected, RichText::new("Discover").strong()).clicked() {
+            if tabs
+                .selectable_label(discover_selected, RichText::new("Discover").strong())
+                .clicked()
+            {
                 self.games_library_view = false;
             }
-            if tabs.selectable_label(library_selected, RichText::new("My Library").strong()).clicked() {
+            if tabs
+                .selectable_label(library_selected, RichText::new("My Library").strong())
+                .clicked()
+            {
                 self.games_library_view = true;
             }
         });
@@ -630,7 +636,6 @@ impl PhoinexApp {
         }
     }
 
-
     fn show_pending_game_removal(&mut self, context: &egui::Context) {
         let Some(game_id) = self.pending_game_removal else {
             return;
@@ -649,8 +654,10 @@ impl PhoinexApp {
                         .color(phenoix_ui::theme::TEXT),
                 );
                 dialog.label(
-                    RichText::new("This does not delete the Roblox experience or affect your Roblox account.")
-                        .color(phenoix_ui::theme::MUTED),
+                    RichText::new(
+                        "This does not delete the Roblox experience or affect your Roblox account.",
+                    )
+                    .color(phenoix_ui::theme::MUTED),
                 );
                 dialog.add_space(12.0);
                 dialog.horizontal(|actions| {
@@ -666,5 +673,4 @@ impl PhoinexApp {
             self.pending_game_removal = None;
         }
     }
-
 }
