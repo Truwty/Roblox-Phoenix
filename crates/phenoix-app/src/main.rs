@@ -318,6 +318,7 @@ fn scan_screenshot_directory(
 struct PhoinexApp {
     section: Section,
     search_query: String,
+    submitted_search: Option<String>,
     nav_expanded: bool,
     quick_actions_open: bool,
     command_palette_open: bool,
@@ -498,6 +499,7 @@ impl PhoinexApp {
         Self {
             section: Section::Home,
             search_query: String::new(),
+            submitted_search: None,
             nav_expanded: true,
             quick_actions_open: false,
             command_palette_open: false,
@@ -2484,6 +2486,8 @@ impl eframe::App for PhoinexApp {
                                         {
                                             self.section = section;
                                             self.selected_game_id = None;
+                                            self.active_feature = None;
+                                            self.submitted_search = None;
                                             self.quick_actions_open = false;
                                         }
                                         nav_ui.add_space(4.0);
@@ -2595,11 +2599,27 @@ impl eframe::App for PhoinexApp {
                                                 .color(text),
                                         );
                                         bar.add_space(10.0);
-                                        bar.add_sized(
+                                        let search_response = bar.add_sized(
                                             [260.0, 32.0],
                                             TextEdit::singleline(&mut self.search_query)
-                                                .hint_text("Search local content…"),
+                                                .hint_text("Search local content · Enter"),
                                         );
+                                        if search_response.has_focus()
+                                            && bar.input(|input| input.key_pressed(egui::Key::Enter))
+                                        {
+                                            let query = self.search_query.trim().to_ascii_lowercase();
+                                            self.submitted_search = if query.is_empty() {
+                                                None
+                                            } else {
+                                                Some(query)
+                                            };
+                                        }
+                                        if self.submitted_search.is_some()
+                                            && bar.small_button("Clear search").clicked()
+                                        {
+                                            self.search_query.clear();
+                                            self.submitted_search = None;
+                                        }
                                         if bar.button("⌘  Ctrl+K").on_hover_text("Open command palette · Ctrl+K").clicked() {
                                             self.command_palette_open = true;
                                             self.quick_actions_open = false;
@@ -2627,6 +2647,8 @@ impl eframe::App for PhoinexApp {
                                         {
                                             self.section = Section::Accounts;
                                             self.selected_game_id = None;
+                                            self.active_feature = None;
+                                            self.submitted_search = None;
                                         }
                                     });
                                 });
@@ -2662,6 +2684,8 @@ impl eframe::App for PhoinexApp {
                                                 if actions.button(label).clicked() {
                                                     self.section = section;
                                                     self.selected_game_id = None;
+                                                    self.active_feature = None;
+                                                    self.submitted_search = None;
                                                     self.quick_actions_open = false;
                                                 }
                                             }
@@ -2690,7 +2714,7 @@ impl eframe::App for PhoinexApp {
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
                                 .show(content, |body| {
-                                    if !query.is_empty() {
+                                    if let Some(query) = self.submitted_search.clone() {
                                         self.render_local_search(body, &query);
                                     } else {
                                         match self.section {
@@ -2845,6 +2869,8 @@ impl eframe::App for PhoinexApp {
                                 {
                                     self.section = section;
                                     self.selected_game_id = None;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                     self.search_query.clear();
                                     self.command_palette_open = false;
                                     self.command_palette_query.clear();
