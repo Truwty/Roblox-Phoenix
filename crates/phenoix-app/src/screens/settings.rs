@@ -129,11 +129,7 @@ impl PhoinexApp {
                                 .strong()
                                 .color(phenoix_ui::theme::SUCCESS),
                         );
-                        row.label(
-                            RichText::new(item)
-                                .small()
-                                .color(phenoix_ui::theme::TEXT),
-                        );
+                        row.label(RichText::new(item).small().color(phenoix_ui::theme::TEXT));
                     });
                 }
             });
