@@ -3382,7 +3382,7 @@ impl PhoinexApp {
                 ui.label(RichText::new("Saved on this PC").strong().color(text));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let linked_count = self.profiles().iter().filter(|profile| matches!(profile.auth_state, AuthState::Linked { .. })).count();
+                let linked_count = self.profiles().iter().filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. })).count();
                 ui.label(RichText::new(format!("{linked_count} LINKED")).small().strong().color(gold));
             });
         });
@@ -3399,7 +3399,7 @@ impl PhoinexApp {
         }
 
         for profile in profiles {
-            let linked = matches!(profile.auth_state, AuthState::Linked { .. });
+            let linked = matches!(&profile.auth_state, AuthState::Linked { .. });
             egui::Frame::new()
                 .fill(surface)
                 .stroke(Stroke::new(1.0, if active_id == Some(profile.id) { orange } else { border }))
