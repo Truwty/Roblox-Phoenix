@@ -3484,7 +3484,7 @@ impl PhoinexApp {
                 settings.horizontal(|settings| {
                     settings.label(RichText::new("http://localhost:53682/oauth/callback").monospace().color(text));
                     if settings.small_button("Copy").clicked() {
-                        ui.ctx().copy_text("http://localhost:53682/oauth/callback".to_owned());
+                        settings.ctx().copy_text("http://localhost:53682/oauth/callback".to_owned());
                     }
                 });
                 settings.label(
