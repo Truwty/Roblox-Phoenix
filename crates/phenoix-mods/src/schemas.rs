@@ -99,20 +99,20 @@ fn schema_bytes(feature_id: &str) -> Result<&'static [u8], SchemaValidationError
 }
 
 fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), SchemaValidationError> {
-    if let Some(expected) = schema.get("type") {
-        if !matches_type(expected, value) {
-            return invalid(path);
-        }
+    if let Some(expected) = schema.get("type")
+        && !matches_type(expected, value)
+    {
+        return invalid(path);
     }
-    if let Some(constant) = schema.get("const") {
-        if constant != value {
-            return invalid(path);
-        }
+    if let Some(constant) = schema.get("const")
+        && constant != value
+    {
+        return invalid(path);
     }
-    if let Some(enumeration) = schema.get("enum").and_then(Value::as_array) {
-        if !enumeration.contains(value) {
-            return invalid(path);
-        }
+    if let Some(enumeration) = schema.get("enum").and_then(Value::as_array)
+        && !enumeration.contains(value)
+    {
+        return invalid(path);
     }
 
     if let Some(required) = schema.get("required").and_then(Value::as_array) {
@@ -139,15 +139,15 @@ fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), Schem
         }
     }
 
-    if let Some(minimum) = schema.get("minimum").and_then(Value::as_f64) {
-        if value.as_f64().is_some_and(|actual| actual < minimum) {
-            return invalid(path);
-        }
+    if let Some(minimum) = schema.get("minimum").and_then(Value::as_f64)
+        && value.as_f64().is_some_and(|actual| actual < minimum)
+    {
+        return invalid(path);
     }
-    if let Some(maximum) = schema.get("maximum").and_then(Value::as_f64) {
-        if value.as_f64().is_some_and(|actual| actual > maximum) {
-            return invalid(path);
-        }
+    if let Some(maximum) = schema.get("maximum").and_then(Value::as_f64)
+        && value.as_f64().is_some_and(|actual| actual > maximum)
+    {
+        return invalid(path);
     }
 
     if let Some(text) = value.as_str() {
@@ -198,10 +198,10 @@ fn validate_value(schema: &Value, value: &Value, path: &str) -> Result<(), Schem
             validate_value(sub_schema, value, path)?;
         }
     }
-    if let (Some(condition), Some(then_schema)) = (schema.get("if"), schema.get("then")) {
-        if validate_value(condition, value, path).is_ok() {
-            validate_value(then_schema, value, path)?;
-        }
+    if let (Some(condition), Some(then_schema)) = (schema.get("if"), schema.get("then"))
+        && validate_value(condition, value, path).is_ok()
+    {
+        validate_value(then_schema, value, path)?;
     }
     Ok(())
 }
