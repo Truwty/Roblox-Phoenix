@@ -54,6 +54,49 @@ jobs:
           "$hash  RobloxPhoinex.exe" | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
           Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $env:GITHUB_WORKSPACE "RobloxPhoinex-windows-x64.zip") -Force
 
+      - name: Smoke-test the portable desktop window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class PhoinexWindowCheck {
+              [DllImport("user32.dll")]
+              public static extern bool IsWindowVisible(IntPtr handle);
+          }
+          "@
+          $exe = Join-Path $env:GITHUB_WORKSPACE "dist/RobloxPhoinex.exe"
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          try {
+              $deadline = [DateTime]::UtcNow.AddSeconds(30)
+              $window = [IntPtr]::Zero
+              do {
+                  $process.Refresh()
+                  if ($process.HasExited) {
+                      throw "Phoinex exited before creating its desktop window (exit code $($process.ExitCode))."
+                  }
+                  $window = $process.MainWindowHandle
+                  if ($window -ne [IntPtr]::Zero -and [PhoinexWindowCheck]::IsWindowVisible($window)) {
+                      break
+                  }
+                  Start-Sleep -Milliseconds 500
+              } while ([DateTime]::UtcNow -lt $deadline)
+              if ($window -eq [IntPtr]::Zero -or -not [PhoinexWindowCheck]::IsWindowVisible($window)) {
+                  throw "Phoinex remained running but did not create a visible main window."
+              }
+              Write-Host "Phoinex created a visible desktop window (HWND $window)."
+          }
+          finally {
+              $process.Refresh()
+              if (-not $process.HasExited) {
+                  $null = $process.CloseMainWindow()
+                  if (-not $process.WaitForExit(5000)) {
+                      Stop-Process -Id $process.Id -Force
+                  }
+              }
+          }
+
       - name: Upload executable and portable package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 · Node 24
         with:
