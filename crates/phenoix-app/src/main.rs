@@ -2685,6 +2685,14 @@ impl eframe::App for PhoinexApp {
                                                     .strong()
                                                     .color(gold),
                                             );
+                                            if primary_button(actions, "Launch Roblox") {
+                                                self.launch_client();
+                                                self.quick_actions_open = false;
+                                            }
+                                            if actions.button("Open Roblox website").clicked() {
+                                                self.open_roblox_home();
+                                                self.quick_actions_open = false;
+                                            }
                                             for (section, label) in [
                                                 (Section::Home, "Launchpad"),
                                                 (Section::Profiles, "Games"),
@@ -2708,7 +2716,7 @@ impl eframe::App for PhoinexApp {
                                             }
                                         });
                                         actions.label(
-                                            RichText::new("Shortcuts only navigate Phoinex pages. No gameplay input or background macros are sent to Roblox.")
+                                            RichText::new("Launch shortcuts use the official Roblox client or website. Other shortcuts only navigate Phoinex pages; no gameplay input or background macros are sent.")
                                                 .small()
                                                 .color(muted),
                                         );
@@ -2870,6 +2878,20 @@ impl eframe::App for PhoinexApp {
                     egui::ScrollArea::vertical()
                         .max_height(340.0)
                         .show(palette, |list| {
+                            if query.is_empty() || "launch roblox".contains(&query) {
+                                if list.button("Launch Roblox").clicked() {
+                                    self.launch_client();
+                                    self.command_palette_open = false;
+                                    self.command_palette_query.clear();
+                                }
+                            }
+                            if query.is_empty() || "open roblox website".contains(&query) {
+                                if list.button("Open Roblox website").clicked() {
+                                    self.open_roblox_home();
+                                    self.command_palette_open = false;
+                                    self.command_palette_query.clear();
+                                }
+                            }
                             for (section, label, description) in commands {
                                 if !query.is_empty()
                                     && !label.to_ascii_lowercase().contains(&query)
