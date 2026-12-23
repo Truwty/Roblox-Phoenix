@@ -158,10 +158,11 @@ This document records the work delivered against the approved UI-revamp phases a
 
 **Verification checkpoint**
 
-- Full Windows x64 CI passed on commit `1317d2b5ded9fabd9704c73be1b4e5fe4c13dc3d`: pinned toolchain setup, Rust formatting, all workspace tests, release executable build, portable packaging and artifact upload.
-- The successful checkpoint produced the `RobloxPhoinex-windows-x64` Actions artifact (8,250,878 bytes) with artifact ZIP digest `sha256:856ffcd2281ad1ad6d1afc4c0adca911fc891c11f7a395b223ba1220aa9cb545`. This is an Actions artifact, not a GitHub release.
-- The checkpoint also included the screenshot pagination ownership fix, schema-bound numeric controls, stale catalogue-search response rejection, deprecated egui ID cleanup, Node 24 action pins and the 48-item Screenshot Vault page limit.
-- The current head additionally changes the portable copy list so all README-linked Markdown guides are inside the ZIP. A fresh Windows workflow is running for that packaging-only update; do not mark the final package manifest verified until it completes.
+- Full Windows x64 CI passed on commit `1317d2b5ded9fabd9704c73be1b4e5fe4c13dc3d` (push run `51281320194` and draft-PR run `51281326247`): pinned toolchain setup, Rust formatting, all workspace tests, release executable build, portable packaging and artifact upload.
+- The successful checkpoint produced the `RobloxPhoinex-windows-x64` Actions artifact (8,252,314 bytes; artifact ID `17640649628`) with outer Actions-artifact digest `sha256:e0f3f35d3a8a6b87068c2faee7f7af498a27c899c6b757e4802c40779dacf6b0`. It is an Actions artifact, not a GitHub release, and it predates the latest account-headshot and complete-documentation packaging changes.
+- The verified checkpoint includes the screenshot pagination ownership fix, schema-bound numeric controls, stale catalogue-search response rejection, stable egui ID API cleanup and Node 24 action pins. Its build log had one remaining unused-headshot-helper warning; the current Accounts screen now calls that public headshot helper asynchronously, so a clean warning result still needs a fresh build.
+- The current branch head is `0668e6f12fdd4d60ef7fcdd0d70e03cc7c764c2a`. Since the verified checkpoint, it adds public Roblox headshots to Accounts cards and updates the portable copy list to include every Markdown guide linked from the packaged README (`ARCHITECTURE.md`, `MOD_CATALOG.md`, `CONTRIBUTING.md` and this audit), as well as the full `assets/` tree.
+- Windows CI for the current head is queued (push run `51283615461`, draft-PR run `51283619497`); it has not yet completed. Do not call the latest source or expanded ZIP manifest verified until that run succeeds.
 - Genuine runtime screenshots and physical Windows desktop acceptance have not been performed. The seven SVGs remain design previews, not runtime captures.
 
 ## 10. Release gate
