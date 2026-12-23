@@ -1,113 +1,118 @@
-//! features screen rendering.
+//! Feature Library and dedicated tool workspaces.
 #![allow(clippy::too_many_lines)]
 use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_modules(&mut self, ui: &mut egui::Ui) {
-        page_header(ui, "Phoinex tools", "Feature library", "Each tool has its own workspace. Only implemented functionality is presented as available.");
-        ui.label(
-            RichText::new("The registry and JSON configuration schemas are embedded. Every row shows the actual runtime status; written specifications are not presented as finished features.")
-                .color(Color32::from_rgb(169, 151, 132)),
+        if let Some(feature_id) = self.active_feature.clone() {
+            self.render_feature_workspace(ui, &feature_id);
+            return;
+        }
+        self.render_feature_library(ui);
+    }
+
+    fn render_feature_library(&mut self, ui: &mut egui::Ui) {
+        page_header(
+            ui,
+            "Phoinex tools",
+            "Feature library",
+            "Choose a tool to open its dedicated workspace. Availability labels reflect the actual implementation.",
         );
-        ui.add_space(14.0);
-
         let features = [
-            (
-                "frame_pacer",
-                "Frame Pacer",
-                "Advisory settings only; no Roblox client cap or ETW telemetry.",
-                "Planned",
-            ),
-            (
-                "asset_pack_manager",
-                "Phoinex Asset Packs",
-                "Hash-checked data-only theme archive import.",
-                "Basic import",
-            ),
-            (
-                "fflag_catalog",
-                "FFlag Catalogue",
-                "Compare user-selected JSON snapshots; read-only.",
-                "Basic viewer",
-            ),
-            (
-                "audio_bus",
-                "Audio Bus",
-                "Reads and sets the official Roblox Player Core Audio session volume.",
-                "Implemented",
-            ),
-            (
-                "screenshot_effects",
-                "Screenshot Effects",
-                "Non-destructive image presets written to new PNG files.",
-                "Basic",
-            ),
-            (
-                "presence_sanitiser",
-                "Activity Sanitiser",
-                "Local Discord Rich Presence with privacy filtering; server links never emitted.",
-                "Source implemented",
-            ),
-            (
-                "screenshot_vault",
-                "Screenshot Vault",
-                "Index and open images in a user-selected folder.",
-                "Basic gallery",
-            ),
-            (
-                "network_helper",
-                "Network Helper",
-                "TCP checks against three fixed Roblox HTTPS endpoints.",
-                "Implemented",
-            ),
-            (
-                "crash_forensics",
-                "Crash Forensics",
-                "Opt-in, redacted diagnostics ZIP export.",
-                "Basic",
-            ),
-            (
-                "ram_manager",
-                "RAM Parker",
-                "Optional reversible below-normal priority for the official Roblox Player.",
-                "Basic",
-            ),
-            (
-                "modpack_profiles",
-                "Modpack Profiles",
-                "Hash-checked JSON-only profile archive import.",
-                "Basic import",
-            ),
+            ("frame_pacer", "Frame Pacer", "Advisory settings only; no Roblox client cap or ETW telemetry.", "Planned", false),
+            ("asset_pack_manager", "Phoinex Asset Packs", "Verify and manage non-executable theme and profile archives.", "Basic import", true),
+            ("fflag_catalog", "FFlag Catalogue", "Compare JSON snapshots you explicitly select. Read-only.", "Basic viewer", true),
+            ("audio_bus", "Audio Bus", "Manage the official Roblox Player audio session.", "Implemented", true),
+            ("screenshot_effects", "Screenshot Effects", "Create processed copies without overwriting source images.", "Basic", true),
+            ("presence_sanitiser", "Activity Sanitiser", "Optional Discord Rich Presence through local IPC.", "Source implemented", true),
+            ("screenshot_vault", "Screenshot Vault", "Browse images inside a folder you choose.", "Basic gallery", true),
+            ("network_helper", "Network Helper", "Test connectivity to fixed public Roblox HTTPS endpoints.", "Implemented", true),
+            ("crash_forensics", "Crash Forensics", "Create an opt-in redacted diagnostic bundle.", "Basic", true),
+            ("ram_manager", "RAM Parker", "Temporarily lower the verified Player process priority.", "Basic", true),
+            ("modpack_profiles", "Modpack Profiles", "Import and restore validated JSON-only profile archives.", "Basic import", true),
         ];
-
-        for (index, (id, name, description, state)) in features.into_iter().enumerate() {
-            egui::Frame::new()
-                .fill(Color32::from_rgb(22, 18, 16))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-                .corner_radius(egui::CornerRadius::same(7))
-                .inner_margin(12.0)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!("{:02}", index + 1))
-                                .monospace()
-                                .color(Color32::from_rgb(246, 179, 69)),
-                        );
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(name).strong());
-                            ui.label(
-                                RichText::new(description)
-                                    .small()
-                                    .color(Color32::from_rgb(169, 151, 132)),
-                            );
+        ui.horizontal_wrapped(|cards| {
+            for (id, name, description, availability, implemented) in features {
+                egui::Frame::new()
+                    .fill(phenoix_ui::theme::SURFACE)
+                    .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
+                    .corner_radius(egui::CornerRadius::same(12))
+                    .inner_margin(egui::Margin::same(14))
+                    .show(cards, |card| {
+                        card.set_min_width(270.0);
+                        card.set_max_width(340.0);
+                        card.set_min_height(150.0);
+                        card.vertical(|content| {
+                            content.label(RichText::new(name).strong().size(16.0).color(phenoix_ui::theme::TEXT));
+                            content.label(RichText::new(description).small().color(phenoix_ui::theme::MUTED));
+                            content.add_space(6.0);
+                            content.horizontal(|actions| {
+                                status_badge(
+                                    actions,
+                                    availability,
+                                    if implemented { phenoix_ui::theme::SUCCESS } else { phenoix_ui::theme::GOLD },
+                                );
+                                if secondary_button(actions, "Open workspace") {
+                                    match id {
+                                        "screenshot_vault" => self.section = Section::Screenshots,
+                                        "crash_forensics" => self.section = Section::Diagnostics,
+                                        _ => self.active_feature = Some(id.to_owned()),
+                                    }
+                                }
+                            });
                         });
-                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                            let color = if state == "Implemented"
-                                || state == "Basic"
-                                || state == "Basic gallery"
-                                || state == "Basic viewer"
-                                || state == "Basic import"
-                            {
+                    });
+                cards.add_space(8.0);
+            }
+        });
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(18, 16, 14))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .corner_radius(egui::CornerRadius::same(10))
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |note| {
+                note.label(RichText::new("IMPLEMENTATION STATUS MATTERS").small().strong().color(phenoix_ui::theme::GOLD));
+                note.label(RichText::new("Specification-only features are clearly marked. Importable archives are data-only and are never executed as code.").small().color(phenoix_ui::theme::MUTED));
+            });
+    }
+
+    fn render_feature_workspace(&mut self, ui: &mut egui::Ui, id: &str) {
+        if secondary_button(ui, "← Back to feature library") {
+            self.active_feature = None;
+            return;
+        }
+        let (title, description) = match id {
+            "frame_pacer" => ("Frame Pacer", "This feature is specification-only; no frame cap is applied to the Roblox client."),
+            "asset_pack_manager" => ("Phoinex Asset Packs", "Verify data-only archives, install supported assets and restore saved versions."),
+            "fflag_catalog" => ("FFlag Catalogue", "Compare two JSON snapshots that you select. Phoinex does not modify Roblox configuration."),
+            "audio_bus" => ("Audio Bus", "Read and adjust the official Roblox Player audio session without changing system volume."),
+            "screenshot_effects" => ("Screenshot Effects", "Create a new image copy using a selected effect preset."),
+            "presence_sanitiser" => ("Activity Sanitiser", "Control optional Discord Rich Presence using local desktop IPC."),
+            "network_helper" => ("Network Helper", "Test reachability to fixed public Roblox HTTPS endpoints. This is not game-server ping."),
+            "ram_manager" => ("RAM Parker", "Temporarily adjust the verified Roblox Player process priority. This is reversible."),
+            "modpack_profiles" => ("Modpack Profiles", "Import and restore validated JSON-only profile data."),
+            _ => ("Feature workspace", "This feature is not available in this build."),
+        };
+        page_header(ui, "Feature workspace", title, description);
+        match id {
+            "asset_pack_manager" => self.render_asset_packs(ui),
+            "modpack_profiles" => {
+                self.pack_kind = phenoix_mods::packs::PackKind::Profile;
+                self.render_asset_packs(ui);
+            }
+            "fflag_catalog" => self.render_fflag_catalogue(ui),
+            "audio_bus" => self.render_audio_bus(ui),
+            "screenshot_effects" => self.render_screenshot_effects(ui),
+            "presence_sanitiser" => self.render_activity_sanitiser(ui),
+            "network_helper" => self.render_network_helper(ui),
+            "ram_manager" => self.render_ram_parker(ui),
+            "frame_pacer" => empty_panel(ui, "Not implemented", "No frame-rate cap or Roblox client modification is available."),
+            _ => empty_panel(ui, "Feature unavailable", "This feature does not have a dedicated workspace in this build."),
+        }
+    }
+
+    fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
                                 Color32::from_rgb(133, 176, 137)
                             } else {
                                 Color32::from_rgb(246, 179, 69)
@@ -207,7 +212,10 @@ impl PhoinexApp {
                             )
                         })
                         .unwrap_or_else(|| "Select a previous version".to_owned());
-                    egui::ComboBox::from_id_salt("saved-pack-backups")
+    }
+
+
+    fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
                         .selected_text(selected_text)
                         .show_ui(ui, |ui| {
                             for (index, backup) in self.pack_backups.iter().enumerate() {
@@ -239,7 +247,10 @@ impl PhoinexApp {
                             "Installed · {} v{} · {} file(s)",
                             installed.manifest.name,
                             installed.manifest.version,
-                            installed.manifest.files.len()
+    }
+
+
+    fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
                         ))
                         .strong()
                         .color(Color32::from_rgb(133, 176, 137)),
@@ -284,7 +295,10 @@ impl PhoinexApp {
                 if let Some(error) = &self.effect_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
                 }
-                if let Some(path) = &self.effect_output {
+    }
+
+
+    fn render_network_helper(&mut self, ui: &mut egui::Ui) {
                     ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
                 }
             });
@@ -318,7 +332,10 @@ impl PhoinexApp {
                 if let Some(diff) = &self.fflag_diff {
                     ui.add_space(8.0);
                     ui.label(RichText::new(format!(
-                        "{} differences{}",
+    }
+
+
+    fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
                         diff.total_changes,
                         if diff.truncated { " · showing first 500" } else { "" }
                     )).strong());
@@ -362,7 +379,10 @@ impl PhoinexApp {
                             phenoix_mods::network::ProbeStatus::Unreachable => ("UNREACHABLE", Color32::LIGHT_RED),
                         };
                         let latency = result.elapsed.map(|value| format!("{} ms", value.as_millis())).unwrap_or_else(|| "—".to_owned());
-                        ui.horizontal(|ui| {
+    }
+
+
+    fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
                             ui.label(RichText::new(format!("{}:{}", result.host, result.port)).monospace().small());
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 ui.label(RichText::new(format!("{label} · {latency}")).small().color(color));
@@ -400,6 +420,10 @@ impl PhoinexApp {
                     ui.horizontal(|ui| {
                         if ui.button("Read current volume").clicked() {
                             self.read_roblox_audio_volume();
+    }
+
+
+    fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
                         }
                         if primary_button(ui, "Apply to Roblox") {
                             self.apply_roblox_audio_volume();
@@ -485,63 +509,6 @@ impl PhoinexApp {
                         );
                     });
                     ui.horizontal(|ui| {
-                        ui.label("Activity label");
-                        ui.add_sized(
-                            [260.0, 30.0],
-                            TextEdit::singleline(&mut self.presence_place_label)
-                                .hint_text("Optional experience name"),
-                        );
-                    });
-                    egui::ComboBox::from_id_salt("presence-privacy")
-                        .selected_text(match self.presence_privacy.as_str() {
-                            "full" => "Full (no links collected)",
-                            "hide_place_id" => "Hide place ID",
-                            "hidden" => "Hidden",
-                            _ => "Hide server links",
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.presence_privacy, "full".to_owned(), "Full (server links are never sent)");
-                            ui.selectable_value(&mut self.presence_privacy, "hide_place_id".to_owned(), "Hide place ID");
-                            ui.selectable_value(&mut self.presence_privacy, "hidden".to_owned(), "Hidden");
-                        });
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.presence_show_place_name, "Show place name");
-                        ui.checkbox(&mut self.presence_show_place_id, "Show place ID");
-                        ui.checkbox(&mut self.presence_show_username, "Show account username");
-                    });
-        }
-                    ui.horizontal(|ui| {
-                        if primary_button(ui, "Set Discord Presence") {
-                            self.set_discord_presence();
-                        }
-                        if ui.button("Clear Presence").clicked() {
-                            self.clear_discord_presence();
-                        }
-                    });
-                    ui.label(
-                        RichText::new(if self.presence_session.is_some() {
-                            "CONNECTED · local Discord IPC"
-                        } else {
-                            "DISCONNECTED · no IPC session held"
-                        })
-                        .small()
-                        .color(if self.presence_session.is_some() {
-                            Color32::from_rgb(133, 176, 137)
-                        } else {
-                            Color32::from_rgb(169, 151, 132)
-                        }),
-                    );
-                    if let Some(error) = &self.presence_error {
-                        ui.colored_label(Color32::LIGHT_RED, error);
-                    }
-                    ui.hyperlink_to("Create your Discord application ID", "https://discord.com/developers/applications");
-                }
-                #[cfg(not(windows))]
-                ui.label(
-                    RichText::new("Available in Windows builds only.")
-                        .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
-                );
-            });
     }
+
 }
