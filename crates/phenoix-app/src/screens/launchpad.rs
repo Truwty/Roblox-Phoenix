@@ -607,20 +607,16 @@ impl PhoinexApp {
                     );
                     if secondary_button(compact, "Manage accounts") {
                         self.section = Section::Accounts;
-                                    self.active_feature = None;
-                                    self.submitted_search = None;
+                        self.active_feature = None;
                         self.submitted_search = None;
                     }
                     if secondary_button(compact, "Process monitor") {
                         self.section = Section::Monitor;
-                                    self.active_feature = None;
-                                    self.submitted_search = None;
+                        self.active_feature = None;
                         self.submitted_search = None;
                     }
                     if secondary_button(compact, "Feature library") {
                         self.section = Section::Modules;
-                                    self.active_feature = None;
-                                    self.submitted_search = None;
                         self.active_feature = None;
                         self.submitted_search = None;
                     }
