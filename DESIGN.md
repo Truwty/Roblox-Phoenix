@@ -94,7 +94,7 @@ Imported packs are data-only. They are validated and never executed as code.
 
 - Process Monitor reports only metrics available through the verified, read-only Windows process path.
 - FPS, frame time, in-game server ping and AFK state must not be invented.
-- Screenshot Vault only indexes a user-selected folder, retains its existing traversal and image limits, and never overwrites source images.
+- Screenshot Vault only indexes a user-selected folder, retains its existing traversal and image limits, renders at most 48 gallery entries per page, and never overwrites source images.
 - Diagnostics remains opt-in and redacts credentials, identifiers and local paths.
 
 ## Destinations and communities
