@@ -4,6 +4,7 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_screenshots(&mut self, ui: &mut egui::Ui) {
+        let context = ui.ctx().clone();
         page_header(
             ui,
             "Your media",
@@ -146,7 +147,7 @@ impl PhoinexApp {
                             );
                             card.horizontal_wrapped(|actions| {
                                 if primary_button(actions, "Preview") {
-                                    self.preview_screenshot(&grid.ctx().clone(), &entry.path);
+                                    self.preview_screenshot(&context, &entry.path);
                                 }
                                 if secondary_button(actions, "Effects") {
                                     self.effect_source_path =
@@ -185,7 +186,7 @@ impl PhoinexApp {
                             );
                         });
                         if primary_button(row, "Preview") {
-                            self.preview_screenshot(&ui.ctx().clone(), &entry.path);
+                            self.preview_screenshot(&context, &entry.path);
                         }
                         if secondary_button(row, "Effects") {
                             self.effect_source_path = entry.path.to_string_lossy().into_owned();
