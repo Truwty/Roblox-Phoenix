@@ -2,6 +2,14 @@
 
 ## Release verification status
 
+### 1.1.6 visual shell and input-surface review
+
+1. Verify the navigation rail stays pinned while the pointer moves over it; its toggle must be the only way to expand or collapse it.
+2. Check the shell at 1180×760, 1440×900 and 1920×1080. Confirm search, active section, page content and footer do not overlap or force unwanted horizontal scrolling.
+3. Confirm the public executable does not import or call SetWindowsHookExW, and the Input Guard module is absent from the Windows build.
+4. Verify all existing game discovery, launch, profile, monitor, Discord presence, screenshot, configuration and diagnostic workflows still work.
+
+
 ### 1.1.5 named-pipe response delivery
 
 1. Run the Windows broker test `response_is_read_before_the_server_disconnects`. It creates a real local named pipe, delays the client read, and verifies the reply is fully received before the server disconnects.
@@ -49,7 +57,7 @@ The 1.1.1 catalogue update adds public Roblox Discover categories, get-sort-cont
 | Configuration share codes | Bounded encode/decode and malformed-code tests | Transfer code to another install, load into editor, save and verify schema validation |
 | Process monitor and HUD | Compile plus process identity/metric helper tests | Compare values with Task Manager, test second display, focus and independent HUD close |
 | Roblox audio | Windows compilation and API-level tests | Verify only Roblox's Core Audio session changes; other apps and master volume remain untouched |
-| Input Guard / RAM Parker | Unit/static coverage for identity and cleanup policy | Test focus transitions, restore behaviour and normal shutdown |
+| RAM Parker | Unit coverage for process identity and restore policy | Test priority lowering and restore behaviour on a real Windows machine |
 | Memory / broker lifecycle | Transaction and helper tests | Run the 50-cycle soak and crash-recovery sequence on physical hardware |
 
 Do not mark a live desktop test passed from a green GitHub Actions run alone. Record Windows version, Phoinex build, Roblox build and actual result for each manual test.
@@ -87,11 +95,7 @@ The unit tests cover the exact RobloxPlayerBeta.exe filename and require its par
 
 On Windows, start Roblox Player and at least one unrelated audio application. Use Read current volume and Apply to Roblox. Confirm the Roblox session volume changes, the unrelated application's session volume remains unchanged, and the system master volume remains unchanged. Repeat with Roblox closed; the UI must report that no Roblox audio session is active rather than changing another session. The session enumerator is a snapshot, so read/apply again after Roblox creates a new audio session.
 
-## Test E — Input Guard foreground scope
-
-On a Windows 10/11 test machine, enable Input Guard, then test LWIN/RWIN while the official Roblox Player owns the foreground. Both keys should be suppressed only in that case. Switch to Explorer, a browser and another application; both keys must work normally. Verify Tab, Escape, Alt, letter keys, key combinations and normal typing are never suppressed. Disable Input Guard, verify the hook is removed immediately, then close the UI while enabled and confirm Windows keys work normally. Test with a non-Roblox process whose filename is renamed to RobloxPlayerBeta.exe; it must not trigger suppression.
-
-## Test F — secret and diagnostic ZIP redaction
+## Test E — secret and diagnostic ZIP redaction
 
 Feed synthetic values through the redaction pipeline:
 - auth-cookie-shaped value: SYNTHETIC_ROBLOSECURITY_COOKIE_01;

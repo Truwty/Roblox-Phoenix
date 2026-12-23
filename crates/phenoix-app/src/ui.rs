@@ -4,11 +4,11 @@
 
 use eframe::egui::{self, Color32, RichText, Stroke};
 
-const SURFACE: Color32 = Color32::from_rgb(22, 18, 16);
-const BORDER: Color32 = Color32::from_rgb(56, 39, 29);
-const GOLD: Color32 = Color32::from_rgb(246, 179, 69);
-const MUTED: Color32 = Color32::from_rgb(169, 151, 132);
-const TEXT: Color32 = Color32::from_rgb(248, 241, 229);
+const SURFACE: Color32 = Color32::from_rgb(22, 23, 27);
+const BORDER: Color32 = Color32::from_rgb(48, 49, 55);
+const GOLD: Color32 = Color32::from_rgb(246, 181, 73);
+const MUTED: Color32 = Color32::from_rgb(157, 158, 165);
+const TEXT: Color32 = Color32::from_rgb(246, 244, 238);
 
 pub fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
@@ -59,7 +59,7 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
         )
         .fill(GOLD)
         .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
-        .corner_radius(egui::CornerRadius::same(7)),
+        .corner_radius(egui::CornerRadius::same(9)),
     )
     .clicked()
 }
@@ -68,12 +68,12 @@ pub fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
     egui::Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(10))
-        .inner_margin(12.0)
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(15.0)
         .show(ui, |ui| {
-            ui.set_min_width(185.0);
+            ui.set_min_width(150.0);
             ui.label(RichText::new(title).small().strong().color(GOLD));
-            ui.label(RichText::new(value).size(23.0).strong().color(TEXT));
+            ui.label(RichText::new(value).size(26.0).strong().color(TEXT));
             ui.label(RichText::new(caption).small().color(MUTED));
         });
 }
@@ -82,8 +82,8 @@ pub fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
     egui::Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(10))
-        .inner_margin(11.0)
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(13.0)
         .show(ui, |ui| {
             ui.label(RichText::new(title).strong().small().color(GOLD));
             ui.label(RichText::new(caption).small().color(MUTED));
@@ -94,8 +94,8 @@ pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
     egui::Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(10))
-        .inner_margin(16.0)
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(18.0)
         .show(ui, |ui| {
             ui.label(RichText::new(title).strong().color(TEXT));
             ui.label(RichText::new(description).small().color(MUTED));

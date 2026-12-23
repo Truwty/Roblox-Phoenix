@@ -6,7 +6,7 @@
 use serde_json::Value;
 use thiserror::Error;
 
-pub static EMBEDDED_SCHEMAS: [(&str, &[u8]); 12] = [
+pub static EMBEDDED_SCHEMAS: [(&str, &[u8]); 11] = [
     (
         "frame_pacer",
         include_bytes!("../../../schemas/mods/frame_pacer.schema.json"),
@@ -26,10 +26,6 @@ pub static EMBEDDED_SCHEMAS: [(&str, &[u8]); 12] = [
     (
         "screenshot_effects",
         include_bytes!("../../../schemas/mods/screenshot_effects.schema.json"),
-    ),
-    (
-        "input_guard",
-        include_bytes!("../../../schemas/mods/input_guard.schema.json"),
     ),
     (
         "presence_sanitiser",
@@ -252,7 +248,6 @@ fn validate_safety_invariants(
         "fflag_catalog" => &["writes_to_roblox"],
         "network_helper" => &["auto_hop"],
         "crash_forensics" => &["collect_hwid", "collect_auth_cookies"],
-        "input_guard" => &["record_key_events"],
         "screenshot_vault" => &["delete_originals"],
         "modpack_profiles" => &["allow_executable_payloads"],
         _ => &[],
@@ -278,13 +273,6 @@ fn validate_safety_invariants(
         && config.get("preserve_original") == Some(&Value::Bool(false))
     {
         return invalid("$.preserve_original");
-    }
-    if feature_id == "input_guard"
-        && config.get("suppress_windows_key") == Some(&Value::Bool(true))
-        && (config.get("foreground_scope_only") != Some(&Value::Bool(true))
-            || config.get("acknowledge_accessibility_warning") != Some(&Value::Bool(true)))
-    {
-        return invalid("$.foreground_scope_only");
     }
     Ok(())
 }

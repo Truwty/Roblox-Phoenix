@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.6
+
+- Remove the optional system-wide low-level keyboard hook (Input Guard) from the public Windows build. Phoinex no longer installs a global keyboard hook.
+- Replace hover-driven sidebar expansion with a visible, user-controlled collapse toggle; remove decorative particle noise and tighten the dark gold/orange/red application palette.
+- Refine shared buttons, metric cards and empty states, and reduce the Launchpad's minimum content width to improve smaller-window layout.
+- Bump the Windows launcher release to 1.1.6.
+
+
 ## 1.1.5
 
 - Fix broker IPC response delivery by flushing each named-pipe response before disconnecting, preventing Windows from discarding the unread worker-authentication reply (Win32 233).

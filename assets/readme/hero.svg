@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" role="img" aria-labelledby="title desc">
-<title id="title">ROBLOX PHOINEX — Version 1.1.5</title><desc id="desc">Dark charcoal product banner with an orange and crimson phoenix symbol and version 1.1 launch messaging.</desc>
+<title id="title">ROBLOX PHOINEX — Version 1.1.6</title><desc id="desc">Dark charcoal product banner with an orange and crimson phoenix symbol and version 1.1 launch messaging.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A0909"/><stop offset="1" stop-color="#211713"/></linearGradient>
   <radialGradient id="glow"><stop stop-color="#F6B345" stop-opacity=".28"/><stop offset="1" stop-color="#F6B345" stop-opacity="0"/></radialGradient>
@@ -13,7 +13,7 @@
 <text x="112" y="265" fill="#F8F1E5" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">ROBLOX</text>
 <text x="112" y="365" fill="#F6B345" font-family="Bahnschrift,Segoe UI,Arial,sans-serif" font-size="118" font-weight="900" letter-spacing="-2">PHOINEX</text>
 <text x="120" y="427" fill="#D8C9BC" font-family="Segoe UI,Arial,sans-serif" font-size="27">Your setup. Your tools. One native desktop companion.</text>
-<text x="120" y="481" fill="#A99584" font-family="Consolas,monospace" font-size="17" letter-spacing="3">RUST  ·  WINDOWS X64  ·  VERSION 1.1.5</text>
+<text x="120" y="481" fill="#A99584" font-family="Consolas,monospace" font-size="17" letter-spacing="3">RUST  ·  WINDOWS X64  ·  VERSION 1.1.6</text>
 <g transform="translate(1010 42) scale(.88)"><path fill="url(#ember)" d="M245 420C202 377 137 344 56 342c47-40 86-60 148-62C130 245 77 181 49 87c92 42 163 94 211 157 48-63 119-115 211-157-28 94-81 158-155 193 62 2 101 22 148 62-81 2-146 35-189 78-5-51-10-83-19-112-9 29-14 61-19 112z"/><path fill="#FFF1DD" d="M256 198c-27 34-39 72-35 112l35 50 35-50c4-40-8-78-35-112z"/></g>
-<rect x="1280" y="56" width="220" height="42" rx="21" fill="#2C1B13" stroke="#F6B345"/><text x="1390" y="83" fill="#F6B345" font-family="Consolas,monospace" font-size="15" text-anchor="middle" letter-spacing="2">RELEASE 1.1.5</text>
+<rect x="1280" y="56" width="220" height="42" rx="21" fill="#2C1B13" stroke="#F6B345"/><text x="1390" y="83" fill="#F6B345" font-family="Consolas,monospace" font-size="15" text-anchor="middle" letter-spacing="2">RELEASE 1.1.6</text>
 </svg>

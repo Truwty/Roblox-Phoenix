@@ -13,7 +13,6 @@ The sections below describe target capability and safety boundaries. They are no
 | FFlag Catalogue | User-selected scalar JSON snapshot comparison only. |
 | Audio Bus | Active official Roblox Player Core Audio session read/set compiles and passes Windows CI; live mixer-isolation test remains pending. |
 | Screenshot Effects | Five non-destructive transforms to new PNG copies. |
-| Input Guard | Opt-in low-level hook suppresses only left/right Windows keys while the official Roblox Player is foreground; Windows CI passes. Live focus-loss/cleanup checks remain pending. |
 | Activity Sanitiser | Local Discord RPC with the user's public Application ID; full, hide-place-ID and hidden privacy modes; Windows CI passes. Live Discord handshake/clear test pending. |
 | Screenshot Vault | Recursive selected-folder image index, depth 5, capped at 500 files/10,000 entries/1,000 directories; canonicalises paths, skips symlinks and external targets. On-demand previews enforce a 32 MiB source-file cap and 4096 × 4096 dimension limits, then downscale to a maximum of 720 × 480. Preview unit tests passed in Windows CI; the interactive folder acceptance test remains manual. |
 | Network Helper | Fixed public-host TCP/443 reachability checker. |
@@ -106,21 +105,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** no ReShade injection, DLL loading, overlay, swapchain interception, shader replacement or game-frame post-processing. This replacement feature cannot be enabled against the Roblox process.
 
-## 6. Input & Polling Rate Guard
-
-**Tier:** external_companion; disabled by default.
-
-**Config:** schemas/mods/input_guard.schema.json. Defaults: enabled=false, suppress_windows_key=false, foreground_scope_only=true, acknowledge_accessibility_warning=false. If enabled, foreground_scope_only must be true and warning acknowledgment must be true. Only LWIN and RWIN can be suppressed. No key history is recorded.
-
-**Execution:** register a low-level Windows keyboard hook only after explicit opt-in; immediately check the foreground HWND and owning PID against the observed Roblox process; return without inspecting any other key; suppress only LWIN/RWIN while Roblox is foreground; unhook immediately on focus loss, process exit, disable or broker shutdown. Mouse polling rate is advisory only; the app does not alter device firmware or drivers.
-
-**Failure/rollback:** hook installation failure leaves the feature disabled. A watchdog timeout, broker shutdown or focus uncertainty triggers immediate unhook. No global keyboard capture or buffer is retained.
-
-**Resource budget:** negligible when disabled; target below 0.1% CPU and no measurable added input latency when active. Must be measured on Windows 10/11 before release.
-
-**Safety:** this is an OS accessibility shortcut guard, not an API hook into Roblox. It is optional and user-controlled. If Windows input safety cannot be proven for the current session, it fails closed (disabled).
-
-## 7. Discord / Activity Presence Sanitiser
+## 6. Discord / Activity Presence Sanitiser
 
 **Tier:** external_companion.
 
@@ -136,7 +121,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** no Discord token scraping, self-bot, Roblox cookie use, private-server-code exposure or client injection.
 
-## 8. Screenshot & Clip Vault
+## 7. Screenshot & Clip Vault
 
 **Tier:** external_companion.
 
@@ -150,7 +135,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** read/write only to selected user directories. No screenshot capture from game memory and no hidden recording.
 
-## 9. Network & Server Hopping Helper
+## 8. Network & Server Hopping Helper
 
 **Tier:** launcher_managed for bookmarks; external_companion for on-demand diagnostics.
 
@@ -164,7 +149,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** no server discovery, matchmaking API abuse, private API endpoint scraping, teleport automation, JobId extraction or automatic hopping loops. "Hopping" means opening a user-supplied official link.
 
-## 10. Crash & Log Forensics Collector
+## 9. Crash & Log Forensics Collector
 
 **Tier:** launcher_managed.
 
@@ -178,7 +163,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** read-only collection; user confirmation before including Roblox logs; do not collect HWIDs, cookies, credentials or memory dumps.
 
-## 11. RAM Parker / Process Priority Manager
+## 10. RAM Parker / Process Priority Manager
 
 **Tier:** external_companion.
 
@@ -194,7 +179,7 @@ A feature called a "mod" in the UI is a Phoinex feature package. It is not permi
 
 **Safety:** no HIGH/REALTIME priority, no OS/audio/input starvation, no process suspension, no memory cleaning, no forced affinity, no DLL/driver and no writes to Roblox memory.
 
-## 12. Modpack Profiles & Dependency Resolver
+## 11. Modpack Profiles & Dependency Resolver
 
 **Tier:** launcher_managed.
 

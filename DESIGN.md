@@ -20,7 +20,7 @@ Phoinex uses the Lunar-style information architecture as a reference, not its vi
 
 ## Shell
 
-- Compact expandable icon rail for primary navigation and tools.
+- Pinned, collapsible navigation rail; the user controls its width with a visible toggle. Hovering never changes the layout.
 - Breadcrumb/search/action header at the top of the content area.
 - Main content remains scrollable and uses the full available width.
 - Navigation remains available from every page.

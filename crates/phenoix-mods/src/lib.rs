@@ -10,7 +10,7 @@ pub mod screenshot_effects;
 
 use phenoix_core::{ModDescriptor, ModTier};
 
-pub static BUILT_INS: [ModDescriptor; 12] = [
+pub static BUILT_INS: [ModDescriptor; 11] = [
     ModDescriptor {
         id: "frame_pacer",
         name: "Frame Pacer",
@@ -42,13 +42,6 @@ pub static BUILT_INS: [ModDescriptor; 12] = [
     ModDescriptor {
         id: "screenshot_effects",
         name: "Screenshot Effects",
-        version: "1.0.0",
-        tier: ModTier::ExternalCompanion,
-        conflicts_with: &[],
-    },
-    ModDescriptor {
-        id: "input_guard",
-        name: "Input Guard",
         version: "1.0.0",
         tier: ModTier::ExternalCompanion,
         conflicts_with: &[],

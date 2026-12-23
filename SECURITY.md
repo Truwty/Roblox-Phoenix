@@ -10,6 +10,7 @@ The official Roblox third-party-program guidance says third-party tools must not
 
 - never opens Roblox with PROCESS_VM_READ, PROCESS_VM_WRITE or PROCESS_CREATE_THREAD;
 - never injects, maps, hooks or patches client code;
+- never installs global keyboard or mouse hooks;
 - never changes Roblox install files, assets, internal FFlags or ClientAppSettings;
 - never alters Hyperion/Byfron, security checks, anti-tamper state, debugger state or kernel drivers;
 - never scrapes cookies from browsers, Roblox processes or local storage;
@@ -20,7 +21,7 @@ Any contribution that crosses these boundaries is rejected, regardless of whethe
 
 ## Assets and features
 
-The phrase "mod" means a Phoinex configuration or external companion feature. Texture packs target Phoinex UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Input Guard is a narrow, opt-in Windows accessibility function, limited to suppressing LWIN/RWIN while the official Roblox Player is foreground. The callback compares only the virtual-key code to those two values, never logs or stores keyboard events, and passes all other events to the next hook.
+The phrase "mod" means a Phoinex configuration or external companion feature. Texture packs target Phoinex UI assets, the user's desktop or exported screenshot copies. FFlag support is a read-only JSON catalogue. ReShade is replaced with screenshot post-processing. FPS controls are advisory and use official settings; telemetry is external and read-only. Public Phoinex builds do not install global keyboard or mouse hooks.
 
 ## Threat model
 

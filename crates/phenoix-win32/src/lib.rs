@@ -12,8 +12,6 @@ pub mod dpapi;
 #[cfg(windows)]
 pub mod filesystem;
 #[cfg(windows)]
-pub mod input_guard;
-#[cfg(windows)]
 pub mod launcher;
 #[cfg(windows)]
 pub mod presence;

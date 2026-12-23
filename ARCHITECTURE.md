@@ -267,7 +267,7 @@ Only phenoix-win32 may call these APIs. Every safe wrapper validates lengths, ow
 | IPC | CreateNamedPipeW, ConnectNamedPipe, CreateMutexW | SID DACL, reject remote clients, bounded messages |
 | URI launch | ShellExecuteExW | Public HTTPS Roblox URL only |
 
-Never use PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, hooks into Roblox modules, or any API to alter client memory/code. The optional Input Guard is a narrowly scoped OS keyboard accessibility hook, not a hook into Roblox; see MOD_CATALOG.md and SECURITY.md.
+Never use PROCESS_VM_READ, PROCESS_VM_WRITE, PROCESS_CREATE_THREAD, hooks into Roblox modules, global keyboard/mouse hooks, or any API to alter client memory/code. Phoinex's public Windows build deliberately avoids system-wide input hooks.
 
 ## 10. IPC and URI routing
 

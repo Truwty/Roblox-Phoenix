@@ -388,8 +388,6 @@ struct PhoinexApp {
     #[cfg(windows)]
     audio_error: Option<String>,
     #[cfg(windows)]
-    input_guard: Option<phenoix_win32::input_guard::InputGuardSession>,
-    #[cfg(windows)]
     presence_app_id: String,
     #[cfg(windows)]
     presence_place_label: String,
@@ -481,7 +479,7 @@ impl PhoinexApp {
         Self {
             section: Section::Home,
             search_query: String::new(),
-            nav_expanded: false,
+            nav_expanded: true,
             quick_actions_open: false,
             selected_game_id: None,
             brand_texture: None,
@@ -559,8 +557,6 @@ impl PhoinexApp {
             audio_volume_percent: 100.0,
             #[cfg(windows)]
             audio_error: None,
-            #[cfg(windows)]
-            input_guard: None,
             #[cfg(windows)]
             presence_app_id,
             #[cfg(windows)]
@@ -2698,7 +2694,7 @@ impl PhoinexApp {
         let content_height = ui.available_height();
         let available_width = ui.available_width();
         let right_width = (available_width * 0.30).clamp(270.0, 320.0);
-        let left_width = (available_width - right_width - 16.0).max(480.0);
+        let left_width = (available_width - right_width - 16.0).max(360.0);
 
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
@@ -2803,7 +2799,7 @@ impl PhoinexApp {
                             &game_count,
                             "Saved public experiences",
                         );
-                        metric_card(stats, "BUILT-IN TOOLS", "12", "Phoinex modules");
+                        metric_card(stats, "BUILT-IN TOOLS", "11", "Phoinex modules");
                     });
 
                     let discovery_games = self
@@ -3455,11 +3451,6 @@ impl PhoinexApp {
                 "Basic",
             ),
             (
-                "Input Guard",
-                "Opt-in LWIN/RWIN suppression only while official Roblox Player is foreground.",
-                "Source implemented",
-            ),
-            (
                 "Activity Sanitiser",
                 "Local Discord Rich Presence with privacy filtering; server links never emitted.",
                 "Source implemented",
@@ -3822,52 +3813,6 @@ impl PhoinexApp {
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
-        ui.add_space(12.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(14.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("INPUT GUARD")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.label(
-                    RichText::new("Explicitly suppresses only the left/right Windows keys while the official Roblox Player owns the foreground. Other keys are passed straight through and are never logged or stored.")
-                        .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
-                );
-                #[cfg(windows)]
-                {
-                    let active = self.input_guard.is_some();
-                    if primary_button(
-                        ui,
-                        if active { "Disable Input Guard" } else { "Enable Input Guard" },
-                    ) {
-                        self.toggle_input_guard();
-                    }
-                    ui.label(
-                        RichText::new(if active { "ACTIVE · foreground-scoped" } else { "OFF · no keyboard hook installed" })
-                            .small()
-                            .color(if active {
-                                Color32::from_rgb(133, 176, 137)
-                            } else {
-                                Color32::from_rgb(169, 151, 132)
-                            }),
-                    );
-                }
-                #[cfg(not(windows))]
-                ui.label(
-                    RichText::new("Available in Windows builds only.")
-                        .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
-                );
-            });
-
-        ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -3953,29 +3898,6 @@ impl PhoinexApp {
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
             });
-    }
-
-    #[cfg(windows)]
-    fn toggle_input_guard(&mut self) {
-        if self.input_guard.is_some() {
-            self.input_guard = None;
-            self.set_status(
-                "Input Guard disabled; the keyboard hook has been removed.",
-                false,
-            );
-            return;
-        }
-
-        match phenoix_win32::input_guard::InputGuardSession::install() {
-            Ok(session) => {
-                self.input_guard = Some(session);
-                self.set_status(
-                    "Input Guard enabled. Only left/right Windows keys are suppressed while the official Roblox Player is foreground.",
-                    false,
-                );
-            }
-            Err(error) => self.set_status(format!("Could not enable Input Guard: {error}"), true),
-        }
     }
 
     #[cfg(windows)]
@@ -4905,14 +4827,14 @@ impl eframe::App for PhoinexApp {
         self.refresh_process_metrics();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
 
-        let bg = Color32::from_rgb(10, 9, 9);
-        let panel = Color32::from_rgb(20, 17, 15);
-        let border = Color32::from_rgb(56, 39, 29);
-        let text = Color32::from_rgb(248, 241, 229);
-        let muted = Color32::from_rgb(169, 151, 132);
-        let gold = Color32::from_rgb(246, 179, 69);
-        let orange = Color32::from_rgb(237, 111, 38);
-        let red = Color32::from_rgb(196, 56, 39);
+        let bg = Color32::from_rgb(10, 11, 14);
+        let panel = Color32::from_rgb(19, 20, 24);
+        let border = Color32::from_rgb(45, 46, 52);
+        let text = Color32::from_rgb(246, 244, 238);
+        let muted = Color32::from_rgb(157, 158, 165);
+        let gold = Color32::from_rgb(246, 181, 73);
+        let orange = Color32::from_rgb(230, 111, 48);
+        let red = Color32::from_rgb(204, 69, 58);
 
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = bg;
@@ -4931,28 +4853,11 @@ impl eframe::App for PhoinexApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
             .show(ui, |ui| {
-                // A restrained ember field keeps the app atmospheric without competing with content.
-                let background_rect = ui.max_rect();
-                for index in 0..38 {
-                    let x = ((index * 73 + 29) % 997) as f32 / 997.0;
-                    let y = ((index * 137 + 71) % 991) as f32 / 991.0;
-                    let radius = if index % 7 == 0 { 1.5 } else { 0.8 };
-                    let alpha = if index % 5 == 0 { 34 } else { 17 };
-                    ui.painter().circle_filled(
-                        egui::pos2(
-                            background_rect.left() + x * background_rect.width(),
-                            background_rect.top() + y * background_rect.height(),
-                        ),
-                        radius,
-                        Color32::from_rgba_unmultiplied(255, 174, 74, alpha),
-                    );
-                }
-
                 let available = ui.available_size();
-                let nav_width = if self.nav_expanded { 216.0 } else { 68.0 };
+                let nav_width = if self.nav_expanded { 228.0 } else { 76.0 };
 
                 ui.horizontal(|ui| {
-                    let nav = ui.allocate_ui_with_layout(
+                    let _nav = ui.allocate_ui_with_layout(
                         egui::vec2(nav_width, available.y),
                         egui::Layout::top_down(Align::Min),
                         |nav_ui| {
@@ -4980,7 +4885,7 @@ impl eframe::App for PhoinexApp {
                                             brand.vertical(|brand| {
                                                 brand.label(
                                                     RichText::new("PHOINEX")
-                                                        .size(17.0)
+                                                        .size(16.0)
                                                         .strong()
                                                         .color(text),
                                                 );
@@ -4990,6 +4895,23 @@ impl eframe::App for PhoinexApp {
                                                         .color(muted),
                                                 );
                                             });
+                                        }
+                                        if brand
+                                            .add_sized(
+                                                [24.0, 28.0],
+                                                egui::Button::new(
+                                                    RichText::new(if self.nav_expanded { "‹" } else { "›" })
+                                                        .size(18.0)
+                                                        .strong()
+                                                        .color(muted),
+                                                )
+                                                .fill(Color32::from_rgb(28, 29, 34))
+                                                .stroke(Stroke::new(1.0, border))
+                                                .corner_radius(egui::CornerRadius::same(7)),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.nav_expanded = !self.nav_expanded;
                                         }
                                     });
 
@@ -5127,7 +5049,6 @@ impl eframe::App for PhoinexApp {
                                 });
                         },
                     );
-                    self.nav_expanded = nav.response.hovered();
 
                     ui.add_space(9.0);
                     let content_size = ui.available_size();
@@ -5135,9 +5056,9 @@ impl eframe::App for PhoinexApp {
                         content_size,
                         egui::Layout::top_down(Align::Min),
                         |content| {
-                            content.set_min_width(content_size.x.max(420.0));
+                            content.set_min_width(content_size.x.max(320.0));
                             content.set_min_height(content_size.y);
-                            content.add_space(11.0);
+                            content.add_space(15.0);
 
                             egui::Frame::new()
                                 .fill(panel)
@@ -5318,7 +5239,7 @@ impl eframe::App for PhoinexApp {
                                     egui::Layout::right_to_left(Align::Center),
                                     |footer| {
                                         footer.label(
-                                            RichText::new("NO INJECTION · NO CLIENT PATCHES")
+                                            RichText::new("ROBLOX CLIENT REMAINS UNMODIFIED")
                                                 .monospace()
                                                 .small()
                                                 .color(muted),
