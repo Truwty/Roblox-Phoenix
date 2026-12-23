@@ -50,7 +50,6 @@ pub fn apply(ctx: &Context) {
     });
 }
 
-
 /// Register common Windows text fonts after the egui defaults. The fallback
 /// stack is used for Roblox experience names and creator labels that contain
 /// characters outside the primary UI font. Navigation icons are vector-drawn
@@ -72,10 +71,9 @@ fn configure_windows_font_fallbacks(ctx: &Context) {
             let Ok(bytes) = std::fs::read(path) else {
                 continue;
             };
-            fonts.font_data.insert(
-                name.to_owned(),
-                Arc::new(egui::FontData::from_owned(bytes)),
-            );
+            fonts
+                .font_data
+                .insert(name.to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
             if name == "Windows Consolas" {
                 monospace.push(name.to_owned());
             } else {
