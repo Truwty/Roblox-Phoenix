@@ -137,6 +137,68 @@ pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
         });
 }
 
+
+/// Render a compact CPU-history chart for percentages sampled by the caller.
+pub fn sparkline_chart(ui: &mut egui::Ui, title: &str, values: &[f32], height: f32) {
+    let width = ui.available_width().max(180.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(
+        rect,
+        egui::CornerRadius::same(11),
+        theme::SURFACE_RAISED,
+    );
+    painter.text(
+        rect.left_top() + egui::vec2(12.0, 8.0),
+        egui::Align2::LEFT_TOP,
+        title,
+        egui::FontId::proportional(11.0),
+        theme::MUTED,
+    );
+
+    let graph = egui::Rect::from_min_max(
+        rect.left_top() + egui::vec2(12.0, 28.0),
+        rect.right_bottom() - egui::vec2(12.0, 9.0),
+    );
+    for fraction in [0.25_f32, 0.5, 0.75] {
+        let y = graph.bottom() - graph.height() * fraction;
+        painter.line_segment(
+            [egui::pos2(graph.left(), y), egui::pos2(graph.right(), y)],
+            Stroke::new(1.0, theme::BORDER),
+        );
+    }
+    if values.is_empty() {
+        painter.text(
+            graph.center(),
+            egui::Align2::CENTER_CENTER,
+            "Waiting for CPU samples",
+            egui::FontId::proportional(12.0),
+            theme::MUTED,
+        );
+        return;
+    }
+    if values.len() == 1 {
+        let y = graph.bottom() - graph.height() * (values[0].clamp(0.0, 100.0) / 100.0);
+        painter.line_segment(
+            [egui::pos2(graph.left(), y), egui::pos2(graph.right(), y)],
+            Stroke::new(2.0, theme::GOLD),
+        );
+        return;
+    }
+
+    let last = (values.len() - 1) as f32;
+    let points = values
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            let x = graph.left() + graph.width() * (index as f32 / last);
+            let y = graph.bottom() - graph.height() * (value.clamp(0.0, 100.0) / 100.0);
+            egui::pos2(x, y)
+        })
+        .collect::<Vec<_>>();
+    painter.add(egui::Shape::line(points, Stroke::new(2.2, theme::GOLD)));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
