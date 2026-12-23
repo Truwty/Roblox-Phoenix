@@ -10,7 +10,6 @@ impl PhoinexApp {
         }
         self.render_feature_library(ui);
     }
-
     fn render_feature_library(&mut self, ui: &mut egui::Ui) {
         page_header(
             ui,
@@ -19,17 +18,83 @@ impl PhoinexApp {
             "Choose a tool to open its dedicated workspace. Availability labels reflect the actual implementation.",
         );
         let features = [
-            ("frame_pacer", "Frame Pacer", "Advisory settings only; no Roblox client cap or ETW telemetry.", "Planned", false),
-            ("asset_pack_manager", "Phoinex Asset Packs", "Verify and manage non-executable theme and profile archives.", "Basic import", true),
-            ("fflag_catalog", "FFlag Catalogue", "Compare JSON snapshots you explicitly select. Read-only.", "Basic viewer", true),
-            ("audio_bus", "Audio Bus", "Manage the official Roblox Player audio session.", "Implemented", true),
-            ("screenshot_effects", "Screenshot Effects", "Create processed copies without overwriting source images.", "Basic", true),
-            ("presence_sanitiser", "Activity Sanitiser", "Optional Discord Rich Presence through local IPC.", "Source implemented", true),
-            ("screenshot_vault", "Screenshot Vault", "Browse images inside a folder you choose.", "Basic gallery", true),
-            ("network_helper", "Network Helper", "Test connectivity to fixed public Roblox HTTPS endpoints.", "Implemented", true),
-            ("crash_forensics", "Crash Forensics", "Create an opt-in redacted diagnostic bundle.", "Basic", true),
-            ("ram_manager", "RAM Parker", "Temporarily lower the verified Player process priority.", "Basic", true),
-            ("modpack_profiles", "Modpack Profiles", "Import and restore validated JSON-only profile archives.", "Basic import", true),
+            (
+                "frame_pacer",
+                "Frame Pacer",
+                "Advisory settings only; no Roblox client cap or ETW telemetry.",
+                "Planned",
+                false,
+            ),
+            (
+                "asset_pack_manager",
+                "Phoinex Asset Packs",
+                "Verify and manage non-executable theme and profile archives.",
+                "Basic import",
+                true,
+            ),
+            (
+                "fflag_catalog",
+                "FFlag Catalogue",
+                "Compare JSON snapshots you explicitly select. Read-only.",
+                "Basic viewer",
+                true,
+            ),
+            (
+                "audio_bus",
+                "Audio Bus",
+                "Manage the official Roblox Player audio session.",
+                "Implemented",
+                true,
+            ),
+            (
+                "screenshot_effects",
+                "Screenshot Effects",
+                "Create processed copies without overwriting source images.",
+                "Basic",
+                true,
+            ),
+            (
+                "presence_sanitiser",
+                "Activity Sanitiser",
+                "Optional Discord Rich Presence through local IPC.",
+                "Source implemented",
+                true,
+            ),
+            (
+                "screenshot_vault",
+                "Screenshot Vault",
+                "Browse images inside a folder you choose.",
+                "Basic gallery",
+                true,
+            ),
+            (
+                "network_helper",
+                "Network Helper",
+                "Test connectivity to fixed public Roblox HTTPS endpoints.",
+                "Implemented",
+                true,
+            ),
+            (
+                "crash_forensics",
+                "Crash Forensics",
+                "Create an opt-in redacted diagnostic bundle.",
+                "Basic",
+                true,
+            ),
+            (
+                "ram_manager",
+                "RAM Parker",
+                "Temporarily lower the verified Player process priority.",
+                "Basic",
+                true,
+            ),
+            (
+                "modpack_profiles",
+                "Modpack Profiles",
+                "Import and restore validated JSON-only profile archives.",
+                "Basic import",
+                true,
+            ),
         ];
         ui.horizontal_wrapped(|cards| {
             for (id, name, description, availability, implemented) in features {
@@ -43,14 +108,27 @@ impl PhoinexApp {
                         card.set_max_width(340.0);
                         card.set_min_height(150.0);
                         card.vertical(|content| {
-                            content.label(RichText::new(name).strong().size(16.0).color(phenoix_ui::theme::TEXT));
-                            content.label(RichText::new(description).small().color(phenoix_ui::theme::MUTED));
+                            content.label(
+                                RichText::new(name)
+                                    .strong()
+                                    .size(16.0)
+                                    .color(phenoix_ui::theme::TEXT),
+                            );
+                            content.label(
+                                RichText::new(description)
+                                    .small()
+                                    .color(phenoix_ui::theme::MUTED),
+                            );
                             content.add_space(6.0);
                             content.horizontal(|actions| {
                                 status_badge(
                                     actions,
                                     availability,
-                                    if implemented { phenoix_ui::theme::SUCCESS } else { phenoix_ui::theme::GOLD },
+                                    if implemented {
+                                        phenoix_ui::theme::SUCCESS
+                                    } else {
+                                        phenoix_ui::theme::GOLD
+                                    },
                                 );
                                 if secondary_button(actions, "Open workspace") {
                                     match id {
@@ -83,16 +161,46 @@ impl PhoinexApp {
             return;
         }
         let (title, description) = match id {
-            "frame_pacer" => ("Frame Pacer", "This feature is specification-only; no frame cap is applied to the Roblox client."),
-            "asset_pack_manager" => ("Phoinex Asset Packs", "Verify data-only archives, install supported assets and restore saved versions."),
-            "fflag_catalog" => ("FFlag Catalogue", "Compare two JSON snapshots that you select. Phoinex does not modify Roblox configuration."),
-            "audio_bus" => ("Audio Bus", "Read and adjust the official Roblox Player audio session without changing system volume."),
-            "screenshot_effects" => ("Screenshot Effects", "Create a new image copy using a selected effect preset."),
-            "presence_sanitiser" => ("Activity Sanitiser", "Control optional Discord Rich Presence using local desktop IPC."),
-            "network_helper" => ("Network Helper", "Test reachability to fixed public Roblox HTTPS endpoints. This is not game-server ping."),
-            "ram_manager" => ("RAM Parker", "Temporarily adjust the verified Roblox Player process priority. This is reversible."),
-            "modpack_profiles" => ("Modpack Profiles", "Import and restore validated JSON-only profile data."),
-            _ => ("Feature workspace", "This feature is not available in this build."),
+            "frame_pacer" => (
+                "Frame Pacer",
+                "This feature is specification-only; no frame cap is applied to the Roblox client.",
+            ),
+            "asset_pack_manager" => (
+                "Phoinex Asset Packs",
+                "Verify data-only archives, install supported assets and restore saved versions.",
+            ),
+            "fflag_catalog" => (
+                "FFlag Catalogue",
+                "Compare two JSON snapshots that you select. Phoinex does not modify Roblox configuration.",
+            ),
+            "audio_bus" => (
+                "Audio Bus",
+                "Read and adjust the official Roblox Player audio session without changing system volume.",
+            ),
+            "screenshot_effects" => (
+                "Screenshot Effects",
+                "Create a new image copy using a selected effect preset.",
+            ),
+            "presence_sanitiser" => (
+                "Activity Sanitiser",
+                "Control optional Discord Rich Presence using local desktop IPC.",
+            ),
+            "network_helper" => (
+                "Network Helper",
+                "Test reachability to fixed public Roblox HTTPS endpoints. This is not game-server ping.",
+            ),
+            "ram_manager" => (
+                "RAM Parker",
+                "Temporarily adjust the verified Roblox Player process priority. This is reversible.",
+            ),
+            "modpack_profiles" => (
+                "Modpack Profiles",
+                "Import and restore validated JSON-only profile data.",
+            ),
+            _ => (
+                "Feature workspace",
+                "This feature is not available in this build.",
+            ),
         };
         page_header(ui, "Feature workspace", title, description);
         match id {
@@ -107,8 +215,16 @@ impl PhoinexApp {
             "presence_sanitiser" => self.render_activity_sanitiser(ui),
             "network_helper" => self.render_network_helper(ui),
             "ram_manager" => self.render_ram_parker(ui),
-            "frame_pacer" => empty_panel(ui, "Not implemented", "No frame-rate cap or Roblox client modification is available."),
-            _ => empty_panel(ui, "Feature unavailable", "This feature does not have a dedicated workspace in this build."),
+            "frame_pacer" => empty_panel(
+                ui,
+                "Not implemented",
+                "No frame-rate cap or Roblox client modification is available.",
+            ),
+            _ => empty_panel(
+                ui,
+                "Feature unavailable",
+                "This feature does not have a dedicated workspace in this build.",
+            ),
         }
     }
 
@@ -504,5 +620,4 @@ impl PhoinexApp {
                 );
             });
     }
-
 }
