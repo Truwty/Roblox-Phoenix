@@ -4,8 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_communities(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Community spaces").size(24.0).strong());
-        ui.label(RichText::new("Official Phoinex support destinations. These links open externally; the launcher does not read messages, track members or automate social activity.").color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "Support and community",
+            "Community spaces",
+            "Official Phoinex support destinations and your saved public community bookmarks. Links open externally.",
+        );
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
@@ -150,8 +154,12 @@ impl PhoinexApp {
     }
 
     pub(crate) fn render_marketplace(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Marketplace").size(24.0).strong());
-        ui.label(RichText::new("Use Roblox's official marketplace in your browser. Phoinex does not mirror catalogue discovery, scrape listings or handle trades.").color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "External destinations",
+            "Marketplace",
+            "Open Roblox's official Marketplace and Creator Store. Phoinex does not mirror listings or handle trades.",
+        );
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
@@ -192,8 +200,12 @@ impl PhoinexApp {
     }
 
     pub(crate) fn render_chat(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Chat").size(24.0).strong());
-        ui.label(RichText::new("Continue conversations through Roblox's official website or application. Phoinex does not read, send or automate messages.").color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "External destinations",
+            "Roblox Messages",
+            "Continue conversations through Roblox's official website or application. Phoinex never reads or sends messages.",
+        );
         ui.add_space(18.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(24, 20, 18))
