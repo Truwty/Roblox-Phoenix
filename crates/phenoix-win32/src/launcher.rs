@@ -124,9 +124,15 @@ mod tests {
         assert!(is_supported_uri("roblox://placeId=1818"));
         assert!(is_supported_uri("roblox-player:1+launchmode:app"));
         assert!(is_supported_uri("https://www.roblox.com/games/1818"));
-        assert!(is_supported_uri("https://apis.roblox.com/oauth/v1/authorize?client_id=123&state=abc"));
-        assert!(!is_supported_uri("https://apis.roblox.com/oauth/v1/token?client_id=123"));
-        assert!(!is_supported_uri("https://apis.roblox.com.evil.example/oauth/v1/authorize?client_id=123"));
+        assert!(is_supported_uri(
+            "https://apis.roblox.com/oauth/v1/authorize?client_id=123&state=abc"
+        ));
+        assert!(!is_supported_uri(
+            "https://apis.roblox.com/oauth/v1/token?client_id=123"
+        ));
+        assert!(!is_supported_uri(
+            "https://apis.roblox.com.evil.example/oauth/v1/authorize?client_id=123"
+        ));
         assert!(!is_supported_uri("roblox://placeId=1818.evil"));
         assert!(!is_supported_uri("https://www.roblox.com.evil.example/"));
         assert!(!is_supported_uri("file:///C:/Windows/win.ini"));
