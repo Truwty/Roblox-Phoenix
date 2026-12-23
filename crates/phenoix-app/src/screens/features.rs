@@ -113,56 +113,6 @@ impl PhoinexApp {
     }
 
     fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
-                                Color32::from_rgb(133, 176, 137)
-                            } else {
-                                Color32::from_rgb(246, 179, 69)
-                            };
-                            ui.label(RichText::new(state).small().color(color));
-                            if secondary_button(ui, "Open") {
-                                match id {
-                                    "screenshot_vault" => self.section = Section::Screenshots,
-                                    "crash_forensics" => self.section = Section::Diagnostics,
-                                    _ => self.active_feature = Some(id.to_owned()),
-                                }
-        if selected_feature == "asset_pack_manager" || selected_feature == "modpack_profiles" {
-                            }
-                        });
-                    });
-                });
-            ui.add_space(6.0);
-        }
-
-        let Some(selected_feature) = self.active_feature.clone() else {
-            return;
-        };
-        ui.horizontal(|ui| {
-            if secondary_button(ui, "← All features") {
-                self.active_feature = None;
-                return;
-            }
-        });
-        let selected_title = match selected_feature.as_str() {
-            "frame_pacer" => "Frame Pacer",
-            "asset_pack_manager" => "Phoinex Asset Packs",
-            "fflag_catalog" => "FFlag Catalogue",
-            "audio_bus" => "Audio Bus",
-            "screenshot_effects" => "Screenshot Effects",
-            "presence_sanitiser" => "Activity Sanitiser",
-            "network_helper" => "Network Helper",
-            "ram_manager" => "RAM Parker",
-            "modpack_profiles" => "Modpack Profiles",
-            _ => "Feature details",
-        };
-        page_header(ui, "Feature workspace", selected_title, "Configure this tool without leaving the feature workspace.");
-        if selected_feature == "frame_pacer" {
-            empty_panel(ui, "Not implemented", "Frame Pacer is currently specification-only. No frame limit or Roblox client modification is available.");
-            return;
-        }
-        ui.add_space(12.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -212,10 +162,7 @@ impl PhoinexApp {
                             )
                         })
                         .unwrap_or_else(|| "Select a previous version".to_owned());
-    }
-
-
-    fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
+                    egui::ComboBox::from_id_salt("saved-pack-backups")
                         .selected_text(selected_text)
                         .show_ui(ui, |ui| {
                             for (index, backup) in self.pack_backups.iter().enumerate() {
@@ -227,9 +174,7 @@ impl PhoinexApp {
                                         backup.manifest.name,
                                         backup.manifest.version,
                                         backup.manifest.kind.label()
-        }
                                     ),
-        if selected_feature == "screenshot_effects" {
                                 );
                             }
                         });
@@ -247,10 +192,7 @@ impl PhoinexApp {
                             "Installed · {} v{} · {} file(s)",
                             installed.manifest.name,
                             installed.manifest.version,
-    }
-
-
-    fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
+                            installed.manifest.files.len()
                         ))
                         .strong()
                         .color(Color32::from_rgb(133, 176, 137)),
@@ -264,15 +206,16 @@ impl PhoinexApp {
                         );
                     }
                 }
-        }
             });
-        if selected_feature == "fflag_catalog" {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
+    }
+
+
+    fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -295,10 +238,7 @@ impl PhoinexApp {
                 if let Some(error) = &self.effect_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
                 }
-    }
-
-
-    fn render_network_helper(&mut self, ui: &mut egui::Ui) {
+                if let Some(path) = &self.effect_output {
                     ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
                 }
             });
@@ -307,16 +247,17 @@ impl PhoinexApp {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
+    }
+
+
+    fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Compare two JSON snapshots you choose. Phoinex does not search for or write Roblox configuration.")
                         .small()
-        }
                         .color(Color32::from_rgb(169, 151, 132)),
-        if selected_feature == "network_helper" {
                 );
                 ui.add_space(8.0);
                 ui.label("Baseline JSON path");
@@ -332,10 +273,7 @@ impl PhoinexApp {
                 if let Some(diff) = &self.fflag_diff {
                     ui.add_space(8.0);
                     ui.label(RichText::new(format!(
-    }
-
-
-    fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
+                        "{} differences{}",
                         diff.total_changes,
                         if diff.truncated { " · showing first 500" } else { "" }
                     )).strong());
@@ -353,13 +291,14 @@ impl PhoinexApp {
                 }
             });
 
-        }
         ui.add_space(10.0);
-        if selected_feature == "audio_bus" {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
+    }
+
+
+    fn render_network_helper(&mut self, ui: &mut egui::Ui) {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -379,10 +318,7 @@ impl PhoinexApp {
                             phenoix_mods::network::ProbeStatus::Unreachable => ("UNREACHABLE", Color32::LIGHT_RED),
                         };
                         let latency = result.elapsed.map(|value| format!("{} ms", value.as_millis())).unwrap_or_else(|| "—".to_owned());
-    }
-
-
-    fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
+                        ui.horizontal(|ui| {
                             ui.label(RichText::new(format!("{}:{}", result.host, result.port)).monospace().small());
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 ui.label(RichText::new(format!("{label} · {latency}")).small().color(color));
@@ -396,15 +332,16 @@ impl PhoinexApp {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
+    }
+
+
+    fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
-        }
                         .small()
-        if selected_feature == "ram_manager" {
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
@@ -420,10 +357,6 @@ impl PhoinexApp {
                     ui.horizontal(|ui| {
                         if ui.button("Read current volume").clicked() {
                             self.read_roblox_audio_volume();
-    }
-
-
-    fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
                         }
                         if primary_button(ui, "Apply to Roblox") {
                             self.apply_roblox_audio_volume();
@@ -446,9 +379,10 @@ impl PhoinexApp {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-        }
-        if selected_feature == "presence_sanitiser" {
-            .corner_radius(egui::CornerRadius::same(8))
+    }
+
+
+    fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(
@@ -486,6 +420,10 @@ impl PhoinexApp {
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
+    }
+
+
+    fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
             .show(ui, |ui| {
                 ui.label(
                     RichText::new("ACTIVITY SANITISER")
@@ -509,6 +447,68 @@ impl PhoinexApp {
                         );
                     });
                     ui.horizontal(|ui| {
+                        ui.label("Activity label");
+                        ui.add_sized(
+                            [260.0, 30.0],
+                            TextEdit::singleline(&mut self.presence_place_label)
+                                .hint_text("Optional experience name"),
+                        );
+                    });
+                    egui::ComboBox::from_id_salt("presence-privacy")
+                        .selected_text(match self.presence_privacy.as_str() {
+                            "full" => "Full (no links collected)",
+                            "hide_place_id" => "Hide place ID",
+                            "hidden" => "Hidden",
+                            _ => "Hide server links",
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.presence_privacy, "full".to_owned(), "Full (server links are never sent)");
+                            ui.selectable_value(&mut self.presence_privacy, "hide_place_id".to_owned(), "Hide place ID");
+                            ui.selectable_value(&mut self.presence_privacy, "hidden".to_owned(), "Hidden");
+                        });
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.presence_show_place_name, "Show place name");
+                        ui.checkbox(&mut self.presence_show_place_id, "Show place ID");
+                        ui.checkbox(&mut self.presence_show_username, "Show account username");
+                    });
+                    ui.horizontal(|ui| {
+                        if primary_button(ui, "Set Discord Presence") {
+                            self.set_discord_presence();
+                        }
+                        if ui.button("Clear Presence").clicked() {
+                            self.clear_discord_presence();
+                        }
+                    });
+                    ui.label(
+                        RichText::new(if self.presence_session.is_some() {
+                            "CONNECTED · local Discord IPC"
+                        } else {
+                            "DISCONNECTED · no IPC session held"
+                        })
+                        .small()
+                        .color(if self.presence_session.is_some() {
+                            Color32::from_rgb(133, 176, 137)
+                        } else {
+                            Color32::from_rgb(169, 151, 132)
+                        }),
+                    );
+                    if let Some(error) = &self.presence_error {
+                        ui.colored_label(Color32::LIGHT_RED, error);
+                    }
+                    ui.hyperlink_to("Create your Discord application ID", "https://discord.com/developers/applications");
+                }
+                #[cfg(not(windows))]
+                ui.label(
+                    RichText::new("Available in Windows builds only.")
+                        .small()
+                        .color(Color32::from_rgb(169, 151, 132)),
+                );
+            });
+    }
+
+    #[cfg(windows)]
+    fn set_discord_presence(&mut self) {
+        if self.presence_privacy == "hidden" {
     }
 
 }
