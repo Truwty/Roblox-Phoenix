@@ -4,10 +4,11 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_screenshots(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Screenshot Vault").size(24.0).strong());
-        ui.label(
-            RichText::new("Browse image files in the folder you selected. Phoinex does not scan Roblox installation folders or read image contents during indexing.")
-                .color(Color32::from_rgb(169, 151, 132)),
+        page_header(
+            ui,
+            "Your media",
+            "Screenshot Vault",
+            "Browse images in a folder you choose. Roblox installation folders are never scanned.",
         );
         ui.add_space(14.0);
         ui.label(
