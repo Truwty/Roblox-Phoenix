@@ -317,6 +317,8 @@ struct PhoinexApp {
     search_query: String,
     nav_expanded: bool,
     quick_actions_open: bool,
+    command_palette_open: bool,
+    command_palette_query: String,
     selected_game_id: Option<uuid::Uuid>,
     brand_texture: Option<egui::TextureHandle>,
     data_dir: PathBuf,
@@ -491,6 +493,8 @@ impl PhoinexApp {
             search_query: String::new(),
             nav_expanded: true,
             quick_actions_open: false,
+            command_palette_open: false,
+            command_palette_query: String::new(),
             selected_game_id: None,
             brand_texture: None,
             data_dir,
@@ -2318,6 +2322,13 @@ impl PhoinexApp {
 
 impl eframe::App for PhoinexApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if ui.input(|input| input.modifiers.ctrl && input.key_pressed(egui::Key::K)) {
+            self.command_palette_open = !self.command_palette_open;
+            self.quick_actions_open = false;
+        }
+        if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+            self.command_palette_open = false;
+        }
         self.collect_network_probe();
         self.collect_roblox_oauth_result();
         self.collect_catalog_messages(ui.ctx());
@@ -2349,22 +2360,7 @@ impl eframe::App for PhoinexApp {
         let orange = Color32::from_rgb(237, 111, 38);
         let red = Color32::from_rgb(196, 56, 39);
 
-        let mut visuals = egui::Visuals::dark();
-        visuals.panel_fill = bg;
-        visuals.window_fill = panel;
-        visuals.override_text_color = Some(text);
-        visuals.widgets.inactive.bg_fill = Color32::from_rgb(29, 24, 21);
-        visuals.widgets.inactive.fg_stroke.color = muted;
-        visuals.widgets.hovered.bg_fill = Color32::from_rgb(58, 35, 22);
-        visuals.widgets.hovered.fg_stroke.color = gold;
-        visuals.widgets.active.bg_fill = Color32::from_rgb(93, 48, 25);
-        visuals.widgets.active.fg_stroke.color = text;
-        visuals.selection.bg_fill = Color32::from_rgb(112, 62, 26);
-        visuals.selection.stroke.color = text;
-        ui.ctx().set_visuals(visuals);
-        ui.spacing_mut().item_spacing = egui::vec2(10.0, 9.0);
-        ui.spacing_mut().button_padding = egui::vec2(12.0, 8.0);
-        ui.spacing_mut().interact_size.y = 36.0;
+        phenoix_ui::theme::apply(ui.ctx());
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
@@ -2584,27 +2580,21 @@ impl eframe::App for PhoinexApp {
                                 .show(content, |bar| {
                                     bar.horizontal_wrapped(|bar| {
                                         bar.label(
-                                            RichText::new("PHOINEX")
+                                            RichText::new(self.section.title())
                                                 .strong()
-                                                .size(15.0)
+                                                .size(16.0)
                                                 .color(text),
                                         );
-                                        bar.label(
-                                            RichText::new(" / ")
-                                                .color(Color32::from_rgb(104, 86, 70)),
-                                        );
-                                        bar.label(
-                                            RichText::new(self.section.title().to_ascii_uppercase())
-                                                .small()
-                                                .strong()
-                                                .color(gold),
-                                        );
-                                        bar.add_space(8.0);
+                                        bar.add_space(10.0);
                                         bar.add_sized(
                                             [260.0, 32.0],
                                             TextEdit::singleline(&mut self.search_query)
-                                                .hint_text("Search your library and tools…"),
+                                                .hint_text("Search local content…"),
                                         );
+                                        if bar.button("⌘  Ctrl+K").on_hover_text("Open command palette · Ctrl+K").clicked() {
+                                            self.command_palette_open = true;
+                                            self.quick_actions_open = false;
+                                        }
                                         if bar
                                             .button(if self.quick_actions_open {
                                                 "Close actions"
@@ -2629,20 +2619,6 @@ impl eframe::App for PhoinexApp {
                                             self.section = Section::Accounts;
                                             self.selected_game_id = None;
                                         }
-                                        bar.with_layout(
-                                            egui::Layout::right_to_left(Align::Center),
-                                            |bar| {
-                                                bar.label(
-                                                    RichText::new(format!(
-                                                        "v{}",
-                                                        env!("CARGO_PKG_VERSION")
-                                                    ))
-                                                    .monospace()
-                                                    .small()
-                                                    .color(gold),
-                                                );
-                                            },
-                                        );
                                     });
                                 });
 
@@ -2772,6 +2748,64 @@ impl eframe::App for PhoinexApp {
                 });
             });
 
+        if self.command_palette_open {
+            egui::Window::new("Phoinex command palette")
+                .id(egui::Id::new("phoinex-command-palette"))
+                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                .collapsible(false)
+                .resizable(false)
+                .default_width(520.0)
+                .show(ui.ctx(), |palette| {
+                    palette.label(RichText::new("SEARCH PAGES AND ACTIONS").small().strong().color(gold));
+                    let search = palette.add_sized(
+                        [palette.available_width(), 38.0],
+                        TextEdit::singleline(&mut self.command_palette_query)
+                            .hint_text("Type a page or action…"),
+                    );
+                    if !search.has_focus() {
+                        search.request_focus();
+                    }
+                    palette.add_space(8.0);
+                    let query = self.command_palette_query.trim().to_ascii_lowercase();
+                    let commands = [
+                        (Section::Home, "Launchpad", "Home and recent experiences"),
+                        (Section::Profiles, "Games", "Discover and manage Roblox experiences"),
+                        (Section::Accounts, "Accounts", "Link and manage Roblox identities"),
+                        (Section::Monitor, "Process Monitor", "Live Roblox Player telemetry"),
+                        (Section::Modules, "Feature Library", "Manage Phoinex tools"),
+                        (Section::Configuration, "Configurations", "Edit feature settings"),
+                        (Section::Screenshots, "Screenshot Vault", "Browse your screenshot folder"),
+                        (Section::Diagnostics, "Diagnostics", "Export a redacted support bundle"),
+                        (Section::Communities, "Communities", "Open support and saved destinations"),
+                        (Section::Marketplace, "Marketplace", "Open Roblox Marketplace"),
+                        (Section::Chat, "Chat", "Open Roblox Messages"),
+                        (Section::Settings, "Settings", "Application preferences and storage"),
+                    ];
+                    egui::ScrollArea::vertical().max_height(340.0).show(palette, |list| {
+                        for (section, label, description) in commands {
+                            if !query.is_empty() && !label.to_ascii_lowercase().contains(&query)
+                                && !description.to_ascii_lowercase().contains(&query) {
+                                continue;
+                            }
+                            if list.selectable_label(false, RichText::new(label).strong().color(text)).clicked() {
+                                self.section = section;
+                                self.selected_game_id = None;
+                                self.search_query.clear();
+                                self.command_palette_open = false;
+                                self.command_palette_query.clear();
+                            }
+                            list.label(RichText::new(description).small().color(muted));
+                            list.add_space(4.0);
+                        }
+                    });
+                    palette.with_layout(egui::Layout::right_to_left(Align::Center), |actions| {
+                        if actions.button("Close · Esc").clicked() {
+                            self.command_palette_open = false;
+                        }
+                    });
+                });
+        }
+
         if let Some(started) = self.toast_at {
             let remaining = Duration::from_secs(4).saturating_sub(started.elapsed());
             if remaining.is_zero() {
@@ -2900,7 +2934,7 @@ fn run_ui() -> eframe::Result<()> {
             .with_title("ROBLOX PHOINEX")
             .with_icon(phenoix_window_icon())
             .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([1180.0, 760.0]),
+            .with_min_inner_size([1024.0, 680.0]),
         ..Default::default()
     };
     eframe::run_native(
