@@ -107,7 +107,7 @@ Metrics refresh about once per second while the Phoinex window is active. Access
 | Tool | What it does |
 |---|---|
 | Feature library | Presents the built-in tools as a status catalogue. Each available tool opens a dedicated workspace instead of stacking every utility form on one page. |
-| Feature configuration | Stores Phoinex-owned JSON configuration at Base, Account and Game scope, validates the merged result against the embedded schema, and supports feature-only data share codes. Imports load into the editor and still require Save-layer validation. |
+| Feature configuration | Uses embedded JSON Schemas to expose supported booleans, bounded numbers, enums and text values as visual controls, with an advanced JSON editor for complex values. Base, Account and Game inheritance is validated on save; feature-only share codes remain supported. |
 | Screenshot Vault | Recursively indexes images inside a folder you choose. It has depth, entry, size and pixel limits; does not follow symlinks; loads previews only when requested. |
 | Screenshot Effects | Creates a new processed PNG from a selected image using a preset. The source image is not overwritten. |
 | Data-only packs | Imports supported theme/profile archives with size, path, file-type and SHA-256 checks, durable transactions, recovery and previous-version backups. Archives are not executable plugins. |
