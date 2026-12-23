@@ -163,9 +163,7 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
                         "state" => received_state = Some(value.into_owned()),
                         "code" => code = Some(value.into_owned()),
                         "error" => oauth_error = Some(value.into_owned()),
-                        "error_description" => {
-                            oauth_error_description = Some(value.into_owned())
-                        }
+                        "error_description" => oauth_error_description = Some(value.into_owned()),
                         _ => {}
                     }
                 }
