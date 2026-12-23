@@ -102,6 +102,9 @@ impl PhoinexApp {
                 );
             }
         } else if self.screenshot_grid_view {
+            let available_width = ui.available_width();
+            let columns = responsive_columns(available_width, 220.0, 12.0, 4);
+            let card_width = responsive_card_width(available_width, columns, 12.0);
             ui.horizontal_wrapped(|grid| {
                 for entry in page_entries {
                     let preview_texture = self
@@ -115,16 +118,19 @@ impl PhoinexApp {
                         .corner_radius(egui::CornerRadius::same(12))
                         .inner_margin(egui::Margin::same(11))
                         .show(grid, |card| {
-                            card.set_min_width(225.0);
-                            card.set_max_width(285.0);
+                            let inner_width = (card_width - 22.0).max(150.0);
+                            card.set_min_width(inner_width);
+                            card.set_max_width(inner_width);
+                            card.set_min_height(190.0);
+                            let thumbnail_size = egui::vec2(inner_width, inner_width * 9.0 / 16.0);
                             if let Some(texture) = preview_texture {
                                 card.add(
-                                    egui::Image::new((texture, egui::vec2(248.0, 112.0)))
-                                        .fit_to_exact_size(egui::vec2(248.0, 112.0)),
+                                    egui::Image::new((texture, thumbnail_size))
+                                        .fit_to_exact_size(thumbnail_size),
                                 );
                             } else {
                                 let (rect, _) = card.allocate_exact_size(
-                                    egui::vec2(248.0, 112.0),
+                                    thumbnail_size,
                                     egui::Sense::hover(),
                                 );
                                 card.painter().rect_filled(
