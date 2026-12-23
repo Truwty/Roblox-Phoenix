@@ -49,8 +49,8 @@ impl PhoinexApp {
         ui.add_space(12.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(16.0)
             .show(ui, |ui| {
@@ -189,17 +189,17 @@ impl PhoinexApp {
                     );
                 });
                 ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Load schema defaults").clicked() {
+                ui.horizontal_wrapped(|ui| {
+                    if secondary_button(ui, "Load schema defaults") {
                         self.load_feature_defaults();
                     }
-                    if ui.button("Load layer").clicked() {
+                    if secondary_button(ui, "Load layer") {
                         self.load_feature_config();
                     }
                     if primary_button(ui, "Save layer") {
                         self.save_feature_config();
                     }
-                    if ui.button("Preview resolved config").clicked() {
+                    if secondary_button(ui, "Preview resolved config") {
                         self.preview_feature_config();
                     }
                 });
@@ -229,9 +229,9 @@ impl PhoinexApp {
             ui.label(RichText::new("Share one feature's JSON settings. Codes contain no account IDs, profile names or Roblox credentials. Import only loads the data into this editor; Save layer still performs schema validation.").small().color(Color32::from_rgb(165,154,143)));
             ui.add_space(8.0);
             ui.add(TextEdit::multiline(&mut self.config_share_code).code_editor().desired_width(f32::INFINITY).desired_rows(3));
-            ui.horizontal(|ui|{
+            ui.horizontal_wrapped(|ui|{
                 if primary_button(ui,"Generate share code"){self.generate_config_share_code();}
-                if ui.button("Load share code into editor").clicked(){self.load_config_share_code();}
+                if secondary_button(ui,"Load share code into editor"){self.load_config_share_code();}
             });
         });
 
@@ -298,7 +298,7 @@ impl PhoinexApp {
 
             surface_card(ui, |field| {
                 field.horizontal_wrapped(|field| {
-                    field.set_min_width(260.0);
+                    field.set_min_width(ui.available_width().min(260.0).max(160.0));
                     field.vertical(|copy| {
                         copy.label(
                             RichText::new(&label)
