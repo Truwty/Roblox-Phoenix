@@ -2735,7 +2735,6 @@ impl eframe::App for PhoinexApp {
                                 content.add_space(14.0);
                             }
 
-                            let query = self.search_query.trim().to_ascii_lowercase();
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
                                 .show(content, |body| {
