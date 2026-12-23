@@ -783,19 +783,18 @@ impl BrokerState {
         if let Some(child) = worker.as_mut()
             && child.try_wait()?.is_none()
         {
-                let process_id = child.id();
-                drop(worker);
-                return match wait_for_worker_window(self, process_id, UI_STARTUP_TIMEOUT) {
-                    Ok(hwnd) => {
-                        focus_window(hwnd);
-                        Ok(())
-                    }
-                    Err(error) => {
-                        self.stop_ui_worker(process_id);
-                        Err(error)
-                    }
-                };
-            }
+            let process_id = child.id();
+            drop(worker);
+            return match wait_for_worker_window(self, process_id, UI_STARTUP_TIMEOUT) {
+                Ok(hwnd) => {
+                    focus_window(hwnd);
+                    Ok(())
+                }
+                Err(error) => {
+                    self.stop_ui_worker(process_id);
+                    Err(error)
+                }
+            };
         }
         *worker = None;
 
