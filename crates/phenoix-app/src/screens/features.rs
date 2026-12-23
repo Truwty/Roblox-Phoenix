@@ -178,7 +178,7 @@ impl PhoinexApp {
             });
     }
     fn render_feature_workspace(&mut self, ui: &mut egui::Ui, id: &str) {
-        if secondary_button(ui, "← Back to feature library") {
+        if secondary_button(ui, "Back to Feature Library") {
             self.active_feature = None;
             return;
         }
