@@ -41,8 +41,8 @@ The 1.2.0 release package contains the executable and all linked user documentat
   - MOD_CATALOG.md
   - TESTING.md
   - CONTRIBUTING.md
+  - CHANGELOG.md
   - UI-REVAMP-AUDIT.md
-- CHANGELOG.md and UI-REVAMP-AUDIT.md
 - The complete bundled `assets/` tree, including brand and README interface previews
 - SHA256SUMS.txt, containing the SHA-256 of RobloxPhoinex.exe
 
