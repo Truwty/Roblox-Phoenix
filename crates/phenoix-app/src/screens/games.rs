@@ -219,8 +219,7 @@ impl PhoinexApp {
                         card.set_max_width(inner_width);
                         card.set_min_height(244.0);
                         card.vertical(|body| {
-                            let artwork_size =
-                                    egui::vec2(inner_width, inner_width * 9.0 / 16.0);
+                            let artwork_size = egui::vec2(inner_width, inner_width * 9.0 / 16.0);
                             if let Some(texture) = image {
                                 body.add(
                                     egui::Image::new((texture.id(), artwork_size))
@@ -569,15 +568,16 @@ impl PhoinexApp {
                             card.set_max_width(inner_width);
                             card.set_min_height(216.0);
                             card.vertical(|content| {
-                                let artwork_size = egui::vec2(inner_width, inner_width * 9.0 / 16.0);
+                                let artwork_size =
+                                    egui::vec2(inner_width, inner_width * 9.0 / 16.0);
                                 if let Some(texture) = saved_icon {
                                     content.add(
                                         egui::Image::new((texture.id(), artwork_size))
                                             .fit_to_exact_size(artwork_size),
                                     );
                                 } else {
-                                    let (rect, _) =
-                                        content.allocate_exact_size(artwork_size, egui::Sense::hover());
+                                    let (rect, _) = content
+                                        .allocate_exact_size(artwork_size, egui::Sense::hover());
                                     content.painter().rect_filled(
                                         rect,
                                         egui::CornerRadius::same(7),
