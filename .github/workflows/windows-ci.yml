@@ -125,7 +125,7 @@ jobs:
                   $startupError = [PhoinexDesktopCheck]::FindWindow($null, "Phoinex startup error")
                   if ($startupError -ne [IntPtr]::Zero -and [PhoinexDesktopCheck]::IsWindowVisible($startupError)) {
                       $startupStderr = if (Test-Path $stderrLog) { Get-Content $stderrLog -Raw } else { "" }
-                      if ($startupStderr -match 'egui_glow requires opengl 2\\.0\\+') {
+                      if ($startupStderr -like '*egui_glow requires opengl 2.0+*') {
                           Write-Warning "Hosted Windows runner does not expose OpenGL 2.0+. The executable reached the UI renderer, but this runner cannot render the desktop window; the interactive window and focus checks are skipped here."
                           return
                       }
@@ -151,7 +151,7 @@ jobs:
                       Get-Content $stderrLog -Tail 100 | Write-Host
                   }
                   $startupStderr = if (Test-Path $stderrLog) { Get-Content $stderrLog -Raw } else { "" }
-                  if ($startupStderr -match 'egui_glow requires opengl 2\\.0\\+') {
+                  if ($startupStderr -like '*egui_glow requires opengl 2.0+*') {
                       Write-Warning "Hosted Windows runner does not expose OpenGL 2.0+. The executable reached the UI renderer, but this runner cannot render the desktop window; the interactive window and focus checks are skipped here."
                       return
                   }
