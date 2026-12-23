@@ -4,12 +4,26 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_configuration(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Feature configuration").size(24.0).strong());
-        ui.label(
-            RichText::new("Configure Phoinex-owned feature settings using Base → Account → Game inheritance. Values are local JSON data and never written into Roblox files.")
-                .color(Color32::from_rgb(169, 151, 132)),
+        page_header(
+            ui,
+            "Advanced settings",
+            "Feature configuration",
+            "Edit Phoinex-owned settings using Base → Account → Game inheritance. Nothing is written into Roblox files.",
         );
-        ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            for (scope, label) in [
+                (ConfigScope::Base, "BASE"),
+                (ConfigScope::Account, "ACCOUNT"),
+                (ConfigScope::Game, "GAME"),
+            ] {
+                status_badge(
+                    ui,
+                    label,
+                    if self.config_scope == scope { phenoix_ui::theme::GOLD } else { phenoix_ui::theme::MUTED },
+                );
+            }
+        });
+        ui.add_space(12.0);
 
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
