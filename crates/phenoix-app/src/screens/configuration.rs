@@ -1,9 +1,9 @@
 //! configuration screen rendering.
 #![allow(clippy::too_many_lines)]
-use super::super::*;
-
 use std::collections::HashMap;
 use std::sync::OnceLock;
+
+use super::super::*;
 
 fn embedded_schema(feature_id: &str) -> Option<&'static serde_json::Value> {
     static SCHEMAS: OnceLock<HashMap<&'static str, serde_json::Value>> = OnceLock::new();
@@ -144,7 +144,7 @@ impl PhoinexApp {
                 let original_visual_config = visual_config.clone();
 
                 ui.collapsing("Visual settings", |visual| {
-                    if let Some(schema) = &schema {
+                    if let Some(schema) = schema {
                         visual.label(
                             RichText::new("SCHEMA-BACKED CONTROLS")
                                 .small()
