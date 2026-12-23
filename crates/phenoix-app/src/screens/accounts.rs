@@ -37,7 +37,7 @@ impl PhoinexApp {
             .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(20))
             .show(ui, |hero| {
-                hero.horizontal(|hero| {
+                hero.horizontal_wrapped(|hero| {
                     hero.vertical(|copy| {
                         copy.label(RichText::new("ROBLOX ACCOUNT LINKING").small().strong().color(gold));
                         copy.add_space(6.0);
@@ -133,7 +133,7 @@ impl PhoinexApp {
                 .corner_radius(egui::CornerRadius::same(10))
                 .inner_margin(14.0)
                 .show(ui, |card| {
-                    card.horizontal(|card| {
+                    card.horizontal_wrapped(|card| {
                         card.allocate_ui(egui::vec2(42.0, 42.0), |avatar| {
                             egui::Frame::new()
                                 .fill(Color32::from_rgb(54, 32, 20))
@@ -174,43 +174,45 @@ impl PhoinexApp {
                                 .monospace()
                                 .color(muted),
                             );
-                            details.horizontal(|details| {
-                                details.label(
-                                    RichText::new(if linked {
-                                        "● LINKED WITH ROBLOX"
+                            details.horizontal_wrapped(|details| {
+                                status_badge(
+                                    details,
+                                    if linked {
+                                        "LINKED WITH ROBLOX"
                                     } else {
-                                        "○ LOCAL PROFILE ONLY"
-                                    })
-                                    .small()
-                                    .strong()
-                                    .color(if linked {
+                                        "LOCAL PROFILE ONLY"
+                                    },
+                                    if linked {
                                         Color32::from_rgb(137, 184, 128)
                                     } else {
                                         muted
-                                    }),
+                                    },
                                 );
                                 if active_id == Some(profile.id) {
-                                    details.label(
-                                        RichText::new("ACTIVE IN PHOINEX")
-                                            .small()
-                                            .strong()
-                                            .color(gold),
-                                    );
+                                    status_badge(details, "ACTIVE IN PHOINEX", gold);
                                 }
                             });
                         });
-                        card.with_layout(Layout::right_to_left(Align::Center), |actions| {
-                            if danger_button(actions, "Remove…") {
-                                self.pending_account_removal = Some(profile.id);
-                            }
-                            if active_id != Some(profile.id) && actions.button("Switch").clicked() {
-                                self.activate_account(profile.id);
-                            }
+                        card.horizontal_wrapped(|actions| {
                             if linked
                                 && !self.oauth_login_pending
-                                && actions.button("Refresh link").clicked()
+                                && secondary_button(actions, "Refresh link")
                             {
                                 self.refresh_roblox_link(profile.user_id);
+                            }
+                            if active_id != Some(profile.id) {
+                                let response = actions.button("Set active");
+                                if response
+                                    .on_hover_text(
+                                        "Changes the selected Phoinex profile only; it does not switch the Roblox Player login.",
+                                    )
+                                    .clicked()
+                                {
+                                    self.activate_account(profile.id);
+                                }
+                            }
+                            if danger_button(actions, "Remove…") {
+                                self.pending_account_removal = Some(profile.id);
                             }
                         });
                     });
@@ -221,8 +223,10 @@ impl PhoinexApp {
         if let Some(profile_id) = self.pending_account_removal {
             let mut confirm = false;
             let mut cancel = false;
+            let mut open = true;
             egui::Window::new("Remove Phoinex account")
                 .id(egui::Id::new("remove-account-confirmation"))
+                .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
                 .default_width(390.0)
@@ -238,7 +242,7 @@ impl PhoinexApp {
             if confirm {
                 self.pending_account_removal = None;
                 self.remove_account(profile_id);
-            } else if cancel {
+            } else if cancel || !open {
                 self.pending_account_removal = None;
             }
         }
@@ -265,7 +269,7 @@ impl PhoinexApp {
                     .small()
                     .color(muted),
             );
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.vertical(|ui| {
                     ui.label("Username");
                     ui.add_sized(
