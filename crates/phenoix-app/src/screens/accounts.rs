@@ -8,7 +8,6 @@ impl PhoinexApp {
         let orange = Color32::from_rgb(237, 111, 38);
         let text = Color32::from_rgb(248, 241, 229);
         let muted = Color32::from_rgb(169, 151, 132);
-        let surface = Color32::from_rgb(22, 17, 14);
         let border = phenoix_ui::theme::BORDER;
         let brand_texture = self.brand_texture.clone();
 
