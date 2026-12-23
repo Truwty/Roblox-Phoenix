@@ -19,7 +19,11 @@ impl PhoinexApp {
                 status_badge(
                     ui,
                     label,
-                    if self.config_scope == scope { phenoix_ui::theme::GOLD } else { phenoix_ui::theme::MUTED },
+                    if self.config_scope == scope {
+                        phenoix_ui::theme::GOLD
+                    } else {
+                        phenoix_ui::theme::MUTED
+                    },
                 );
             }
         });
@@ -163,5 +167,4 @@ impl PhoinexApp {
             );
         }
     }
-
 }
