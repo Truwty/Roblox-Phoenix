@@ -17,6 +17,7 @@ The target is x86_64-pc-windows-msvc. .cargo/config.toml requests static CRT lin
 ~~~powershell
 cargo fmt --all -- --check
 cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --release --locked --target x86_64-pc-windows-msvc
 ~~~
 
