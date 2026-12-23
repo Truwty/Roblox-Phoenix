@@ -77,6 +77,14 @@ The following are **Phoinex UI redesign previews** for the approved redesign bra
   <img src="assets/readme/redesign-monitor.svg" width="100%" alt="Phoinex Process Monitor redesign preview" />
 </p>
 
+<p align="center">
+  <img src="assets/readme/redesign-configuration.svg" width="100%" alt="Phoinex Feature Configuration redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-screenshot-vault.svg" width="100%" alt="Phoinex Screenshot Vault redesign preview" />
+</p>
+
 ## ⚙️ Features
 
 ### Launchpad and navigation
