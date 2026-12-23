@@ -110,6 +110,63 @@ impl PhoinexApp {
             });
         });
 
+        ui.add_space(12.0);
+        ui.horizontal_wrapped(|cards| {
+            surface_card(cards, |card| {
+                card.set_min_width(320.0);
+                section_label(card, "Security and privacy");
+                card.add_space(8.0);
+                for item in [
+                    "Roblox identity linking uses official OAuth.",
+                    "OAuth refresh tokens remain protected by Windows DPAPI.",
+                    "Phoinex never asks for Roblox passwords or browser cookies.",
+                    "Diagnostics are created locally only when requested.",
+                    "Roblox client files and process memory are not modified.",
+                ] {
+                    card.horizontal(|row| {
+                        row.label(
+                            RichText::new("✓")
+                                .strong()
+                                .color(phenoix_ui::theme::SUCCESS),
+                        );
+                        row.label(
+                            RichText::new(item)
+                                .small()
+                                .color(phenoix_ui::theme::TEXT),
+                        );
+                    });
+                }
+            });
+            cards.add_space(8.0);
+            surface_card(cards, |card| {
+                card.set_min_width(320.0);
+                section_label(card, "Keyboard shortcuts");
+                card.add_space(8.0);
+                card.horizontal(|row| {
+                    status_badge(row, "CTRL + K", phenoix_ui::theme::GOLD);
+                    row.label(
+                        RichText::new("Open the command palette")
+                            .small()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
+                });
+                card.horizontal(|row| {
+                    status_badge(row, "ESC", phenoix_ui::theme::MUTED);
+                    row.label(
+                        RichText::new("Close the palette or quick actions")
+                            .small()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
+                });
+                card.add_space(8.0);
+                if primary_button(card, "Open command palette") {
+                    self.command_palette_open = true;
+                    self.quick_actions_open = false;
+                }
+            });
+        });
+
+        ui.add_space(12.0);
         if let Some(error) = &self.storage_error {
             ui.add_space(10.0);
             egui::Frame::new()
