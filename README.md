@@ -34,7 +34,7 @@
 
 **ROBLOX PHOINEX** is an independent, native Windows companion launcher written in Rust. It puts the parts of your Roblox desktop setup that can be safely managed outside the game into one focused app: official Roblox OAuth account linking, saved public experiences, read-only process telemetry, Windows audio controls, user-selected screenshots, configuration tools and diagnostics.
 
-Phoinex does not replace Roblox. Account identity linking uses Roblox's official OAuth 2.0 flow with PKCE; game execution and messaging remain with Roblox's official client and website. Games discovery reads public Roblox Discover and search data; artwork is loaded from Roblox's public thumbnail service.
+Phoinex does not replace Roblox. Account identity linking uses Roblox's official OAuth 2.0 flow with PKCE; game execution and messaging remain with Roblox's official client and website. Games discovery reads public Roblox Discover and search data; artwork is loaded from Roblox's public experience-thumbnail service, with the official game-icon endpoint used only as a fallback.
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
@@ -97,7 +97,7 @@ The Games page continues to use the public Roblox Discover and search responses.
 ### Launchpad and navigation
 
 - **Launchpad** — open the official Roblox client, open Roblox in your browser, and continue from saved public experiences. The Continue Playing list puts recently launched saved experiences first.
-- **Games** — browse Roblox's live public Discover categories, search the public experience catalogue, view Roblox-supplied player counts and official game icons, and save experiences to a local launch library. Category and keyword-search results come from Roblox; this is not a locally invented or third-party game list. Private-server access codes are not accepted.
+- **Games** — browse Roblox's live public Discover categories, search the public experience catalogue, view Roblox-supplied player counts and official 16:9 experience thumbnails (with a game-icon fallback), and save experiences to a local launch library. Category and keyword-search results come from Roblox; this is not a locally invented or third-party game list. Private-server access codes are not accepted.
 
 Roblox does not expose a single public endpoint that dumps every experience in one request. Phoinex loads the public Discover chart categories and follows their available pages; keyword search uses Roblox's paginated public search results. Hidden, private or otherwise non-public experiences are not included, and search results depend on the query and Roblox's current catalogue response.
 - **Accounts** — official Roblox OAuth identity linking, public Roblox headshots, local-only profile labels, profile selection and token refresh/unlink management. A selected Phoinex profile does not switch the separate account used by Roblox Player.
