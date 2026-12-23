@@ -353,12 +353,10 @@ impl PhoinexApp {
                             }
                             "integer" => {
                                 if let Some(current) = value.as_i64() {
-                                    let minimum = property
-                                        .get("minimum")
-                                        .and_then(serde_json::Value::as_i64);
-                                    let maximum = property
-                                        .get("maximum")
-                                        .and_then(serde_json::Value::as_i64);
+                                    let minimum =
+                                        property.get("minimum").and_then(serde_json::Value::as_i64);
+                                    let maximum =
+                                        property.get("maximum").and_then(serde_json::Value::as_i64);
                                     let mut edited = current;
                                     if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
                                         if minimum < maximum {
@@ -379,12 +377,10 @@ impl PhoinexApp {
                             }
                             "number" => {
                                 if let Some(current) = value.as_f64() {
-                                    let minimum = property
-                                        .get("minimum")
-                                        .and_then(serde_json::Value::as_f64);
-                                    let maximum = property
-                                        .get("maximum")
-                                        .and_then(serde_json::Value::as_f64);
+                                    let minimum =
+                                        property.get("minimum").and_then(serde_json::Value::as_f64);
+                                    let maximum =
+                                        property.get("maximum").and_then(serde_json::Value::as_f64);
                                     let mut edited = current;
                                     if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
                                         if minimum < maximum {
