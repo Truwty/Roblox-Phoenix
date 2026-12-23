@@ -1,8 +1,8 @@
 # Verification suite
 
-## Complete UI redesign branch acceptance
+## Phoinex 1.2.0 UI overhaul acceptance
 
-The redesign is implemented on `redesign/complete-ui-revamp`. Keep this branch separate from `main`; a successful CI run or draft pull request is not approval to merge or publish.
+The second UI overhaul is developed on `redesign/phoinex-ui-overhaul`. The branch is kept separate from `main` until formatting, tests, Windows build and review are complete. A green CI run does not by itself prove visual acceptance on a physical Windows desktop.
 
 ### Automated verification
 
@@ -16,6 +16,33 @@ cargo build --release --locked --target x86_64-pc-windows-msvc
 ```
 
 Clippy is an additional quality gate for the redesign. If an existing warning prevents a clean strict run, record it and fix only issues in scope rather than hiding diagnostics.
+
+
+### 1.2.0 shell, responsive grid and visual regression
+
+1. Confirm every navigation item uses a vector icon and no sidebar item displays a missing-glyph box.
+2. Confirm the toolbar spans the full content area and search, command palette, quick actions and account shortcut wrap without clipping.
+3. Confirm the page scroll viewport never grows wider than its allocated content area.
+4. Resize Games through narrow, medium and wide layouts. Verify the catalogue card column count changes with available width and every card stays within the viewport.
+5. Confirm catalogue artwork frames are 16:9 and fit the card width without stretching or cropping essential content.
+6. Open Discover while the request is pending. Confirm a persistent loading panel is visible while there are no results.
+7. Switch between Discover and My Library. Confirm category selection, search results and library controls remain functional.
+8. Confirm every Roblox Discover category returned by the API remains available through the compact category selector.
+9. Confirm Launchpad trending and saved-game cards use the same responsive sizing rules.
+10. Confirm the Accounts hero uses the Phoinex brand mark rather than a large decorative letter.
+11. Confirm Feature Library, Communities, Destinations and Screenshot Vault grids wrap at the actual content width without horizontal clipping.
+12. Confirm Settings, Diagnostics and Configuration remain usable at the minimum supported window width.
+13. Confirm long titles, creator names, local paths and translated game names wrap without overlapping controls.
+14. Capture genuine screenshots of Launchpad, Games Discover, My Library, Accounts, Feature Library, Process Monitor, Configuration, Screenshot Vault, Communities, Destinations, Diagnostics and Settings from the running Windows executable.
+15. Test 1024×680, 1280×800, 1444×918 and 1920×1080 at 100%, 125%, 150% and 200% Windows scaling where the display supports them.
+16. Record the actual result for every run. SVG previews do not count as runtime screenshots.
+
+### 1.2.0 data and script integrity
+
+1. Verify every displayed player count, creator name and experience title comes from the Roblox public catalogue response.
+2. Verify no placeholder artwork or empty state is labelled as official Roblox content.
+3. Confirm OAuth, account stores, game launch, profile JSON, configuration schema, backup/rollback, screenshots, diagnostics and process telemetry match the pre-overhaul behaviour.
+4. Confirm icon rendering does not require private-use or unsupported Unicode glyphs.
 
 ### Shell and navigation
 
