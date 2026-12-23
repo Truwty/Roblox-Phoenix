@@ -355,18 +355,20 @@ impl PhoinexApp {
                                 if let Some(current) = value.as_i64() {
                                     let minimum = property
                                         .get("minimum")
-                                        .and_then(serde_json::Value::as_i64)
-                                        .unwrap_or(i64::MIN / 4);
+                                        .and_then(serde_json::Value::as_i64);
                                     let maximum = property
                                         .get("maximum")
-                                        .and_then(serde_json::Value::as_i64)
-                                        .unwrap_or(i64::MAX / 4);
+                                        .and_then(serde_json::Value::as_i64);
                                     let mut edited = current;
-                                    if minimum < maximum {
-                                        field.add(
-                                            egui::Slider::new(&mut edited, minimum..=maximum)
-                                                .show_value(true),
-                                        );
+                                    if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
+                                        if minimum < maximum {
+                                            field.add(
+                                                egui::Slider::new(&mut edited, minimum..=maximum)
+                                                    .show_value(true),
+                                            );
+                                        } else {
+                                            field.add(egui::DragValue::new(&mut edited));
+                                        }
                                     } else {
                                         field.add(egui::DragValue::new(&mut edited));
                                     }
@@ -379,18 +381,20 @@ impl PhoinexApp {
                                 if let Some(current) = value.as_f64() {
                                     let minimum = property
                                         .get("minimum")
-                                        .and_then(serde_json::Value::as_f64)
-                                        .unwrap_or(-1_000_000.0);
+                                        .and_then(serde_json::Value::as_f64);
                                     let maximum = property
                                         .get("maximum")
-                                        .and_then(serde_json::Value::as_f64)
-                                        .unwrap_or(1_000_000.0);
+                                        .and_then(serde_json::Value::as_f64);
                                     let mut edited = current;
-                                    if minimum < maximum {
-                                        field.add(
-                                            egui::Slider::new(&mut edited, minimum..=maximum)
-                                                .show_value(true),
-                                        );
+                                    if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
+                                        if minimum < maximum {
+                                            field.add(
+                                                egui::Slider::new(&mut edited, minimum..=maximum)
+                                                    .show_value(true),
+                                            );
+                                        } else {
+                                            field.add(egui::DragValue::new(&mut edited));
+                                        }
                                     } else {
                                         field.add(egui::DragValue::new(&mut edited));
                                     }
