@@ -252,6 +252,7 @@ Do not interpret an unimplemented catalogue specification as a working feature. 
 ## 🧭 Project documentation
 
 - [Desktop design system](DESIGN.md)
+- [UI revamp implementation audit and release gates](UI-REVAMP-AUDIT.md)
 - [Architecture and implementation contract](ARCHITECTURE.md)
 - [Built-in feature catalogue](MOD_CATALOG.md)
 - [Security model](SECURITY.md)
