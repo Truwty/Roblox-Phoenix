@@ -1647,7 +1647,6 @@ mod recent_launch_and_community_bookmark_tests {
     }
 }
 
-
 #[cfg(test)]
 mod account_link_tests {
     use super::*;
