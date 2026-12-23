@@ -183,18 +183,23 @@ impl AccountStore {
         let previous_profile = existing_id.and_then(|id| self.document.profiles.get(&id).cloned());
         let previous_active = self.document.active_profile_id;
         let id = if let Some(id) = existing_id {
-            let profile = self.document.profiles.get_mut(&id).expect("profile was found");
+            let profile = self
+                .document
+                .profiles
+                .get_mut(&id)
+                .expect("profile was found");
             profile.username = username.to_owned();
             profile.display_name = display_name.to_owned();
-            profile.auth_state = AuthState::Linked { linked_at_unix: now };
+            profile.auth_state = AuthState::Linked {
+                linked_at_unix: now,
+            };
             id
         } else {
-            let mut profile = AccountProfile::new(
-                username.to_owned(),
-                display_name.to_owned(),
-                user_id,
-            );
-            profile.auth_state = AuthState::Linked { linked_at_unix: now };
+            let mut profile =
+                AccountProfile::new(username.to_owned(), display_name.to_owned(), user_id);
+            profile.auth_state = AuthState::Linked {
+                linked_at_unix: now,
+            };
             let id = profile.id;
             self.document.profiles.insert(id, profile);
             id
