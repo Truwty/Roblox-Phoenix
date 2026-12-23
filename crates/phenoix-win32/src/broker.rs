@@ -1239,7 +1239,10 @@ mod broker_security_tests {
 
         let connected = unsafe { super::ConnectNamedPipe(server, std::ptr::null_mut()) };
         if connected == 0 {
-            assert_eq!(unsafe { super::GetLastError() }, super::ERROR_PIPE_CONNECTED_CODE);
+            assert_eq!(
+                unsafe { super::GetLastError() },
+                super::ERROR_PIPE_CONNECTED_CODE
+            );
         }
 
         let client_handle = client as isize;
