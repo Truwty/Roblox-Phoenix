@@ -69,6 +69,14 @@ The following are **Phoinex UI redesign previews** for the approved redesign bra
   <img src="assets/readme/redesign-feature-workspace.svg" width="100%" alt="Phoinex dedicated feature workspace redesign preview" />
 </p>
 
+<p align="center">
+  <img src="assets/readme/redesign-accounts.svg" width="100%" alt="Phoinex Accounts redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-monitor.svg" width="100%" alt="Phoinex Process Monitor redesign preview" />
+</p>
+
 ## ⚙️ Features
 
 ### Launchpad and navigation
