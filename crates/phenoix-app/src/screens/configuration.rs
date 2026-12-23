@@ -58,7 +58,7 @@ impl PhoinexApp {
                     RichText::new("CONFIGURATION TARGET")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
+                        .color(phenoix_ui::theme::GOLD),
                 );
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
@@ -129,12 +129,12 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new(format!("Account layer: {account}"))
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 ui.label(
                     RichText::new(format!("Game layer: {game}"))
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 ui.add_space(12.0);
 
@@ -179,7 +179,7 @@ impl PhoinexApp {
                         RichText::new("JSON OBJECT")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(246, 179, 69)),
+                            .color(phenoix_ui::theme::GOLD),
                     );
                     advanced.add(
                         TextEdit::multiline(&mut self.config_json)
@@ -213,7 +213,7 @@ impl PhoinexApp {
                         RichText::new("RESOLVED: BASE / ACCOUNT / GAME")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(246, 179, 69)),
+                            .color(phenoix_ui::theme::GOLD),
                     );
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
