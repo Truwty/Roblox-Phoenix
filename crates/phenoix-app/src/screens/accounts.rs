@@ -225,7 +225,7 @@ impl PhoinexApp {
             let mut cancel = false;
             let mut open = true;
             egui::Window::new("Remove Phoinex account")
-                .id(egui::Id::new("remove-account-confirmation"))
+                .id(egui::Id::unique("remove-account-confirmation"))
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
