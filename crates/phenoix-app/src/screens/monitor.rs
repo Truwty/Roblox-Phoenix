@@ -263,10 +263,11 @@ impl PhoinexApp {
                                 .small()
                                 .color(phenoix_ui::theme::MUTED),
                             );
-                            hud.label(
-                                RichText::new(sparkline(&row.cpu_history))
-                                    .monospace()
-                                    .color(phenoix_ui::theme::GOLD),
+                            sparkline_chart(
+                                hud,
+                                "CPU HISTORY",
+                                &row.cpu_history,
+                                64.0,
                             );
                         } else {
                             hud.label("Roblox Player not detected.");
