@@ -124,6 +124,11 @@ jobs:
 
                   $startupError = [PhoinexDesktopCheck]::FindWindow($null, "Phoinex startup error")
                   if ($startupError -ne [IntPtr]::Zero -and [PhoinexDesktopCheck]::IsWindowVisible($startupError)) {
+                      $startupStderr = if (Test-Path $stderrLog) { Get-Content $stderrLog -Raw } else { "" }
+                      if ($startupStderr -match 'egui_glow requires opengl 2\\.0\\+') {
+                          Write-Warning "Hosted Windows runner does not expose OpenGL 2.0+. The executable reached the UI renderer, but this runner cannot render the desktop window; the interactive window and focus checks are skipped here."
+                          return
+                      }
                       throw "Phoinex displayed its startup-error dialog instead of opening the dashboard."
                   }
                   Start-Sleep -Milliseconds 500
@@ -144,6 +149,11 @@ jobs:
                   if (Test-Path $stderrLog) {
                       Write-Host "Phoinex stderr (last 100 lines):"
                       Get-Content $stderrLog -Tail 100 | Write-Host
+                  }
+                  $startupStderr = if (Test-Path $stderrLog) { Get-Content $stderrLog -Raw } else { "" }
+                  if ($startupStderr -match 'egui_glow requires opengl 2\\.0\\+') {
+                      Write-Warning "Hosted Windows runner does not expose OpenGL 2.0+. The executable reached the UI renderer, but this runner cannot render the desktop window; the interactive window and focus checks are skipped here."
+                      return
                   }
                   throw "Phoinex did not create a visible ROBLOX PHOINEX dashboard window owned by its UI worker."
               }
