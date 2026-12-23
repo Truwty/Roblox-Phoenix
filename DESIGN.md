@@ -4,34 +4,34 @@
 
 Phoinex is a native Windows companion for Roblox. The interface should feel like a focused desktop product rather than a collection of unrelated utility forms. It uses Lunar-inspired information architecture as a reference, not its visual identity.
 
-The visual language remains distinctly Phoinex: deep black surfaces, warm gold, ember orange and restrained crimson. Gold identifies primary actions and selection; orange is secondary emphasis; crimson is reserved for errors and destructive actions.
+The visual language remains distinctly Phoinex: deep black/obsidian surfaces, warm gold, ember orange and restrained crimson. Gold identifies primary actions and selection; orange is secondary emphasis; crimson is reserved for errors and destructive actions.
 
 ## Colour tokens
 
 | Token | Hex | Use |
 |---|---|---|
-| Canvas | `#0A0909` | Main application background |
-| Surface | `#161210` | Cards and panels |
-| Raised surface | `#1F1814` | Controls and elevated cards |
-| Hover surface | `#3A2316` | Hovered controls |
-| Border | `#38271D` | Quiet dividers and outlines |
+| Canvas | `#090A0D` | Main application background |
+| Surface | `#111318` | Cards and panels |
+| Raised surface | `#191C23` | Controls and elevated cards |
+| Hover surface | `#2B241D` | Hovered controls |
+| Border | `#303137` | Quiet dividers and outlines |
 | Gold | `#F6B345` | Primary actions, selected states and section labels |
 | Orange | `#ED6F26` | Secondary emphasis |
 | Crimson | `#C43827` | Errors and destructive actions |
-| Text | `#F8F1E5` | Primary content |
-| Muted | `#A99584` | Supporting content |
+| Text | `#F5F6F9` | Primary content |
+| Muted | `#9EA5B0` | Supporting content |
 | Success | `#85B089` | Successful or connected states |
 
 ## Shared presentation layer
 
 `phenoix-ui` is the shared presentation crate used by the application. It owns the colour tokens and reusable egui components:
 
-- Global dark-theme application and consistent control spacing.
-- Primary, secondary and destructive buttons.
-- Page headers and section labels.
-- Status badges.
-- Surface cards.
-- Metric cards and empty states.
+- Global dark-theme application, consistent spacing, typography and surface elevations.
+- Primary, secondary and destructive buttons with consistent control height and focus styling.
+- Page headers, section labels and full-width separators.
+- Status badges, icon buttons and an icon library drawn with vector primitives rather than font glyphs.
+- Surface cards, metric cards, empty/loading/error states.
+- Responsive column and card-width calculations shared by games, features, communities, destinations and the screenshot gallery.
 
 Screen-specific code must use these shared components instead of inventing new colours, radii or interaction styles. Platform operations and domain state remain outside the presentation crate.
 
@@ -45,10 +45,26 @@ Screen-specific code must use these shared components instead of inventing new c
 - Collapsed navigation must expose a tooltip for every destination.
 - The content area is vertically scrollable and must not force unnecessary horizontal scrolling.
 - The minimum supported window size is 1024 × 680 logical pixels.
-- Launchpad switches from the two-column dashboard to a single-column layout when the available content width is below 940 logical pixels; the account and process status remains available as a compact strip.
+- The toolbar fills the usable content width rather than sizing itself to the intrinsic width of its controls.
+- Card widths are derived from the actual available content width after navigation, padding and inter-card gaps are reserved. A card may not force horizontal scrolling.
+- Launchpad uses its two-column dashboard only when there is enough logical width for both the main area and status rail; otherwise the status actions move into a compact strip.
+- Catalogue and library cards use a vertical artwork-first layout with a 16:9 image frame, consistent metadata and wrapped actions.
+- Roblox Discover categories remain selectable from a compact selector; all categories returned by Roblox remain available.
+- Loading, empty and error states occupy stable content panels rather than allowing the page to collapse to a blank screen.
 - Accounts, feature cards, community cards, gallery entries, diagnostics and quick actions wrap their controls instead of forcing a fixed-width row.
 
 Search is local-only and covers saved Phoinex profiles, saved public experiences and built-in pages. It does not silently query Roblox's global catalogue.
+
+
+## 1.2.0 implementation rules
+
+- Navigation glyphs are vector-drawn and do not depend on the user's symbol font.
+- Roblox experience titles and creator names are content, not layout constraints; they must wrap inside the card width.
+- Image frames use a consistent 16:9 ratio and are fitted without stretching.
+- Cards calculate their inner width after padding before placing images, titles, metadata or actions.
+- All multi-action rows use wrapping layouts at narrow widths.
+- The shared theme is applied centrally. Screen renderers must not reintroduce unrelated colours or fixed card widths.
+- Windows desktop font fallback must be verified with Latin, Cyrillic, CJK and other scripts returned by Roblox. If the OS does not have a suitable font, the UI must keep layout intact and not substitute icon glyphs for text.
 
 ## Launchpad
 
