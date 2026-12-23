@@ -47,7 +47,7 @@ The current public release includes a portable Windows x64 ZIP and a standalone 
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**. The dashboard opens automatically; the system-tray icon keeps the single-instance broker available for later opens.
 
-The portable ZIP includes the executable, README, licence, security/build notes, artwork, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
+The portable ZIP includes the executable, README, licence, security and build documentation, design/architecture/feature/test/contribution/changelog/audit guides, the complete artwork tree, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
 
 [Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/SHA256SUMS.txt)
 
