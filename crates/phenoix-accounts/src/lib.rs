@@ -1646,3 +1646,75 @@ mod recent_launch_and_community_bookmark_tests {
         assert!(validate_community_bookmark_url("https://discord.gg/example?track=1").is_err());
     }
 }
+
+
+#[cfg(test)]
+mod account_link_tests {
+    use super::*;
+
+    fn temp_path() -> PathBuf {
+        std::env::temp_dir().join(format!("phenoix-oauth-account-{}.json", Uuid::now_v7()))
+    }
+
+    #[test]
+    fn verified_roblox_identity_is_saved_and_restored() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        let id = store
+            .link_verified_profile("Truwty", "Truwty", 123_456_789)
+            .expect("link verified profile");
+
+        let profile = store.get(id).expect("linked profile");
+        assert_eq!(profile.username, "Truwty");
+        assert_eq!(profile.display_name, "Truwty");
+        assert_eq!(profile.user_id, 123_456_789);
+        assert!(matches!(profile.auth_state, AuthState::Linked { .. }));
+        assert_eq!(store.active_profile_id(), Some(id));
+
+        drop(store);
+        let reopened = AccountStore::open(&path).expect("reopen account store");
+        let restored = reopened.get(id).expect("restored profile");
+        assert_eq!(restored.user_id, 123_456_789);
+        assert!(matches!(restored.auth_state, AuthState::Linked { .. }));
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn linking_the_same_roblox_user_updates_the_existing_profile() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        let first = store
+            .link_verified_profile("OldName", "Old Display", 987_654_321)
+            .expect("initial link");
+        let second = store
+            .link_verified_profile("NewName", "New Display", 987_654_321)
+            .expect("refresh identity");
+
+        assert_eq!(first, second);
+        assert_eq!(store.list().len(), 1);
+        let profile = store.get(first).expect("updated profile");
+        assert_eq!(profile.username, "NewName");
+        assert_eq!(profile.display_name, "New Display");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn verified_identity_rejects_invalid_claims() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        assert!(matches!(
+            store.link_verified_profile("a", "Display", 123),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(matches!(
+            store.link_verified_profile("ValidName", "Bad\nDisplay", 123),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(matches!(
+            store.link_verified_profile("ValidName", "Display", 0),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(store.list().is_empty());
+        let _ = fs::remove_file(&path);
+    }
+}
