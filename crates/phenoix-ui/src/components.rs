@@ -75,7 +75,13 @@ pub fn navigation_button(
     } else {
         rect.center()
     };
-    paint_icon(ui.painter(), icon, icon_center, icon_size, if selected { theme::GOLD } else { theme::TEXT });
+    paint_icon(
+        ui.painter(),
+        icon,
+        icon_center,
+        icon_size,
+        if selected { theme::GOLD } else { theme::TEXT },
+    );
     if expanded {
         ui.painter().text(
             Pos2::new(rect.left() + 47.0, rect.center().y),
@@ -90,13 +96,7 @@ pub fn navigation_button(
 
 /// Draws a compact line icon inside a square region. All icons share a 24-unit
 /// coordinate system so their stroke and visual weight remain consistent.
-pub fn paint_icon(
-    painter: &egui::Painter,
-    name: &str,
-    center: Pos2,
-    size: f32,
-    color: Color32,
-) {
+pub fn paint_icon(painter: &egui::Painter, name: &str, center: Pos2, size: f32, color: Color32) {
     let scale = size / 24.0;
     let point = |x: f32, y: f32| center + Vec2::new((x - 12.0) * scale, (y - 12.0) * scale);
     let stroke = Stroke::new((1.7 * scale).max(1.2), color);
@@ -126,7 +126,14 @@ pub fn paint_icon(
         "accounts" => {
             painter.circle_stroke(point(12.0, 8.0), 4.0 * scale, stroke);
             painter.add(egui::Shape::line(
-                vec![point(4.0, 21.0), point(5.5, 17.0), point(9.0, 15.0), point(15.0, 15.0), point(18.5, 17.0), point(20.0, 21.0)],
+                vec![
+                    point(4.0, 21.0),
+                    point(5.5, 17.0),
+                    point(9.0, 15.0),
+                    point(15.0, 15.0),
+                    point(18.5, 17.0),
+                    point(20.0, 21.0),
+                ],
                 stroke,
             ));
         }
@@ -181,13 +188,27 @@ pub fn paint_icon(
             );
             painter.circle_stroke(point(8.0, 9.0), 1.5 * scale, stroke);
             painter.add(egui::Shape::line(
-                vec![point(4.5, 17.0), point(10.0, 12.0), point(13.0, 15.0), point(16.0, 11.0), point(20.0, 17.0)],
+                vec![
+                    point(4.5, 17.0),
+                    point(10.0, 12.0),
+                    point(13.0, 15.0),
+                    point(16.0, 11.0),
+                    point(20.0, 17.0),
+                ],
                 stroke,
             ));
         }
         "diagnostics" => {
             painter.add(egui::Shape::line(
-                vec![point(2.0, 13.0), point(7.0, 13.0), point(9.0, 7.0), point(12.0, 18.0), point(15.0, 10.0), point(17.0, 13.0), point(22.0, 13.0)],
+                vec![
+                    point(2.0, 13.0),
+                    point(7.0, 13.0),
+                    point(9.0, 7.0),
+                    point(12.0, 18.0),
+                    point(15.0, 10.0),
+                    point(17.0, 13.0),
+                    point(22.0, 13.0),
+                ],
                 stroke,
             ));
         }
@@ -260,7 +281,12 @@ pub fn section_label(ui: &mut egui::Ui, label: &str) {
 
 pub fn status_badge(ui: &mut egui::Ui, label: &str, color: Color32) {
     egui::Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 24))
+        .fill(Color32::from_rgba_unmultiplied(
+            color.r(),
+            color.g(),
+            color.b(),
+            24,
+        ))
         .stroke(Stroke::new(
             1.0,
             Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 100),
