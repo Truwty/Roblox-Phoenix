@@ -58,6 +58,7 @@ This document records the work delivered against the approved UI-revamp phases a
 **Implemented**
 
 - Reworked account identity cards and the official Roblox sign-in call-to-action.
+- Account cards asynchronously load public Roblox headshots by user ID, cache textures for the current session and retain initial-letter fallbacks when a headshot is unavailable.
 - Makes the distinction between linked Roblox OAuth identity and a local-only label explicit.
 - Makes clear that changing the selected Phoinex profile does not switch the separate Roblox Player login.
 - Uses wrapping cards/actions for narrower windows.
