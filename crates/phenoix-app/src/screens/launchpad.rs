@@ -28,8 +28,17 @@ impl PhoinexApp {
 
         let content_height = ui.available_height();
         let available_width = ui.available_width();
-        let right_width = (available_width * 0.30).clamp(270.0, 320.0);
-        let left_width = (available_width - right_width - 16.0).max(360.0);
+        let show_sidebar = available_width >= 940.0;
+        let right_width = if show_sidebar {
+            (available_width * 0.30).clamp(270.0, 320.0)
+        } else {
+            0.0
+        };
+        let left_width = if show_sidebar {
+            (available_width - right_width - 16.0).max(360.0)
+        } else {
+            available_width
+        };
 
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
@@ -86,7 +95,7 @@ impl PhoinexApp {
                                             .color(Color32::from_rgb(211, 183, 151)),
                                     );
                                     copy.add_space(14.0);
-                                    copy.horizontal(|actions| {
+                                    copy.horizontal_wrapped(|actions| {
                                         if primary_button(actions, "Launch Roblox") {
                                             self.launch_client();
                                         }
@@ -128,7 +137,7 @@ impl PhoinexApp {
                         });
 
                     main.add_space(14.0);
-                    main.horizontal(|stats| {
+                    main.horizontal_wrapped(|stats| {
                         metric_card(
                             stats,
                             "LINKED ACCOUNTS",
@@ -353,8 +362,9 @@ impl PhoinexApp {
                 },
             );
 
-            ui.add_space(14.0);
-            ui.allocate_ui_with_layout(
+            if show_sidebar {
+                ui.add_space(14.0);
+                ui.allocate_ui_with_layout(
                 egui::vec2(right_width, content_height),
                 egui::Layout::top_down(Align::Min),
                 |side| {
@@ -545,7 +555,51 @@ impl PhoinexApp {
                             }
                         });
                 },
-            );
+                );
+            } else {
+                ui.add_space(12.0);
+                ui.horizontal_wrapped(|compact| {
+                    status_badge(
+                        compact,
+                        if linked_count > 0 {
+                            "ROBLOX ACCOUNT LINKED"
+                        } else {
+                            "ACCOUNT NOT LINKED"
+                        },
+                        if linked_count > 0 {
+                            phenoix_ui::theme::SUCCESS
+                        } else {
+                            phenoix_ui::theme::GOLD
+                        },
+                    );
+                    status_badge(
+                        compact,
+                        if self.monitor_rows.is_empty() {
+                            "PLAYER NOT DETECTED"
+                        } else {
+                            "PLAYER RUNNING"
+                        },
+                        if self.monitor_rows.is_empty() {
+                            phenoix_ui::theme::MUTED
+                        } else {
+                            phenoix_ui::theme::SUCCESS
+                        },
+                    );
+                    if secondary_button(compact, "Manage accounts") {
+                        self.section = Section::Accounts;
+                        self.submitted_search = None;
+                    }
+                    if secondary_button(compact, "Process monitor") {
+                        self.section = Section::Monitor;
+                        self.submitted_search = None;
+                    }
+                    if secondary_button(compact, "Feature library") {
+                        self.section = Section::Modules;
+                        self.active_feature = None;
+                        self.submitted_search = None;
+                    }
+                });
+            }
         });
     }
 }
