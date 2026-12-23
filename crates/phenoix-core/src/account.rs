@@ -30,6 +30,7 @@ pub enum AccountTag {
 pub enum AuthState {
     NotLinked,
     ManualVerificationRequired,
+    Linked { linked_at_unix: i64 },
     Unknown,
 }
 
