@@ -482,6 +482,22 @@ fn download_images(agent: &Agent, icons: Vec<(u64, String)>) -> Vec<CatalogImage
     images
 }
 
+/// Downloads public Roblox avatar headshots for linked/local account profiles.
+pub fn download_user_headshots(user_ids: &[u64], limit: usize) -> Vec<CatalogImage> {
+    let ids = user_ids
+        .iter()
+        .copied()
+        .filter(|id| *id > 0)
+        .take(limit)
+        .collect::<Vec<_>>();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let agent = agent();
+    let urls = fetch_icon_urls(&agent, &ids, "/v1/users/avatar-headshot", "userIds");
+    download_images(&agent, urls)
+}
+
 pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogImage> {
     let agent = agent();
     let ids = games
