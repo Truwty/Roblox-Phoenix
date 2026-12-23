@@ -120,10 +120,8 @@ impl PhoinexApp {
                                 "screenshot_effects" | "screenshot_vault" => "screenshots",
                                 _ => "configuration",
                             };
-                            let (icon_rect, _) = content.allocate_exact_size(
-                                egui::vec2(32.0, 32.0),
-                                egui::Sense::hover(),
-                            );
+                            let (icon_rect, _) = content
+                                .allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
                             paint_icon(
                                 content.painter(),
                                 icon,
