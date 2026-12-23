@@ -1,5 +1,4 @@
-//! diagnostics screen rendering.
-#![allow(clippy::too_many_lines)]
+//! Diagnostics screen.
 use super::super::*;
 
 impl PhoinexApp {
@@ -8,22 +7,124 @@ impl PhoinexApp {
             ui,
             "Support and troubleshooting",
             "Diagnostics",
-            "Create a reviewed, opt-in support bundle. Process memory, Roblox cookies, passwords and hardware IDs are excluded.",
+            "Create an opt-in, redacted support bundle. Review its contents before sharing it.",
         );
-        ui.add_space(16.0);
-        egui::Frame::new().fill(Color32::from_rgb(22, 18, 16)).stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
-            ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(246, 179, 69)));
-            ui.add_space(6.0);
-            ui.label("Includes application version, OS architecture, selected-profile count and timestamp.");
-            ui.label(RichText::new("Review the archive before sharing it with anyone.").small().color(Color32::from_rgb(169, 151, 132)));
-            ui.add_space(12.0);
-            if primary_button(ui, "Create diagnostics ZIP") {
+
+        ui.columns(2, |columns| {
+            surface_card(&mut columns[0], |panel| {
+                section_label(panel, "Included in the export");
+                panel.add_space(8.0);
+                for item in [
+                    "Phoinex application version",
+                    "Operating system and architecture",
+                    "UTC timestamp",
+                    "Local profile count",
+                    "Whether a local profile is selected",
+                ] {
+                    panel.horizontal(|row| {
+                        row.label(
+                            RichText::new("✓")
+                                .strong()
+                                .color(phenoix_ui::theme::SUCCESS),
+                        );
+                        row.label(
+                            RichText::new(item)
+                                .small()
+                                .color(phenoix_ui::theme::TEXT),
+                        );
+                    });
+                }
+            });
+
+            surface_card(&mut columns[1], |panel| {
+                section_label(panel, "Explicitly excluded");
+                panel.add_space(8.0);
+                for item in [
+                    "Roblox passwords and cookies",
+                    "OAuth access tokens and refresh tokens",
+                    "Account names and numeric user IDs",
+                    "Roblox process memory",
+                    "Hardware identifiers",
+                    "Your local data directory path",
+                ] {
+                    panel.horizontal(|row| {
+                        row.label(
+                            RichText::new("—")
+                                .strong()
+                                .color(phenoix_ui::theme::MUTED),
+                        );
+                        row.label(
+                            RichText::new(item)
+                                .small()
+                                .color(phenoix_ui::theme::TEXT),
+                        );
+                    });
+                }
+            });
+        });
+
+        ui.add_space(12.0);
+        surface_card(ui, |panel| {
+            section_label(panel, "Create a diagnostic bundle");
+            panel.label(
+                RichText::new("The ZIP is written to Phoinex's local diagnostics folder. Nothing is uploaded or sent automatically.")
+                    .small()
+                    .color(phenoix_ui::theme::MUTED),
+            );
+            panel.add_space(10.0);
+            if primary_button(panel, "Create diagnostics ZIP") {
                 self.export_diagnostics();
             }
+
             if let Some(path) = &self.last_export {
-                ui.add_space(8.0);
-                ui.label(RichText::new(format!("Created: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
+                panel.add_space(12.0);
+                panel.horizontal(|row| {
+                    status_badge(row, "EXPORT CREATED", phenoix_ui::theme::SUCCESS);
+                    row.label(
+                        RichText::new(path.file_name().unwrap_or_default().to_string_lossy())
+                            .strong()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
+                });
+                panel.label(
+                    RichText::new(path.display().to_string())
+                        .small()
+                        .monospace()
+                        .color(phenoix_ui::theme::MUTED),
+                );
+                if secondary_button(panel, "Open diagnostics folder") {
+                    if let Some(parent) = path.parent() {
+                        self.open_folder(parent);
+                    }
+                }
+            } else {
+                panel.add_space(8.0);
+                panel.label(
+                    RichText::new("No diagnostic bundle has been created in this session.")
+                        .small()
+                        .color(phenoix_ui::theme::MUTED),
+                );
             }
         });
+
+        ui.add_space(10.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(48, 25, 18))
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::ORANGE))
+            .corner_radius(egui::CornerRadius::same(11))
+            .inner_margin(egui::Margin::same(13))
+            .show(ui, |warning| {
+                warning.label(
+                    RichText::new("REVIEW BEFORE SHARING")
+                        .small()
+                        .strong()
+                        .color(phenoix_ui::theme::ORANGE),
+                );
+                warning.label(
+                    RichText::new("The bundle is local until you choose to share it. Open the ZIP and verify its contents before attaching it to a support request.")
+                        .small()
+                        .color(phenoix_ui::theme::TEXT),
+                );
+            });
     }
 }
