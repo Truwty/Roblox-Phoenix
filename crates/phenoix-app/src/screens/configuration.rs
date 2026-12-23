@@ -233,12 +233,23 @@ impl PhoinexApp {
         schema: &serde_json::Value,
         config: &mut serde_json::Value,
     ) {
-        let Some(properties) = schema.get("properties").and_then(serde_json::Value::as_object) else {
-            empty_panel(ui, "Schema has no editable properties", "Use the advanced JSON editor.");
+        let Some(properties) = schema
+            .get("properties")
+            .and_then(serde_json::Value::as_object)
+        else {
+            empty_panel(
+                ui,
+                "Schema has no editable properties",
+                "Use the advanced JSON editor.",
+            );
             return;
         };
         let Some(values) = config.as_object_mut() else {
-            empty_panel(ui, "Configuration is not an object", "Load schema defaults before editing.");
+            empty_panel(
+                ui,
+                "Configuration is not an object",
+                "Load schema defaults before editing.",
+            );
             return;
         };
 
@@ -407,5 +418,4 @@ impl PhoinexApp {
             _ => value.to_string(),
         }
     }
-
 }
