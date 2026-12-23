@@ -257,7 +257,6 @@ fn render_schema_controls(
             })
             .collect::<Vec<_>>()
             .join(" ");
-        let before = value.clone();
         let constant = property.get("const");
         let enumeration = property.get("enum").and_then(serde_json::Value::as_array);
         let type_name = property
@@ -397,9 +396,6 @@ fn render_schema_controls(
                 }
             });
         });
-        if *value != before {
-            // Changes are written back to config_json by the caller after this pass.
-        }
         ui.add_space(6.0);
     }
 }
