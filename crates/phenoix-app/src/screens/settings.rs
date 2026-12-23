@@ -48,7 +48,7 @@ impl PhoinexApp {
                 card.add(
                     TextEdit::singleline(&mut self.screenshot_dir)
                         .desired_width(f32::INFINITY)
-                        .hint_text("Choose a folder path"),
+                        .hint_text("Type or paste a folder path"),
                 );
                 card.add_space(8.0);
                 card.horizontal_wrapped(|actions| {
@@ -121,7 +121,8 @@ impl PhoinexApp {
                     "OAuth refresh tokens remain protected by Windows DPAPI.",
                     "Phoinex never asks for Roblox passwords or browser cookies.",
                     "Diagnostics are created locally only when requested.",
-                    "Roblox client files and process memory are not modified.",
+                    "Roblox process memory is neither read nor modified.",
+                    "Roblox client files are not patched or rewritten.",
                 ] {
                     card.horizontal(|row| {
                         row.label(
