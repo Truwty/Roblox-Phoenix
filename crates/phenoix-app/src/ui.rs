@@ -1,14 +1,8 @@
 #![forbid(unsafe_code)]
 
-//! Small, reusable Phoinex presentation primitives and display helpers.
+//! App-specific formatting helpers backed by the shared Phoinex design system.
 
-use eframe::egui::{self, Color32, RichText, Stroke};
-
-const SURFACE: Color32 = Color32::from_rgb(22, 17, 14);
-const BORDER: Color32 = Color32::from_rgb(64, 43, 29);
-const GOLD: Color32 = Color32::from_rgb(246, 181, 73);
-const MUTED: Color32 = Color32::from_rgb(169, 151, 132);
-const TEXT: Color32 = Color32::from_rgb(248, 241, 229);
+pub use phenoix_ui::components::{empty_panel, info_tile, metric_card, primary_button};
 
 pub fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
@@ -48,57 +42,4 @@ pub fn format_bytes(bytes: u64) -> String {
     } else {
         format!("{bytes} B")
     }
-}
-
-pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
-    ui.add(
-        egui::Button::new(
-            RichText::new(label)
-                .strong()
-                .color(Color32::from_rgb(24, 16, 10)),
-        )
-        .fill(GOLD)
-        .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
-        .corner_radius(egui::CornerRadius::same(8))
-        .min_size(egui::vec2(0.0, 36.0)),
-    )
-    .clicked()
-}
-
-pub fn metric_card(ui: &mut egui::Ui, title: &str, value: &str, caption: &str) {
-    egui::Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(12))
-        .inner_margin(15.0)
-        .show(ui, |ui| {
-            ui.set_min_width(150.0);
-            ui.label(RichText::new(title).small().strong().color(GOLD));
-            ui.label(RichText::new(value).size(26.0).strong().color(TEXT));
-            ui.label(RichText::new(caption).small().color(MUTED));
-        });
-}
-
-pub fn info_tile(ui: &mut egui::Ui, title: &str, caption: &str) {
-    egui::Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(12))
-        .inner_margin(13.0)
-        .show(ui, |ui| {
-            ui.label(RichText::new(title).strong().small().color(GOLD));
-            ui.label(RichText::new(caption).small().color(MUTED));
-        });
-}
-
-pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
-    egui::Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(egui::CornerRadius::same(12))
-        .inner_margin(18.0)
-        .show(ui, |ui| {
-            ui.label(RichText::new(title).strong().color(TEXT));
-            ui.label(RichText::new(description).small().color(MUTED));
-        });
 }
