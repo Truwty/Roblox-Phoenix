@@ -3,6 +3,7 @@
 use super::super::*;
 
 impl PhoinexApp {
+    #[cfg(windows)]
     pub(crate) fn render_process_monitor(&mut self, ui: &mut egui::Ui) {
         page_header(
             ui,
@@ -10,125 +11,152 @@ impl PhoinexApp {
             "Roblox Player monitor",
             "Read-only metrics for the verified official Player process. No process-memory access or game-code changes.",
         );
-        ui.add_space(12.0);
-        ui.horizontal_wrapped(|ui| {
-            if primary_button(ui, "Focus Roblox") {
+
+        ui.horizontal_wrapped(|actions| {
+            if primary_button(actions, "Focus Roblox") {
                 self.focus_roblox();
             }
-            if ui.button("Mute / restore audio").clicked() {
+            if secondary_button(
+                actions,
+                if self.mute_restore_volume.is_some() {
+                    "Restore Roblox audio"
+                } else {
+                    "Mute Roblox audio"
+                },
+            ) {
                 self.toggle_roblox_mute();
             }
-            if ui
-                .button(if self.hud_open {
+            if secondary_button(
+                actions,
+                if self.hud_open {
                     "HUD is open"
                 } else {
                     "Open second-screen HUD"
-                })
-                .clicked()
-            {
+                },
+            ) {
                 self.hud_open = true;
             }
-            if ui.button("Refresh now").clicked() {
+            if secondary_button(actions, "Refresh now") {
                 self.last_process_refresh = None;
                 self.refresh_process_metrics();
             }
         });
         ui.add_space(12.0);
+
         if let Some(error) = &self.monitor_error {
-            empty_panel(ui, "Roblox Player not detected", error);
+            egui::Frame::new()
+                .fill(Color32::from_rgb(48, 20, 18))
+                .stroke(Stroke::new(1.0, phenoix_ui::theme::CRIMSON))
+                .corner_radius(egui::CornerRadius::same(11))
+                .inner_margin(14.0)
+                .show(ui, |panel| {
+                    panel.label(
+                        RichText::new("ROBLOX PLAYER NOT DETECTED")
+                            .small()
+                            .strong()
+                            .color(phenoix_ui::theme::CRIMSON),
+                    );
+                    panel.label(error);
+                });
         } else if self.monitor_rows.is_empty() {
             empty_panel(
                 ui,
                 "Waiting for telemetry",
-                "Start the official Roblox Player to see process metrics here.",
+                "Start the official Roblox Player to see process metrics here. Phoinex checks only the verified process metadata it needs.",
             );
         }
 
         for row in self.monitor_rows.clone() {
-            egui::Frame::new()
-                .fill(Color32::from_rgb(24, 20, 18))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-                .corner_radius(egui::CornerRadius::same(8))
-                .inner_margin(16.0)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("ROBLOX PLAYER")
+            surface_card(ui, |panel| {
+                panel.horizontal(|heading| {
+                    heading.vertical(|copy| {
+                        section_label(copy, "Verified Roblox Player");
+                        copy.label(
+                            RichText::new(format!("Process ID · {}", row.metrics.process_id))
                                 .small()
-                                .strong()
-                                .color(Color32::from_rgb(246, 179, 69)),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                            let (label, color) = if row.metrics.is_foreground {
-                                ("FOREGROUND", Color32::from_rgb(133, 176, 137))
-                            } else {
-                                ("RUNNING", Color32::from_rgb(169, 151, 132))
-                            };
-                            ui.label(RichText::new(label).small().strong().color(color));
-                        });
-                    });
-                    ui.label(
-                        RichText::new(format!("PID {}", row.metrics.process_id))
-                            .small()
-                            .monospace()
-                            .color(Color32::from_rgb(169, 151, 132)),
-                    );
-                    ui.add_space(8.0);
-                    ui.horizontal_wrapped(|ui| {
-                        metric_card(
-                            ui,
-                            "CPU · ONE CORE",
-                            &row.cpu_percent
-                                .map(|value| format!("{value:.1}%"))
-                                .unwrap_or_else(|| "—".to_owned()),
-                            "Process CPU time delta",
-                        );
-                        metric_card(
-                            ui,
-                            "WORKING SET",
-                            &format_bytes(row.metrics.working_set_bytes),
-                            "Resident memory",
-                        );
-                        metric_card(
-                            ui,
-                            "UPTIME",
-                            &format_duration(row.metrics.uptime_seconds),
-                            "Since process start",
+                                .monospace()
+                                .color(phenoix_ui::theme::MUTED),
                         );
                     });
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new(format!("CPU history  {}", sparkline(&row.cpu_history)))
-                            .monospace()
-                            .color(Color32::from_rgb(246, 179, 69)),
-                    );
-                    ui.label(
-                        RichText::new(format!(
-                            "Private bytes · {}",
-                            format_bytes(row.metrics.private_bytes)
-                        ))
-                        .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                    heading.with_layout(
+                        egui::Layout::right_to_left(Align::Center),
+                        |status| {
+                            status_badge(
+                                status,
+                                if row.metrics.is_foreground {
+                                    "FOREGROUND"
+                                } else {
+                                    "RUNNING · BACKGROUND"
+                                },
+                                if row.metrics.is_foreground {
+                                    phenoix_ui::theme::SUCCESS
+                                } else {
+                                    phenoix_ui::theme::MUTED
+                                },
+                            );
+                        },
                     );
                 });
-            ui.add_space(8.0);
+                panel.add_space(12.0);
+                panel.horizontal_wrapped(|metrics| {
+                    metric_card(
+                        metrics,
+                        "CPU · ONE CORE",
+                        &row.cpu_percent
+                            .map(|value| format!("{value:.1}%"))
+                            .unwrap_or_else(|| "—".to_owned()),
+                        "Process CPU-time delta",
+                    );
+                    metric_card(
+                        metrics,
+                        "WORKING SET",
+                        &format_bytes(row.metrics.working_set_bytes),
+                        "Resident memory",
+                    );
+                    metric_card(
+                        metrics,
+                        "PRIVATE BYTES",
+                        &format_bytes(row.metrics.private_bytes),
+                        "Private process allocation",
+                    );
+                    metric_card(
+                        metrics,
+                        "UPTIME",
+                        &format_duration(row.metrics.uptime_seconds),
+                        "Since process start",
+                    );
+                });
+                panel.add_space(12.0);
+                sparkline_chart(panel, "CPU HISTORY · PERCENT OF ONE LOGICAL CORE", &row.cpu_history, 116.0);
+            });
+            ui.add_space(10.0);
         }
 
-        ui.add_space(8.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(14.0)
-            .show(ui, |ui| {
-                ui.label(RichText::new("METRICS THAT ARE NOT AVAILABLE").small().strong().color(Color32::from_rgb(246, 179, 69)));
-                ui.label("FPS / frame time  —  not available; no reliable, non-invasive Roblox frame telemetry provider is enabled.");
-                ui.label("Game server ping  —  not available; the Network Helper checks fixed public HTTPS endpoints and is not an in-game ping.");
-                ui.label("AFK state  —  not inferred. Phoinex does not watch player input or activity.");
-                if ui.button("Open feature library / connectivity tools").clicked() {
-                    self.section = Section::Modules;
-                }
-            });
+        surface_card(ui, |note| {
+            section_label(note, "Metrics Phoinex does not claim to measure");
+            note.add_space(5.0);
+            note.label(
+                RichText::new("FPS and frame time are unavailable through the current non-invasive telemetry path.")
+                    .small()
+                    .color(phenoix_ui::theme::MUTED),
+            );
+            note.label(
+                RichText::new("The Network Helper checks public HTTPS endpoint reachability; it is not in-game server ping.")
+                    .small()
+                    .color(phenoix_ui::theme::MUTED),
+            );
+            note.label(
+                RichText::new("AFK state is not inferred. Phoinex does not monitor player input or activity.")
+                    .small()
+                    .color(phenoix_ui::theme::MUTED),
+            );
+            note.add_space(6.0);
+            if secondary_button(note, "Open Feature Library") {
+                self.section = Section::Modules;
+                self.active_feature = None;
+                self.submitted_search = None;
+            }
+        });
     }
 
     #[cfg(windows)]
