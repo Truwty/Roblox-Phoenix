@@ -231,3 +231,8 @@ pub fn render(ui: &mut egui::Ui, active: &mut AppSection) {
 fn section_label(ui: &mut egui::Ui, title: &str, color: Color32) {
     ui.label(RichText::new(title).small().strong().color(color));
 }
+
+pub mod components;
+pub mod theme;
+
+pub use components::{danger_button, empty_panel, info_tile, metric_card, page_header, primary_button, secondary_button, section_label, status_badge, surface_card};
