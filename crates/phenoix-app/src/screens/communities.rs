@@ -132,7 +132,7 @@ impl PhoinexApp {
             let mut cancel = false;
             let mut open = true;
             egui::Window::new("Remove community bookmark")
-                .id(egui::Id::new("remove-community-bookmark-confirmation"))
+                .id(egui::Id::unique("remove-community-bookmark-confirmation"))
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
