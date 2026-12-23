@@ -7,7 +7,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, redesign/complete-ui-revamp]
+    branches: [main, redesign/phoinex-ui-overhaul]
   pull_request:
     branches: [main]
 
@@ -36,6 +36,9 @@ jobs:
 
       - name: Test all workspace crates
         run: cargo test --workspace --locked
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Build release executable
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
