@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 
-//! DPAPI is called only through phenoix-win32. The vault is for user-owned secrets such as
-//! private-server bookmark links, never Roblox login cookies or session tokens.
+//! DPAPI is called only through phenoix-win32. The vault may store explicitly authorised
+//! Roblox OAuth refresh tokens or user-owned private bookmark links. Never store passwords,
+//! browser cookies, .ROBLOSECURITY or Roblox Player session cookies.
 
 use std::fmt;
 use thiserror::Error;

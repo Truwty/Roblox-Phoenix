@@ -12,7 +12,7 @@ This document is the normative design for the Windows release. The current sourc
 
 ### Non-negotiable Roblox boundary
 
-Phoinex never modifies the Roblox installation, client files, client memory, client process code, rendering pipeline, security settings, or internal feature flags. It does not inject DLLs, manually map modules, hook Roblox APIs, inspect game memory, spoof a debugger/VM, install a driver, or evade Hyperion/Byfron. It does not collect Roblox cookies or session tokens.
+Phoinex never modifies the Roblox installation, client files, client memory, client process code, rendering pipeline, security settings, or internal feature flags. It does not inject DLLs, manually map modules, hook Roblox APIs, inspect game memory, spoof a debugger/VM, install a driver, or evade Hyperion/Byfron. Optional account linking uses Roblox's official OAuth 2.0 authorization-code flow with PKCE and only the openid/profile identity scopes. It never reads passwords, browser cookies or .ROBLOSECURITY. OAuth access tokens are short-lived and memory-only; the rotating OAuth refresh token is stored only in the current-user DPAPI vault.
 
 Roblox's published third-party-program guidance disallows changing the Roblox app, its files or memory, including replacing images, sounds, fonts, cursors or themes. That rules out the literal client-side implementation of texture swaps, internal FFlag writes and ReShade injection. Phoinex retains equivalents only when they operate on Phoinex UI assets, user-owned exported screenshots, documented settings, or separate Windows APIs. See SECURITY.md.
 
@@ -171,21 +171,21 @@ AccountProfile is local metadata only:
 - preferred_region: optional RegionCode
 - default_mod_profile_id: optional ProfileId
 - last_played_at_unix: optional i64
-- auth_state: NotLinked, ManualVerificationRequired, Unknown
+- auth_state: NotLinked, ManualVerificationRequired, Linked { linked_at_unix }, Unknown
 
-The requested Valid, ExpiringSoon, Invalidated and HTTP-429 token-health states are intentionally not implemented: Phoinex holds no Roblox session tokens and must not simulate credential validation. A selected profile is a Phoinex preference label, not proof that the official Roblox client is signed into that identity.
+OAuth-linked profiles are verified from Roblox's official /userinfo response. The OAuth refresh token is stored separately using current-user DPAPI and is rotated when the user explicitly refreshes the link. This link status is not the same as the separate login session used by the official Roblox Player; a selected Phoinex profile never claims to switch that client.
 
 ### Switching UX
 
 - Ctrl+K opens a command palette for local profile metadata.
-- Tray lists profile labels and can open the official Roblox sign-in/account page for manual switching.
+- The Accounts page links identities using Roblox OAuth 2.0 authorization code + PKCE, a loopback localhost callback, and only openid/profile scopes. The user can refresh or remove a link; the latter deletes its DPAPI refresh token.
 - Guarded profiles require confirmation before activating non-default companions or OS settings.
 - Place re-open uses a validated public place URL only. Phoinex does not scrape the active client for JobId/private-server codes or automate session transfer.
 - Health checks are user-initiated and use documented public endpoints or the official browser/client flow only.
 
 ### Vault
 
-Use current-user Windows DPAPI (CryptProtectData/CryptUnprotectData) through phenoix-win32, with purpose entropy b"RobloxPhoinex::Vault::v1". Do not use machine scope. Store encrypted user-owned values such as private-server bookmark URLs; never Roblox auth cookies, browser cookies, passwords or session tokens.
+Use current-user Windows DPAPI (CryptProtectData/CryptUnprotectData) through phenoix-win32, with purpose entropy b"RobloxPhoinex::Vault::v1". Do not use machine scope. Store only explicitly authorised OAuth refresh tokens and user-owned values such as private-server bookmark URLs; never passwords, browser cookies, .ROBLOSECURITY or Roblox Player session cookies. OAuth access tokens and authorization codes remain memory-only.
 
 SecretBox owns Zeroizing<Vec<u8>>, exposes bytes only through an explicit borrow, and implements Debug as SecretBox([REDACTED]). Plaintext is never logged, serialised, copied to clipboard automatically, or written to crash dumps. DPAPI failure is a hard failure; never fall back to plaintext.
 

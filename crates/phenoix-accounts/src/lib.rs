@@ -3,7 +3,7 @@
 //! Persistent, metadata-only Roblox account profiles.
 //! Roblox passwords, cookies, access tokens and session state are never read or stored.
 
-use phenoix_core::AccountProfile;
+use phenoix_core::{AccountProfile, AuthState};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -146,6 +146,75 @@ impl AccountStore {
             self.document.active_profile_id = Some(id);
         }
         self.persist()?;
+        Ok(id)
+    }
+
+    /// Links identity claims returned by Roblox's official OAuth userinfo endpoint.
+    /// This persists profile metadata only; the OAuth refresh token is stored separately via DPAPI.
+    pub fn link_verified_profile(
+        &mut self,
+        username: &str,
+        display_name: &str,
+        user_id: u64,
+    ) -> Result<Uuid, AccountStoreError> {
+        let username = username.trim();
+        let display_name = display_name.trim();
+        let valid_username = (3..=20).contains(&username.len())
+            && username
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+        let valid_display = !display_name.is_empty()
+            && display_name.chars().count() <= 32
+            && !display_name.chars().any(char::is_control);
+        if !valid_username || !valid_display || user_id == 0 {
+            return Err(AccountStoreError::InvalidProfile);
+        }
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
+        let existing_id = self
+            .document
+            .profiles
+            .values()
+            .find(|profile| profile.user_id == user_id)
+            .map(|profile| profile.id);
+        let previous_profile = existing_id.and_then(|id| self.document.profiles.get(&id).cloned());
+        let previous_active = self.document.active_profile_id;
+        let id = if let Some(id) = existing_id {
+            let profile = self
+                .document
+                .profiles
+                .get_mut(&id)
+                .expect("profile was found");
+            profile.username = username.to_owned();
+            profile.display_name = display_name.to_owned();
+            profile.auth_state = AuthState::Linked {
+                linked_at_unix: now,
+            };
+            id
+        } else {
+            let mut profile =
+                AccountProfile::new(username.to_owned(), display_name.to_owned(), user_id);
+            profile.auth_state = AuthState::Linked {
+                linked_at_unix: now,
+            };
+            let id = profile.id;
+            self.document.profiles.insert(id, profile);
+            id
+        };
+
+        self.document.active_profile_id = Some(id);
+        if let Err(error) = self.persist() {
+            if let Some(previous_profile) = previous_profile {
+                self.document.profiles.insert(id, previous_profile);
+            } else {
+                self.document.profiles.remove(&id);
+            }
+            self.document.active_profile_id = previous_active;
+            return Err(error);
+        }
         Ok(id)
     }
 
@@ -1575,5 +1644,76 @@ mod recent_launch_and_community_bookmark_tests {
         assert!(validate_community_bookmark_url("https://example.com/community").is_err());
         assert!(validate_community_bookmark_url("https://user:pass@discord.gg/example").is_err());
         assert!(validate_community_bookmark_url("https://discord.gg/example?track=1").is_err());
+    }
+}
+
+#[cfg(test)]
+mod account_link_tests {
+    use super::*;
+
+    fn temp_path() -> PathBuf {
+        std::env::temp_dir().join(format!("phenoix-oauth-account-{}.json", Uuid::now_v7()))
+    }
+
+    #[test]
+    fn verified_roblox_identity_is_saved_and_restored() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        let id = store
+            .link_verified_profile("Truwty", "Truwty", 123_456_789)
+            .expect("link verified profile");
+
+        let profile = store.get(id).expect("linked profile");
+        assert_eq!(profile.username, "Truwty");
+        assert_eq!(profile.display_name, "Truwty");
+        assert_eq!(profile.user_id, 123_456_789);
+        assert!(matches!(&profile.auth_state, AuthState::Linked { .. }));
+        assert_eq!(store.active_profile_id(), Some(id));
+
+        drop(store);
+        let reopened = AccountStore::open(&path).expect("reopen account store");
+        let restored = reopened.get(id).expect("restored profile");
+        assert_eq!(restored.user_id, 123_456_789);
+        assert!(matches!(&restored.auth_state, AuthState::Linked { .. }));
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn linking_the_same_roblox_user_updates_the_existing_profile() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        let first = store
+            .link_verified_profile("OldName", "Old Display", 987_654_321)
+            .expect("initial link");
+        let second = store
+            .link_verified_profile("NewName", "New Display", 987_654_321)
+            .expect("refresh identity");
+
+        assert_eq!(first, second);
+        assert_eq!(store.list().len(), 1);
+        let profile = store.get(first).expect("updated profile");
+        assert_eq!(profile.username, "NewName");
+        assert_eq!(profile.display_name, "New Display");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn verified_identity_rejects_invalid_claims() {
+        let path = temp_path();
+        let mut store = AccountStore::open(&path).expect("open account store");
+        assert!(matches!(
+            store.link_verified_profile("a", "Display", 123),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(matches!(
+            store.link_verified_profile("ValidName", "Bad\nDisplay", 123),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(matches!(
+            store.link_verified_profile("ValidName", "Display", 0),
+            Err(AccountStoreError::InvalidProfile)
+        ));
+        assert!(store.list().is_empty());
+        let _ = fs::remove_file(&path);
     }
 }

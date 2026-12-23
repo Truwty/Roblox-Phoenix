@@ -4,11 +4,11 @@
 
 use eframe::egui::{self, Color32, RichText, Stroke};
 
-const SURFACE: Color32 = Color32::from_rgb(22, 23, 27);
-const BORDER: Color32 = Color32::from_rgb(48, 49, 55);
+const SURFACE: Color32 = Color32::from_rgb(22, 17, 14);
+const BORDER: Color32 = Color32::from_rgb(64, 43, 29);
 const GOLD: Color32 = Color32::from_rgb(246, 181, 73);
-const MUTED: Color32 = Color32::from_rgb(157, 158, 165);
-const TEXT: Color32 = Color32::from_rgb(246, 244, 238);
+const MUTED: Color32 = Color32::from_rgb(169, 151, 132);
+const TEXT: Color32 = Color32::from_rgb(248, 241, 229);
 
 pub fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
@@ -59,7 +59,8 @@ pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
         )
         .fill(GOLD)
         .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
-        .corner_radius(egui::CornerRadius::same(9)),
+        .corner_radius(egui::CornerRadius::same(8))
+        .min_size(egui::vec2(0.0, 36.0)),
     )
     .clicked()
 }

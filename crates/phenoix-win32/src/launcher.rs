@@ -27,6 +27,8 @@ pub enum UriLaunchError {
 fn is_supported_uri(uri: &str) -> bool {
     if uri == "roblox-player:1+launchmode:app"
         || uri.starts_with("https://www.roblox.com/")
+        || (uri.starts_with("https://apis.roblox.com/oauth/v1/authorize?")
+            && !uri.chars().any(char::is_control))
         || uri == "ms-settings:apps-volume"
     {
         return true;
@@ -122,6 +124,15 @@ mod tests {
         assert!(is_supported_uri("roblox://placeId=1818"));
         assert!(is_supported_uri("roblox-player:1+launchmode:app"));
         assert!(is_supported_uri("https://www.roblox.com/games/1818"));
+        assert!(is_supported_uri(
+            "https://apis.roblox.com/oauth/v1/authorize?client_id=123&state=abc"
+        ));
+        assert!(!is_supported_uri(
+            "https://apis.roblox.com/oauth/v1/token?client_id=123"
+        ));
+        assert!(!is_supported_uri(
+            "https://apis.roblox.com.evil.example/oauth/v1/authorize?client_id=123"
+        ));
         assert!(!is_supported_uri("roblox://placeId=1818.evil"));
         assert!(!is_supported_uri("https://www.roblox.com.evil.example/"));
         assert!(!is_supported_uri("file:///C:/Windows/win.ini"));

@@ -6,7 +6,7 @@ use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, TextEdit};
 use phenoix_accounts::{
     AccountStore, CommunityBookmarkStore, ConfigProfileStore, ConfigScope, LaunchProfileStore,
 };
-use phenoix_core::AccountProfile;
+use phenoix_core::{AccountProfile, AuthState};
 use phenoix_diag::export::{ExportText, build_redacted_zip};
 #[cfg(windows)]
 use phenoix_ipc::BrokerCommand;
@@ -25,6 +25,7 @@ use tracing_subscriber::EnvFilter;
 
 mod navigation;
 mod roblox_catalog;
+mod roblox_oauth;
 mod ui;
 
 use navigation::Section;
@@ -71,6 +72,7 @@ const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
 const MAX_SCREENSHOT_FILES: usize = 500;
 
 const CONFIG_SHARE_CODE_PREFIX: &str = "PHOINEXCFG1:";
+const DEFAULT_ROBLOX_OAUTH_CLIENT_ID: &str = "7320018700591496828";
 const MAX_CONFIG_SHARE_BYTES: usize = 64 * 1024;
 fn encode_config_share_code(
     feature_id: &str,
@@ -322,6 +324,10 @@ struct PhoinexApp {
     username: String,
     display_name: String,
     user_id: String,
+    roblox_oauth_client_id: String,
+    oauth_sender: Sender<Result<roblox_oauth::RobloxIdentity, String>>,
+    oauth_receiver: Receiver<Result<roblox_oauth::RobloxIdentity, String>>,
+    oauth_login_pending: bool,
     place_id: String,
     screenshot_dir: String,
     status: String,
@@ -433,7 +439,7 @@ impl PhoinexApp {
                 false,
             ),
             Ok(_) => (
-                "Ready. Roblox sign-in remains in the official client.".to_owned(),
+                "Ready. Link your Roblox identity with official OAuth.".to_owned(),
                 false,
             ),
             Err(error) => (format!("Pack recovery needs attention: {error}"), true),
@@ -475,6 +481,13 @@ impl PhoinexApp {
             .unwrap_or_else(|| default_screenshot_dir.to_string_lossy().into_owned());
 
         let (catalog_sender, catalog_receiver) = mpsc::channel();
+        let roblox_oauth_client_id =
+            fs::read_to_string(data_dir.join("roblox-oauth-client-id.txt"))
+                .ok()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| DEFAULT_ROBLOX_OAUTH_CLIENT_ID.to_owned());
+        let (oauth_sender, oauth_receiver) = mpsc::channel();
 
         Self {
             section: Section::Home,
@@ -489,6 +502,10 @@ impl PhoinexApp {
             username: String::new(),
             display_name: String::new(),
             user_id: String::new(),
+            roblox_oauth_client_id,
+            oauth_sender,
+            oauth_receiver,
+            oauth_login_pending: false,
             place_id: String::new(),
             screenshot_dir,
             status: startup_status,
@@ -1159,6 +1176,102 @@ impl PhoinexApp {
         }
     }
 
+    fn save_roblox_oauth_client_id(&mut self) {
+        let client_id = self.roblox_oauth_client_id.trim();
+        if !roblox_oauth::validate_client_id(client_id) {
+            self.set_status("Enter a valid numeric Roblox OAuth Client ID.", true);
+            return;
+        }
+        match fs::write(self.data_dir.join("roblox-oauth-client-id.txt"), client_id) {
+            Ok(()) => {
+                self.roblox_oauth_client_id = client_id.to_owned();
+                self.set_status("Roblox OAuth Client ID saved on this PC.", false);
+            }
+            Err(_) => self.set_status("Could not save the Roblox OAuth Client ID.", true),
+        }
+    }
+
+    fn start_roblox_login(&mut self) {
+        let client_id = self.roblox_oauth_client_id.trim().to_owned();
+        match roblox_oauth::begin_login(client_id, self.oauth_sender.clone()) {
+            Ok(()) => {
+                self.oauth_login_pending = true;
+                self.set_status("Opening the official Roblox sign-in page…", false);
+            }
+            Err(error) => self.set_status(error, true),
+        }
+    }
+
+    fn refresh_roblox_link(&mut self, user_id: u64) {
+        let client_id = self.roblox_oauth_client_id.trim().to_owned();
+        if !roblox_oauth::validate_client_id(&client_id) {
+            self.set_status(
+                "Save the Roblox OAuth Client ID before refreshing links.",
+                true,
+            );
+            return;
+        }
+        let refresh_token = match roblox_oauth::load_refresh_token(&self.data_dir, user_id) {
+            Ok(token) => token,
+            Err(error) => {
+                self.set_status(error, true);
+                return;
+            }
+        };
+        match roblox_oauth::begin_refresh(
+            client_id,
+            self.data_dir.clone(),
+            user_id,
+            refresh_token,
+            self.oauth_sender.clone(),
+        ) {
+            Ok(()) => {
+                self.oauth_login_pending = true;
+                self.set_status("Checking the saved Roblox account link…", false);
+            }
+            Err(error) => self.set_status(error, true),
+        }
+    }
+
+    fn collect_roblox_oauth_result(&mut self) {
+        let result = match self.oauth_receiver.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty | TryRecvError::Disconnected) => return,
+        };
+        self.oauth_login_pending = false;
+        match result {
+            Err(error) => self.set_status(error, true),
+            Ok(identity) => {
+                let user_id = identity.user_id;
+                let username = identity.username.clone();
+                if let Err(error) = roblox_oauth::store_refresh_token(
+                    &self.data_dir,
+                    user_id,
+                    &identity.refresh_token,
+                ) {
+                    self.set_status(error, true);
+                    return;
+                }
+                let link_result = self.accounts.as_mut().ok_or_else(|| {
+                    "Account storage is unavailable. Your sign-in was not saved.".to_owned()
+                }).and_then(|store| {
+                    store.link_verified_profile(
+                        &identity.username,
+                        &identity.display_name,
+                        identity.user_id,
+                    ).map_err(|error| format!("Roblox sign-in succeeded, but the account could not be saved: {error}"))
+                });
+                match link_result {
+                    Ok(_) => self.set_status(
+                        format!("Roblox account @{username} is now linked to Phoinex."),
+                        false,
+                    ),
+                    Err(error) => self.set_status(error, true),
+                }
+            }
+        }
+    }
+
     fn activate_account(&mut self, id: uuid::Uuid) {
         match self.accounts.as_mut().map(|store| store.set_active(id)) {
             Some(Ok(())) => self.set_status(
@@ -1171,8 +1284,22 @@ impl PhoinexApp {
     }
 
     fn remove_account(&mut self, id: uuid::Uuid) {
+        let user_id = self
+            .accounts
+            .as_ref()
+            .and_then(|store| store.get(id))
+            .map(|profile| profile.user_id);
+        if let Some(user_id) = user_id {
+            if let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id) {
+                self.set_status(error, true);
+                return;
+            }
+        }
         match self.accounts.as_mut().map(|store| store.remove(id)) {
-            Some(Ok(_)) => self.set_status("Profile deleted from this device.", false),
+            Some(Ok(_)) => self.set_status(
+                "Account profile and saved OAuth link removed from this device.",
+                false,
+            ),
             Some(Err(error)) => self.set_status(error.to_string(), true),
             None => self.set_status("Account storage is unavailable.", true),
         }
@@ -2596,7 +2723,7 @@ impl PhoinexApp {
                                 );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                                if ui.button("Open Players").clicked() {
+                                if ui.button("Open Accounts").clicked() {
                                     self.section = Section::Accounts;
                                     self.search_query.clear();
                                 }
@@ -2643,7 +2770,7 @@ impl PhoinexApp {
         for (section, label) in [
             (Section::Home, "Launchpad"),
             (Section::Profiles, "Games"),
-            (Section::Accounts, "Players"),
+            (Section::Accounts, "Accounts"),
             (Section::Communities, "Communities"),
             (Section::Marketplace, "Marketplace"),
             (Section::Chat, "Chat"),
@@ -2680,7 +2807,11 @@ impl PhoinexApp {
             .map(LaunchProfileStore::list)
             .unwrap_or_default();
         let local_profiles = self.profiles();
-        let profile_count = local_profiles.len().to_string();
+        let linked_count = local_profiles
+            .iter()
+            .filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. }))
+            .count();
+        let profile_count = linked_count.to_string();
         let game_count = saved_games.len().to_string();
         let hero_logo = self.brand_texture.clone();
         let discovery_context = ui.ctx().clone();
@@ -2759,6 +2890,13 @@ impl PhoinexApp {
                                             self.section = Section::Profiles;
                                             self.selected_game_id = None;
                                         }
+                                        if actions.button(if linked_count == 0 {
+                                            "Connect Roblox"
+                                        } else {
+                                            "Manage accounts"
+                                        }).clicked() {
+                                            self.section = Section::Accounts;
+                                        }
                                     });
                                 });
                                 hero.with_layout(
@@ -2789,9 +2927,9 @@ impl PhoinexApp {
                     main.horizontal(|stats| {
                         metric_card(
                             stats,
-                            "LOCAL PROFILES",
+                            "LINKED ACCOUNTS",
                             &profile_count,
-                            "Saved on this PC",
+                            "Verified with Roblox",
                         );
                         metric_card(
                             stats,
@@ -2811,7 +2949,7 @@ impl PhoinexApp {
                     main.add_space(20.0);
                     main.horizontal(|heading| {
                         heading.label(
-                            RichText::new("TRENDING ON ROBLOX")
+                            RichText::new("TRENDING EXPERIENCES")
                                 .small()
                                 .strong()
                                 .color(Color32::from_rgb(246, 179, 69)),
@@ -2853,17 +2991,17 @@ impl PhoinexApp {
                                     .corner_radius(egui::CornerRadius::same(10))
                                     .inner_margin(9.0)
                                     .show(cards, |card| {
-                                        card.set_min_width(190.0);
-                                        card.set_max_width(218.0);
-                                        card.set_min_height(128.0);
+                                        card.set_min_width(206.0);
+                                        card.set_max_width(232.0);
+                                        card.set_min_height(142.0);
                                         if let Some(texture) = discovery_images.get(&game.universe_id) {
                                             card.add(egui::Image::new((
                                                 texture.id(),
-                                                egui::vec2(190.0, 76.0),
+                                                egui::vec2(206.0, 84.0),
                                             )));
                                         } else {
                                             let (rect, _) = card.allocate_exact_size(
-                                                egui::vec2(190.0, 76.0),
+                                                egui::vec2(206.0, 84.0),
                                                 egui::Sense::hover(),
                                             );
                                             card.painter().rect_filled(
@@ -3048,20 +3186,32 @@ impl PhoinexApp {
                                         .monospace()
                                         .color(Color32::from_rgb(169, 151, 132)),
                                 );
+                                let (account_state, account_color) =
+                                    if matches!(&profile.auth_state, AuthState::Linked { .. }) {
+                                        ("● LINKED WITH ROBLOX", Color32::from_rgb(137, 184, 128))
+                                    } else {
+                                        ("○ LOCAL PROFILE ONLY", Color32::from_rgb(169, 151, 132))
+                                    };
+                                panel.label(
+                                    RichText::new(account_state)
+                                        .small()
+                                        .strong()
+                                        .color(account_color),
+                                );
                             } else {
                                 panel.label(
-                                    RichText::new("Set up a local profile")
+                                    RichText::new("Connect your Roblox account")
                                         .strong()
                                         .color(Color32::from_rgb(248, 241, 229)),
                                 );
                                 panel.label(
-                                    RichText::new("Store a display label on this PC. Sign-in stays in Roblox.")
+                                    RichText::new("Link your identity securely using Roblox's official sign-in.")
                                         .small()
                                         .color(Color32::from_rgb(169, 151, 132)),
                                 );
                             }
                             panel.add_space(10.0);
-                            if panel.button("Manage profile").clicked() {
+                            if panel.button("Manage accounts").clicked() {
                                 self.section = Section::Accounts;
                             }
                         });
@@ -3180,7 +3330,7 @@ impl PhoinexApp {
                             );
                             for (section, label) in [
                                 (Section::Profiles, "Games library"),
-                                (Section::Accounts, "Player profiles"),
+                                (Section::Accounts, "Roblox accounts"),
                                 (Section::Modules, "Feature library"),
                                 (Section::Screenshots, "Screenshot Vault"),
                             ] {
@@ -3196,59 +3346,105 @@ impl PhoinexApp {
     }
 
     fn render_accounts(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Account profiles").size(24.0).strong());
-        ui.label(RichText::new("Save public identity details as local labels. No Roblox password, cookie, authentication token or login session is stored.").color(Color32::from_rgb(169, 151, 132)));
+        let gold = Color32::from_rgb(246, 179, 69);
+        let orange = Color32::from_rgb(237, 111, 38);
+        let text = Color32::from_rgb(248, 241, 229);
+        let muted = Color32::from_rgb(169, 151, 132);
+        let surface = Color32::from_rgb(22, 17, 14);
+        let border = Color32::from_rgb(66, 43, 29);
+
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("ROBLOX IDENTITY").small().strong().color(gold));
+                ui.label(RichText::new("Your accounts").size(28.0).strong().color(text));
+                ui.label(
+                    RichText::new("Connect Roblox securely, manage linked identities and switch your Phoinex profile.")
+                        .color(muted),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if self.oauth_login_pending {
+                    ui.spinner();
+                    ui.label(RichText::new("WAITING FOR ROBLOX").small().strong().color(gold));
+                } else {
+                    ui.label(RichText::new("OFFICIAL OAUTH").small().strong().color(muted));
+                }
+            });
+        });
         ui.add_space(16.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(16.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("ADD A PROFILE")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label("Username");
-                        ui.add_sized(
-                            [220.0, 34.0],
-                            TextEdit::singleline(&mut self.username).hint_text("Roblox username"),
+            .fill(Color32::from_rgb(34, 20, 13))
+            .stroke(Stroke::new(1.2, Color32::from_rgb(137, 76, 34)))
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(20))
+            .show(ui, |hero| {
+                hero.horizontal(|hero| {
+                    hero.vertical(|copy| {
+                        copy.label(RichText::new("ROBLOX ACCOUNT LINKING").small().strong().color(gold));
+                        copy.add_space(6.0);
+                        copy.label(
+                            RichText::new("Sign in with Roblox.")
+                                .size(26.0)
+                                .strong()
+                                .color(text),
+                        );
+                        copy.label(
+                            RichText::new("Authorise Phoinex through Roblox's own sign-in and consent screen.")
+                                .color(Color32::from_rgb(211, 183, 151)),
+                        );
+                        copy.add_space(12.0);
+                        copy.add_enabled_ui(
+                            !self.oauth_login_pending
+                                && roblox_oauth::validate_client_id(&self.roblox_oauth_client_id),
+                            |actions| {
+                            if primary_button(actions, "Continue with Roblox") {
+                                self.start_roblox_login();
+                            }
+                        });
+                        copy.add_space(5.0);
+                        copy.label(
+                            RichText::new("No password entry, browser-cookie access or .ROBLOSECURITY handling.")
+                                .small()
+                                .color(Color32::from_rgb(194, 166, 140)),
                         );
                     });
-                    ui.vertical(|ui| {
-                        ui.label("Display name");
-                        ui.add_sized(
-                            [220.0, 34.0],
-                            TextEdit::singleline(&mut self.display_name).hint_text("Display name"),
-                        );
-                    });
-                    ui.vertical(|ui| {
-                        ui.label("User ID");
-                        ui.add_sized(
-                            [180.0, 34.0],
-                            TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"),
+                    hero.with_layout(Layout::right_to_left(Align::Center), |art| {
+                        art.label(
+                            RichText::new("R")
+                                .size(76.0)
+                                .strong()
+                                .color(orange),
                         );
                     });
                 });
-                ui.add_space(10.0);
-                if primary_button(ui, "Save local profile") {
-                    self.add_account();
-                }
             });
 
-        ui.add_space(18.0);
-        ui.label(
-            RichText::new("SAVED PROFILES")
-                .small()
-                .strong()
-                .color(Color32::from_rgb(169, 151, 132)),
-        );
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new("LINKED ACCOUNTS")
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
+                ui.label(RichText::new("Saved on this PC").strong().color(text));
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let linked_count = self
+                    .profiles()
+                    .iter()
+                    .filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. }))
+                    .count();
+                ui.label(
+                    RichText::new(format!("{linked_count} LINKED"))
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
+            });
+        });
         ui.add_space(8.0);
 
         let profiles = self.profiles();
@@ -3259,48 +3455,207 @@ impl PhoinexApp {
         if profiles.is_empty() {
             empty_panel(
                 ui,
-                "No profiles saved yet",
-                "Add a profile above. Phoinex only stores the values you enter.",
+                "No Roblox accounts linked",
+                "Continue with Roblox above to add your first account. Your identity is verified through the official OAuth user-info endpoint.",
             );
         }
+
         for profile in profiles {
+            let linked = matches!(&profile.auth_state, AuthState::Linked { .. });
             egui::Frame::new()
-                .fill(Color32::from_rgb(22, 18, 16))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-                .corner_radius(egui::CornerRadius::same(7))
-                .inner_margin(12.0)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(&profile.display_name).strong().size(16.0));
-                            ui.label(
+                .fill(surface)
+                .stroke(Stroke::new(
+                    1.0,
+                    if active_id == Some(profile.id) {
+                        orange
+                    } else {
+                        border
+                    },
+                ))
+                .corner_radius(egui::CornerRadius::same(10))
+                .inner_margin(14.0)
+                .show(ui, |card| {
+                    card.horizontal(|card| {
+                        card.allocate_ui(egui::vec2(42.0, 42.0), |avatar| {
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(54, 32, 20))
+                                .corner_radius(egui::CornerRadius::same(21))
+                                .inner_margin(7.0)
+                                .show(avatar, |avatar| {
+                                    avatar.centered_and_justified(|avatar| {
+                                        avatar.label(
+                                            RichText::new(
+                                                profile
+                                                    .display_name
+                                                    .chars()
+                                                    .next()
+                                                    .unwrap_or('R')
+                                                    .to_uppercase()
+                                                    .to_string(),
+                                            )
+                                            .size(21.0)
+                                            .strong()
+                                            .color(gold),
+                                        );
+                                    });
+                                });
+                        });
+                        card.vertical(|details| {
+                            details.label(
+                                RichText::new(&profile.display_name)
+                                    .size(17.0)
+                                    .strong()
+                                    .color(text),
+                            );
+                            details.label(
                                 RichText::new(format!(
-                                    "@{} · ID {}",
+                                    "@{}  ·  {}",
                                     profile.username, profile.user_id
                                 ))
                                 .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .monospace()
+                                .color(muted),
                             );
+                            details.horizontal(|details| {
+                                details.label(
+                                    RichText::new(if linked {
+                                        "● LINKED WITH ROBLOX"
+                                    } else {
+                                        "○ LOCAL PROFILE ONLY"
+                                    })
+                                    .small()
+                                    .strong()
+                                    .color(if linked {
+                                        Color32::from_rgb(137, 184, 128)
+                                    } else {
+                                        muted
+                                    }),
+                                );
+                                if active_id == Some(profile.id) {
+                                    details.label(
+                                        RichText::new("ACTIVE IN PHOINEX")
+                                            .small()
+                                            .strong()
+                                            .color(gold),
+                                    );
+                                }
+                            });
                         });
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button("Delete").clicked() {
+                        card.with_layout(Layout::right_to_left(Align::Center), |actions| {
+                            if actions.button("Remove").clicked() {
                                 self.remove_account(profile.id);
                             }
-                            if active_id == Some(profile.id) {
-                                ui.label(
-                                    RichText::new("SELECTED")
-                                        .small()
-                                        .strong()
-                                        .color(Color32::from_rgb(246, 179, 69)),
-                                );
-                            } else if ui.button("Select").clicked() {
+                            if active_id != Some(profile.id) && actions.button("Switch").clicked() {
                                 self.activate_account(profile.id);
+                            }
+                            if linked
+                                && !self.oauth_login_pending
+                                && actions.button("Refresh link").clicked()
+                            {
+                                self.refresh_roblox_link(profile.user_id);
                             }
                         });
                     });
                 });
-            ui.add_space(6.0);
+            ui.add_space(7.0);
         }
+
+        ui.add_space(14.0);
+        egui::Frame::new()
+            .fill(surface)
+            .stroke(Stroke::new(1.0, border))
+            .corner_radius(egui::CornerRadius::same(10))
+            .inner_margin(15.0)
+            .show(ui, |settings| {
+                settings.label(RichText::new("ONE-TIME OAUTH SETUP").small().strong().color(gold));
+                settings.add_space(5.0);
+                settings.label(
+                    RichText::new("Create a private OAuth app in the Roblox Creator Dashboard. Select the Account Linking Tools category and the openid and profile scopes.")
+                        .color(text),
+                );
+                settings.hyperlink_to("Read Roblox OAuth app registration instructions", "https://create.roblox.com/docs/cloud/auth/oauth2-registration");
+                settings.add_space(9.0);
+                settings.label(RichText::new("CLIENT ID").small().strong().color(muted));
+                settings.horizontal(|settings| {
+                    settings.add_sized(
+                        [340.0, 36.0],
+                        TextEdit::singleline(&mut self.roblox_oauth_client_id)
+                            .hint_text("Numeric Roblox OAuth Client ID"),
+                    );
+                    if primary_button(settings, "Save Client ID") {
+                        self.save_roblox_oauth_client_id();
+                    }
+                });
+                settings.add_space(6.0);
+                settings.label(
+                    RichText::new("Register this exact redirect URL in the Roblox OAuth app:")
+                        .small()
+                        .color(muted),
+                );
+                settings.horizontal(|settings| {
+                    settings.label(RichText::new("http://localhost:53682/oauth/callback").monospace().color(text));
+                    if settings.small_button("Copy").clicked() {
+                        settings.ctx().copy_text("http://localhost:53682/oauth/callback".to_owned());
+                    }
+                });
+                settings.label(
+                    RichText::new("Only the public Client ID is saved here. Do not enter the app secret. Phoinex uses PKCE as a public desktop client.")
+                        .small()
+                        .color(muted),
+                );
+            });
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(18, 16, 14))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .corner_radius(egui::CornerRadius::same(9))
+            .inner_margin(12.0)
+            .show(ui, |note| {
+                note.label(RichText::new("IMPORTANT DISTINCTION").small().strong().color(gold));
+                note.label(
+                    RichText::new("This links your Roblox identity to Phoinex. It does not sign the separate Roblox Player app in or switch the account currently used by that game client.")
+                        .small()
+                        .color(muted),
+                );
+            });
+
+        ui.add_space(10.0);
+        ui.collapsing("Add a local-only profile (manual)", |ui| {
+            ui.label(
+                RichText::new("Use this only for a label that you do not want to authenticate.")
+                    .small()
+                    .color(muted),
+            );
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label("Username");
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.username).hint_text("Roblox username"),
+                    );
+                });
+                ui.vertical(|ui| {
+                    ui.label("Display name");
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.display_name).hint_text("Display name"),
+                    );
+                });
+                ui.vertical(|ui| {
+                    ui.label("User ID");
+                    ui.add_sized(
+                        [150.0, 34.0],
+                        TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"),
+                    );
+                });
+                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                    if primary_button(ui, "Save local profile") {
+                        self.add_account();
+                    }
+                });
+            });
+        });
     }
 
     fn render_screenshots(&mut self, ui: &mut egui::Ui) {
@@ -4346,15 +4701,18 @@ impl PhoinexApp {
                     .corner_radius(egui::CornerRadius::same(11))
                     .inner_margin(11.0)
                     .show(cards, |card| {
-                        card.set_min_width(250.0);
-                        card.set_max_width(286.0);
-                        card.set_min_height(170.0);
+                        card.set_min_width(270.0);
+                        card.set_max_width(310.0);
+                        card.set_min_height(184.0);
                         card.horizontal(|body| {
                             if let Some(texture) = image {
-                                body.add(egui::Image::new((texture.id(), egui::vec2(86.0, 86.0))));
+                                body.add(egui::Image::new((
+                                    texture.id(),
+                                    egui::vec2(104.0, 104.0),
+                                )));
                             } else {
                                 body.allocate_ui_with_layout(
-                                    egui::vec2(86.0, 86.0),
+                                    egui::vec2(104.0, 104.0),
                                     egui::Layout::top_down(Align::Center),
                                     |placeholder| {
                                         placeholder.label(
@@ -4377,7 +4735,7 @@ impl PhoinexApp {
                             }
 
                             body.vertical(|details| {
-                                details.set_min_width(145.0);
+                                details.set_min_width(150.0);
                                 details.label(
                                     RichText::new(&game.name)
                                         .strong()
@@ -4807,6 +5165,7 @@ impl PhoinexApp {
 impl eframe::App for PhoinexApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.collect_network_probe();
+        self.collect_roblox_oauth_result();
         self.collect_catalog_messages(ui.ctx());
         if self.brand_texture.is_none() {
             if let Ok(decoded) =
@@ -4827,14 +5186,14 @@ impl eframe::App for PhoinexApp {
         self.refresh_process_metrics();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
 
-        let bg = Color32::from_rgb(10, 11, 14);
-        let panel = Color32::from_rgb(19, 20, 24);
-        let border = Color32::from_rgb(45, 46, 52);
-        let text = Color32::from_rgb(246, 244, 238);
-        let muted = Color32::from_rgb(157, 158, 165);
+        let bg = Color32::from_rgb(9, 8, 8);
+        let panel = Color32::from_rgb(21, 16, 13);
+        let border = Color32::from_rgb(61, 40, 27);
+        let text = Color32::from_rgb(248, 241, 229);
+        let muted = Color32::from_rgb(169, 151, 132);
         let gold = Color32::from_rgb(246, 181, 73);
-        let orange = Color32::from_rgb(230, 111, 48);
-        let red = Color32::from_rgb(204, 69, 58);
+        let orange = Color32::from_rgb(237, 111, 38);
+        let red = Color32::from_rgb(196, 56, 39);
 
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = bg;
@@ -4849,6 +5208,9 @@ impl eframe::App for PhoinexApp {
         visuals.selection.bg_fill = Color32::from_rgb(112, 62, 26);
         visuals.selection.stroke.color = text;
         ui.ctx().set_visuals(visuals);
+        ui.spacing_mut().item_spacing = egui::vec2(10.0, 9.0);
+        ui.spacing_mut().button_padding = egui::vec2(12.0, 8.0);
+        ui.spacing_mut().interact_size.y = 36.0;
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
@@ -4929,7 +5291,7 @@ impl eframe::App for PhoinexApp {
                                     for (section, label, glyph) in [
                                         (Section::Home, "Launchpad", "⌂"),
                                         (Section::Profiles, "Games", "▣"),
-                                        (Section::Accounts, "Players", "◎"),
+                                        (Section::Accounts, "Accounts", "◎"),
                                         (Section::Communities, "Communities", "◈"),
                                         (Section::Marketplace, "Marketplace", "◇"),
                                         (Section::Chat, "Chat", "↗"),
@@ -5099,10 +5461,13 @@ impl eframe::App for PhoinexApp {
                                         {
                                             self.quick_actions_open = !self.quick_actions_open;
                                         }
-                                        let profile_label = self
-                                            .active_profile()
-                                            .map(|profile| profile.display_name)
-                                            .unwrap_or_else(|| "Set profile".to_owned());
+                                        let profile_label = self.active_profile().map(|profile| {
+                                            if matches!(&profile.auth_state, AuthState::Linked { .. }) {
+                                                format!("@{}", profile.username)
+                                            } else {
+                                                format!("{} · local", profile.display_name)
+                                            }
+                                        }).unwrap_or_else(|| "Link Roblox".to_owned());
                                         if bar
                                             .button(format!("◎ {profile_label}"))
                                             .clicked()

@@ -24,7 +24,7 @@ impl Section {
         match self {
             Self::Home => "Launchpad",
             Self::Profiles => "Games",
-            Self::Accounts => "Players",
+            Self::Accounts => "Accounts",
             Self::Communities => "Communities",
             Self::Marketplace => "Marketplace",
             Self::Chat => "Chat",

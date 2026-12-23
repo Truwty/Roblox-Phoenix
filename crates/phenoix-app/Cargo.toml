@@ -18,6 +18,8 @@ serde_json.workspace = true
 image.workspace = true
 ureq.workspace = true
 url.workspace = true
+sha2.workspace = true
+phenoix-vault = { path = "../phenoix-vault" }
 phenoix-core = { path = "../phenoix-core" }
 phenoix-accounts = { path = "../phenoix-accounts" }
 phenoix-mods = { path = "../phenoix-mods" }
