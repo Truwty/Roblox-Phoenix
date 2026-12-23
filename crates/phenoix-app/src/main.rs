@@ -2724,17 +2724,7 @@ impl eframe::App for PhoinexApp {
                                     });
                             }
 
-                            if self.section != Section::Home {
-                                content.add_space(15.0);
-                                content.label(
-                                    RichText::new(self.section.title())
-                                        .size(25.0)
-                                        .strong()
-                                        .color(text),
-                                );
-                            } else {
-                                content.add_space(14.0);
-                            }
+                            content.add_space(14.0);
 
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
