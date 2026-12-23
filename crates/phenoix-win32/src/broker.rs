@@ -104,7 +104,9 @@ pub enum BrokerError {
     UiStartupTimeout { timeout_seconds: u64 },
     #[error("dashboard worker failed to initialise: {message}")]
     UiWorkerStartupFailed { message: String },
-    #[error("an older Phoinex background process did not release its single-instance lock within {timeout_seconds} seconds")]
+    #[error(
+        "an older Phoinex background process did not release its single-instance lock within {timeout_seconds} seconds"
+    )]
     ExistingBrokerDidNotExit { timeout_seconds: u64 },
 }
 
