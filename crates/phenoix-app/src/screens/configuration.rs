@@ -296,9 +296,10 @@ impl PhoinexApp {
                 })
                 .unwrap_or("unknown");
 
+            let field_min_width = ui.available_width().min(260.0).max(160.0);
             surface_card(ui, |field| {
                 field.horizontal_wrapped(|field| {
-                    field.set_min_width(ui.available_width().min(260.0).max(160.0));
+                    field.set_min_width(field_min_width);
                     field.vertical(|copy| {
                         copy.label(
                             RichText::new(&label)
