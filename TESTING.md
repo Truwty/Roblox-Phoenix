@@ -6,7 +6,7 @@
 
 1. Start a 1.1.2 or 1.1.3 build and leave its tray broker resident. Close its dashboard so only the tray icon remains.
 2. Launch the 1.1.4 executable. Confirm it first requests Open/Focus from the existing broker, then waits for a dashboard window. If the old broker cannot display one, confirm it receives Exit and releases the single-instance mutex.
-3. Confirm 1.1.4 opens its own dashboard after the old broker exits, and that a second launch focuses the already-visible dashboard without creating another broker.
+3. Confirm IPC Focus returns without blocking the pipe listener, allowing the UI worker to authenticate its one-time nonce; then confirm 1.1.4 opens its dashboard and a second launch focuses the already-visible dashboard without creating another broker.
 4. Repeat with the old broker responding slowly, failing its pipe, and exiting unexpectedly. The new launch must either acquire the released mutex or show a visible timeout/error; it must never silently return to the system tray.
 5. Confirm tray Open, Park, and Exit still behave correctly after recovery, and that only the current broker owns the tray icon.
 

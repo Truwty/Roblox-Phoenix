@@ -70,6 +70,7 @@ const WINDOW_CLASS: &str = "RobloxPhenoixBrokerWindow";
 const WINDOW_TITLE: &str = "Roblox Phenoix Broker";
 const TRAY_ICON_ID: u32 = 1;
 const WM_TRAY_CALLBACK: u32 = WM_APP + 41;
+const WM_OPEN_DASHBOARD: u32 = WM_APP + 42;
 const COMMAND_OPEN: usize = 1001;
 const COMMAND_EXIT: usize = 1002;
 const ERROR_ALREADY_EXISTS_CODE: u32 = 183;
@@ -663,6 +664,21 @@ fn read_exact(handle: HANDLE, buffer: &mut [u8]) -> Result<(), BrokerError> {
     Ok(())
 }
 
+fn request_dashboard_open() -> Result<(), BrokerError> {
+    let hwnd = BROKER_HWND.load(Ordering::Acquire) as HWND;
+    if hwnd.is_null() {
+        return Err(BrokerError::Io(io::Error::other(
+            "The Phoinex broker window is not available for an Open request.",
+        )));
+    }
+    // The broker's UI thread owns eframe startup. Posting rather than opening the UI
+    // directly on the pipe worker keeps the pipe free for the UI child's nonce handshake.
+    if unsafe { PostMessageW(hwnd, WM_OPEN_DASHBOARD, 0, 0) } == 0 {
+        return Err(last_error("PostMessageW(open dashboard)"));
+    }
+    Ok(())
+}
+
 fn handle_request(
     state: &BrokerState,
     request: BrokerRequest,
@@ -673,8 +689,8 @@ fn handle_request(
     }
 
     let (ok, message) = match request.command {
-        BrokerCommand::Focus => match state.open_ui() {
-            Ok(()) => (true, "Phenoix window focused or started.".to_owned()),
+        BrokerCommand::Focus => match request_dashboard_open() {
+            Ok(()) => (true, "Dashboard open request queued.".to_owned()),
             Err(error) => (false, error.to_string()),
         },
         BrokerCommand::OpenPlace { place_id } if place_id > 0 => {
@@ -1069,6 +1085,14 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> isize {
     match message {
+        WM_OPEN_DASHBOARD => {
+            if let Some(state) = BROKER_STATE.get() {
+                // The calling process waits for the visible dashboard window and can
+                // recover the broker if startup fails; do not block the pipe thread here.
+                let _ = state.open_ui();
+            }
+            0
+        }
         WM_TRAY_CALLBACK => {
             match lparam as u32 {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
