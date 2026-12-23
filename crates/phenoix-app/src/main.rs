@@ -2801,7 +2801,7 @@ impl eframe::App for PhoinexApp {
 
         if self.command_palette_open {
             egui::Window::new("Phoinex command palette")
-                .id(egui::Id::new("phoinex-command-palette"))
+                .id(egui::Id::unique("phoinex-command-palette"))
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .collapsible(false)
                 .resizable(false)
@@ -2931,7 +2931,7 @@ impl eframe::App for PhoinexApp {
                 let message = self.status.clone();
                 let is_error = self.status_is_error;
                 let accent = if is_error { red } else { gold };
-                egui::Area::new(egui::Id::new("phoinex-local-toast"))
+                egui::Area::new(egui::Id::unique("phoinex-local-toast"))
                     .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -18.0))
                     .order(egui::Order::Foreground)
                     .interactable(false)
