@@ -143,11 +143,7 @@ pub fn sparkline_chart(ui: &mut egui::Ui, title: &str, values: &[f32], height: f
     let width = ui.available_width().max(180.0);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(
-        rect,
-        egui::CornerRadius::same(11),
-        theme::SURFACE_RAISED,
-    );
+    painter.rect_filled(rect, egui::CornerRadius::same(11), theme::SURFACE_RAISED);
     painter.text(
         rect.left_top() + egui::vec2(12.0, 8.0),
         egui::Align2::LEFT_TOP,
