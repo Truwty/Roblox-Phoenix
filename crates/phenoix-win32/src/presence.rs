@@ -88,10 +88,10 @@ impl DiscordPresenceSession {
                 _thread_bound: PhantomData,
             };
 
-            let mut mode = PIPE_NOWAIT;
+            let mode = PIPE_NOWAIT;
             // SAFETY: pipe is the owned client handle and has GENERIC_WRITE access.
             if unsafe {
-                SetNamedPipeHandleState(session.pipe, &mut mode, std::ptr::null(), std::ptr::null())
+                SetNamedPipeHandleState(session.pipe, &mode, std::ptr::null(), std::ptr::null())
             } == 0
             {
                 continue;
