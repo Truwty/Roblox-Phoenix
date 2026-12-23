@@ -113,8 +113,6 @@ impl PhoinexApp {
     }
 
     fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -212,12 +210,11 @@ impl PhoinexApp {
                         );
                     }
                 }
+            });
     }
 
 
     fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -247,12 +244,11 @@ impl PhoinexApp {
                 if let Some(path) = &self.effect_output {
                     ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
                 }
+            });
     }
 
 
     fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -295,12 +291,11 @@ impl PhoinexApp {
                         ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(169, 151, 132)));
                     }
                 }
+            });
     }
 
 
     fn render_network_helper(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -332,12 +327,11 @@ impl PhoinexApp {
                         });
                     }
                 }
+            });
     }
 
 
     fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -379,12 +373,11 @@ impl PhoinexApp {
                 if primary_button(ui, "Open Windows app volume settings") {
                     self.open_audio_settings();
                 }
+            });
     }
 
 
     fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
-
-        ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -420,11 +413,11 @@ impl PhoinexApp {
                         .small()
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
+            });
     }
 
 
     fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
-            });
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -509,6 +502,7 @@ impl PhoinexApp {
                         .small()
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
+            });
     }
 
 }
