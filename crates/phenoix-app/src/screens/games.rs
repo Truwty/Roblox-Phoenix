@@ -542,79 +542,75 @@ impl PhoinexApp {
                 "Add a name and a public Roblox place ID above. Your shortcuts stay on this device.",
             );
         } else {
+            let available_width = ui.available_width();
+            let columns = responsive_columns(available_width, 230.0, 12.0, 4);
+            let card_width = responsive_card_width(available_width, columns, 12.0);
             ui.horizontal_wrapped(|cards| {
                 for profile in profiles {
+                    let saved_icon = self.saved_game_images.get(&profile.place_id).cloned();
                     egui::Frame::new()
-                        .fill(Color32::from_rgb(23, 19, 17))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .fill(phenoix_ui::theme::SURFACE)
+                        .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                         .corner_radius(egui::CornerRadius::same(11))
-                        .inner_margin(12.0)
+                        .inner_margin(egui::Margin::same(10))
                         .show(cards, |card| {
-                            card.set_min_width(218.0);
-                            card.set_min_height(160.0);
-                            let saved_icon = self.saved_game_images.get(&profile.place_id).cloned();
-                            card.horizontal(|content| {
+                            let inner_width = (card_width - 20.0).max(160.0);
+                            card.set_min_width(inner_width);
+                            card.set_max_width(inner_width);
+                            card.set_min_height(216.0);
+                            card.vertical(|content| {
+                                let artwork_size = egui::vec2(inner_width, inner_width * 9.0 / 16.0);
                                 if let Some(texture) = saved_icon {
-                                    content.add(egui::Image::new((
-                                        texture.id(),
-                                        egui::vec2(70.0, 70.0),
-                                    )));
+                                    content.add(
+                                        egui::Image::new((texture.id(), artwork_size))
+                                            .fit_to_exact_size(artwork_size),
+                                    );
                                 } else {
-                                    content.allocate_ui_with_layout(
-                                        egui::vec2(70.0, 70.0),
-                                        egui::Layout::top_down(Align::Center),
-                                        |placeholder| {
-                                            placeholder.label(
-                                                RichText::new("ROBLOX")
-                                                    .small()
-                                                    .strong()
-                                                    .color(Color32::from_rgb(205, 146, 69)),
-                                            );
-                                            placeholder.label(
-                                                RichText::new("Artwork unavailable")
-                                                    .small()
-                                                    .color(Color32::from_rgb(133, 116, 100)),
-                                            );
-                                        },
+                                    let (rect, _) = content.allocate_exact_size(artwork_size, egui::Sense::hover());
+                                    content.painter().rect_filled(
+                                        rect,
+                                        egui::CornerRadius::same(7),
+                                        phenoix_ui::theme::SURFACE_RAISED,
+                                    );
+                                    content.painter().text(
+                                        rect.center(),
+                                        egui::Align2::CENTER_CENTER,
+                                        "Artwork unavailable",
+                                        egui::FontId::proportional(11.0),
+                                        phenoix_ui::theme::MUTED,
                                     );
                                 }
-                                content.vertical(|details| {
-                                    details.set_min_width(115.0);
-                                    details.label(
-                                        RichText::new(&profile.name)
-                                            .strong()
-                                            .color(Color32::from_rgb(248, 241, 229)),
-                                    );
-                                    details.label(
-                                        RichText::new(format!("PLACE {}", profile.place_id))
-                                            .small()
-                                            .monospace()
-                                            .color(Color32::from_rgb(169, 151, 132)),
-                                    );
-                                    details.label(
-                                        RichText::new(if active_id == Some(profile.id) {
-                                            "CURRENTLY SELECTED"
-                                        } else if profile.last_launched_at_unix > 0 {
-                                            "PLAYED BEFORE"
-                                        } else {
-                                            "SAVED"
-                                        })
+                                content.add_space(7.0);
+                                content.label(
+                                    RichText::new(&profile.name)
+                                        .strong()
+                                        .color(phenoix_ui::theme::TEXT),
+                                );
+                                content.label(
+                                    RichText::new(format!("PLACE {}", profile.place_id))
                                         .small()
-                                        .color(Color32::from_rgb(205, 146, 69)),
-                                    );
+                                        .monospace()
+                                        .color(phenoix_ui::theme::MUTED),
+                                );
+                                let state = if active_id == Some(profile.id) {
+                                    "CURRENTLY SELECTED"
+                                } else if profile.last_launched_at_unix > 0 {
+                                    "PLAYED BEFORE"
+                                } else {
+                                    "SAVED"
+                                };
+                                status_badge(content, state, phenoix_ui::theme::GOLD);
+                                content.add_space(5.0);
+                                content.horizontal_wrapped(|actions| {
+                                    if primary_button(actions, "Launch") {
+                                        self.launch_saved_profile(profile.id);
+                                    }
+                                    if secondary_button(actions, "Details") {
+                                        self.selected_game_id = Some(profile.id);
+                                    }
                                 });
                             });
-                            card.add_space(5.0);
-                            card.horizontal(|actions| {
-                                if primary_button(actions, "Launch") {
-                                    self.launch_saved_profile(profile.id);
-                                }
-                                if actions.small_button("Details").clicked() {
-                                    self.selected_game_id = Some(profile.id);
-                                }
-                            });
                         });
-                    cards.add_space(8.0);
                 }
             });
         }
