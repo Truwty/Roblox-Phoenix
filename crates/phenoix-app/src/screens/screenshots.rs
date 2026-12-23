@@ -74,8 +74,19 @@ impl PhoinexApp {
             .cloned()
             .collect::<Vec<_>>();
 
+        const PAGE_SIZE: usize = 48;
+        let result_count = entries.len();
+        let page_count = result_count.max(1).div_ceil(PAGE_SIZE);
+        self.screenshot_page = self.screenshot_page.min(page_count.saturating_sub(1));
+        let current_page = self.screenshot_page;
+        let page_entries = entries
+            .into_iter()
+            .skip(current_page * PAGE_SIZE)
+            .take(PAGE_SIZE)
+            .collect::<Vec<_>>();
+
         ui.add_space(12.0);
-        if entries.is_empty() {
+        if result_count == 0 {
             if self.screenshot_entries.is_empty() && self.screenshot_scan_error.is_none() {
                 empty_panel(
                     ui,
@@ -91,7 +102,7 @@ impl PhoinexApp {
             }
         } else if self.screenshot_grid_view {
             ui.horizontal_wrapped(|grid| {
-                for entry in entries {
+                for entry in page_entries {
                     let preview_texture = self
                         .screenshot_preview
                         .as_ref()
@@ -205,6 +216,29 @@ impl PhoinexApp {
                 });
                 ui.add_space(6.0);
             }
+        }
+
+        if result_count > PAGE_SIZE {
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|controls| {
+                if secondary_button(controls, "← Previous") && current_page > 0 {
+                    self.screenshot_page = current_page - 1;
+                }
+                controls.label(
+                    RichText::new(format!(
+                        "PAGE {} OF {} · {} MATCHES",
+                        current_page + 1,
+                        page_count,
+                        result_count
+                    ))
+                    .small()
+                    .strong()
+                    .color(phenoix_ui::theme::GOLD),
+                );
+                if secondary_button(controls, "Next →") && current_page + 1 < page_count {
+                    self.screenshot_page = current_page + 1;
+                }
+            });
         }
 
         if let Some(error) = &self.screenshot_preview_error {
