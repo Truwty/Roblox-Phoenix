@@ -34,7 +34,7 @@ use navigation::Section;
 use ui::sparkline;
 use ui::{
     danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card, page_header,
-    primary_button, secondary_button, section_label, sparkline_chart, status_badge, surface_card,
+    primary_button, secondary_button, section_label, status_badge, surface_card,
 };
 
 #[derive(Debug, Clone)]
