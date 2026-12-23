@@ -2449,8 +2449,7 @@ impl eframe::App for PhoinexApp {
                                         (Section::Profiles, "Games", "▣"),
                                         (Section::Accounts, "Accounts", "◎"),
                                         (Section::Communities, "Communities", "◈"),
-                                        (Section::Marketplace, "Marketplace", "◇"),
-                                        (Section::Chat, "Chat", "↗"),
+                                        (Section::Destinations, "Destinations", "↗"),
                                     ] {
                                         let selected = self.section == section;
                                         let button_label = if self.nav_expanded {
@@ -2648,8 +2647,7 @@ impl eframe::App for PhoinexApp {
                                                 (Section::Profiles, "Games"),
                                                 (Section::Accounts, "Players"),
                                                 (Section::Communities, "Communities"),
-                                                (Section::Marketplace, "Marketplace"),
-                                                (Section::Chat, "Chat"),
+                                                (Section::Destinations, "Destinations"),
                                                 (Section::Monitor, "Process monitor"),
                                                 (Section::Modules, "Feature library"),
                                                 (Section::Configuration, "Configurations"),
@@ -2709,10 +2707,7 @@ impl eframe::App for PhoinexApp {
                                             Section::Communities => {
                                                 self.render_communities(body)
                                             }
-                                            Section::Marketplace => {
-                                                self.render_marketplace(body)
-                                            }
-                                            Section::Chat => self.render_chat(body),
+                                            Section::Destinations => self.render_destinations(body),
                                             #[cfg(windows)]
                                             Section::Monitor => {
                                                 self.render_process_monitor(body)
@@ -2783,8 +2778,7 @@ impl eframe::App for PhoinexApp {
                         (Section::Screenshots, "Screenshot Vault", "Browse your screenshot folder"),
                         (Section::Diagnostics, "Diagnostics", "Export a redacted support bundle"),
                         (Section::Communities, "Communities", "Open support and saved destinations"),
-                        (Section::Marketplace, "Marketplace", "Open Roblox Marketplace"),
-                        (Section::Chat, "Chat", "Open Roblox Messages"),
+                        (Section::Destinations, "Destinations", "Open Roblox and community destinations"),
                         (Section::Settings, "Settings", "Application preferences and storage"),
                     ];
                     egui::ScrollArea::vertical().max_height(340.0).show(palette, |list| {
