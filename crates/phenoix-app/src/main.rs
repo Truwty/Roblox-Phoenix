@@ -480,10 +480,11 @@ impl PhoinexApp {
             .unwrap_or_else(|| default_screenshot_dir.to_string_lossy().into_owned());
 
         let (catalog_sender, catalog_receiver) = mpsc::channel();
-        let roblox_oauth_client_id = fs::read_to_string(data_dir.join("roblox-oauth-client-id.txt"))
-            .unwrap_or_default()
-            .trim()
-            .to_owned();
+        let roblox_oauth_client_id =
+            fs::read_to_string(data_dir.join("roblox-oauth-client-id.txt"))
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
         let (oauth_sender, oauth_receiver) = mpsc::channel();
 
         Self {
@@ -1202,7 +1203,10 @@ impl PhoinexApp {
     fn refresh_roblox_link(&mut self, user_id: u64) {
         let client_id = self.roblox_oauth_client_id.trim().to_owned();
         if !roblox_oauth::validate_client_id(&client_id) {
-            self.set_status("Save the Roblox OAuth Client ID before refreshing links.", true);
+            self.set_status(
+                "Save the Roblox OAuth Client ID before refreshing links.",
+                true,
+            );
             return;
         }
         let refresh_token = match roblox_oauth::load_refresh_token(&self.data_dir, user_id) {
@@ -1272,7 +1276,11 @@ impl PhoinexApp {
     }
 
     fn remove_account(&mut self, id: uuid::Uuid) {
-        let user_id = self.accounts.as_ref().and_then(|store| store.get(id)).map(|profile| profile.user_id);
+        let user_id = self
+            .accounts
+            .as_ref()
+            .and_then(|store| store.get(id))
+            .map(|profile| profile.user_id);
         if let Some(user_id) = user_id {
             if let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id) {
                 self.set_status(error, true);
@@ -1280,7 +1288,10 @@ impl PhoinexApp {
             }
         }
         match self.accounts.as_mut().map(|store| store.remove(id)) {
-            Some(Ok(_)) => self.set_status("Account profile and saved OAuth link removed from this device.", false),
+            Some(Ok(_)) => self.set_status(
+                "Account profile and saved OAuth link removed from this device.",
+                false,
+            ),
             Some(Err(error)) => self.set_status(error.to_string(), true),
             None => self.set_status("Account storage is unavailable.", true),
         }
@@ -3381,18 +3392,35 @@ impl PhoinexApp {
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("LINKED ACCOUNTS").small().strong().color(gold));
+                ui.label(
+                    RichText::new("LINKED ACCOUNTS")
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
                 ui.label(RichText::new("Saved on this PC").strong().color(text));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let linked_count = self.profiles().iter().filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. })).count();
-                ui.label(RichText::new(format!("{linked_count} LINKED")).small().strong().color(gold));
+                let linked_count = self
+                    .profiles()
+                    .iter()
+                    .filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. }))
+                    .count();
+                ui.label(
+                    RichText::new(format!("{linked_count} LINKED"))
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
             });
         });
         ui.add_space(8.0);
 
         let profiles = self.profiles();
-        let active_id = self.accounts.as_ref().and_then(AccountStore::active_profile_id);
+        let active_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
         if profiles.is_empty() {
             empty_panel(
                 ui,
@@ -3405,7 +3433,14 @@ impl PhoinexApp {
             let linked = matches!(&profile.auth_state, AuthState::Linked { .. });
             egui::Frame::new()
                 .fill(surface)
-                .stroke(Stroke::new(1.0, if active_id == Some(profile.id) { orange } else { border }))
+                .stroke(Stroke::new(
+                    1.0,
+                    if active_id == Some(profile.id) {
+                        orange
+                    } else {
+                        border
+                    },
+                ))
                 .corner_radius(egui::CornerRadius::same(10))
                 .inner_margin(14.0)
                 .show(ui, |card| {
@@ -3417,22 +3452,61 @@ impl PhoinexApp {
                                 .inner_margin(7.0)
                                 .show(avatar, |avatar| {
                                     avatar.centered_and_justified(|avatar| {
-                                        avatar.label(RichText::new(profile.display_name.chars().next().unwrap_or('R').to_uppercase().to_string()).size(21.0).strong().color(gold));
+                                        avatar.label(
+                                            RichText::new(
+                                                profile
+                                                    .display_name
+                                                    .chars()
+                                                    .next()
+                                                    .unwrap_or('R')
+                                                    .to_uppercase()
+                                                    .to_string(),
+                                            )
+                                            .size(21.0)
+                                            .strong()
+                                            .color(gold),
+                                        );
                                     });
                                 });
                         });
                         card.vertical(|details| {
-                            details.label(RichText::new(&profile.display_name).size(17.0).strong().color(text));
-                            details.label(RichText::new(format!("@{}  ·  {}", profile.username, profile.user_id)).small().monospace().color(muted));
+                            details.label(
+                                RichText::new(&profile.display_name)
+                                    .size(17.0)
+                                    .strong()
+                                    .color(text),
+                            );
+                            details.label(
+                                RichText::new(format!(
+                                    "@{}  ·  {}",
+                                    profile.username, profile.user_id
+                                ))
+                                .small()
+                                .monospace()
+                                .color(muted),
+                            );
                             details.horizontal(|details| {
                                 details.label(
-                                    RichText::new(if linked { "● LINKED WITH ROBLOX" } else { "○ LOCAL PROFILE ONLY" })
-                                        .small()
-                                        .strong()
-                                        .color(if linked { Color32::from_rgb(137, 184, 128) } else { muted }),
+                                    RichText::new(if linked {
+                                        "● LINKED WITH ROBLOX"
+                                    } else {
+                                        "○ LOCAL PROFILE ONLY"
+                                    })
+                                    .small()
+                                    .strong()
+                                    .color(if linked {
+                                        Color32::from_rgb(137, 184, 128)
+                                    } else {
+                                        muted
+                                    }),
                                 );
                                 if active_id == Some(profile.id) {
-                                    details.label(RichText::new("ACTIVE IN PHOINEX").small().strong().color(gold));
+                                    details.label(
+                                        RichText::new("ACTIVE IN PHOINEX")
+                                            .small()
+                                            .strong()
+                                            .color(gold),
+                                    );
                                 }
                             });
                         });
@@ -3443,7 +3517,10 @@ impl PhoinexApp {
                             if active_id != Some(profile.id) && actions.button("Switch").clicked() {
                                 self.activate_account(profile.id);
                             }
-                            if linked && !self.oauth_login_pending && actions.button("Refresh link").clicked() {
+                            if linked
+                                && !self.oauth_login_pending
+                                && actions.button("Refresh link").clicked()
+                            {
                                 self.refresh_roblox_link(profile.user_id);
                             }
                         });
@@ -3514,19 +3591,32 @@ impl PhoinexApp {
 
         ui.add_space(10.0);
         ui.collapsing("Add a local-only profile (manual)", |ui| {
-            ui.label(RichText::new("Use this only for a label that you do not want to authenticate.").small().color(muted));
+            ui.label(
+                RichText::new("Use this only for a label that you do not want to authenticate.")
+                    .small()
+                    .color(muted),
+            );
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label("Username");
-                    ui.add_sized([190.0, 34.0], TextEdit::singleline(&mut self.username).hint_text("Roblox username"));
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.username).hint_text("Roblox username"),
+                    );
                 });
                 ui.vertical(|ui| {
                     ui.label("Display name");
-                    ui.add_sized([190.0, 34.0], TextEdit::singleline(&mut self.display_name).hint_text("Display name"));
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.display_name).hint_text("Display name"),
+                    );
                 });
                 ui.vertical(|ui| {
                     ui.label("User ID");
-                    ui.add_sized([150.0, 34.0], TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"));
+                    ui.add_sized(
+                        [150.0, 34.0],
+                        TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"),
+                    );
                 });
                 ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                     if primary_button(ui, "Save local profile") {
