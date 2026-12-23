@@ -129,10 +129,8 @@ impl PhoinexApp {
                                         .fit_to_exact_size(thumbnail_size),
                                 );
                             } else {
-                                let (rect, _) = card.allocate_exact_size(
-                                    thumbnail_size,
-                                    egui::Sense::hover(),
-                                );
+                                let (rect, _) =
+                                    card.allocate_exact_size(thumbnail_size, egui::Sense::hover());
                                 card.painter().rect_filled(
                                     rect,
                                     egui::CornerRadius::same(8),
