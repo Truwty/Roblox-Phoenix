@@ -26,13 +26,16 @@ use tracing_subscriber::EnvFilter;
 mod navigation;
 mod roblox_catalog;
 mod roblox_oauth;
-mod ui;
 mod screens;
+mod ui;
 
 use navigation::Section;
 #[cfg(windows)]
 use ui::sparkline;
-use ui::{danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card, page_header, primary_button, secondary_button, section_label, status_badge, surface_card};
+use ui::{
+    danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card, page_header,
+    primary_button, secondary_button, section_label, status_badge, surface_card,
+};
 
 #[derive(Debug, Clone)]
 struct ScreenshotEntry {
@@ -2761,7 +2764,12 @@ impl eframe::App for PhoinexApp {
                 .resizable(false)
                 .default_width(520.0)
                 .show(ui.ctx(), |palette| {
-                    palette.label(RichText::new("SEARCH PAGES AND ACTIONS").small().strong().color(gold));
+                    palette.label(
+                        RichText::new("SEARCH PAGES AND ACTIONS")
+                            .small()
+                            .strong()
+                            .color(gold),
+                    );
                     let search = palette.add_sized(
                         [palette.available_width(), 38.0],
                         TextEdit::singleline(&mut self.command_palette_query)
@@ -2774,34 +2782,80 @@ impl eframe::App for PhoinexApp {
                     let query = self.command_palette_query.trim().to_ascii_lowercase();
                     let commands = [
                         (Section::Home, "Launchpad", "Home and recent experiences"),
-                        (Section::Profiles, "Games", "Discover and manage Roblox experiences"),
-                        (Section::Accounts, "Accounts", "Link and manage Roblox identities"),
-                        (Section::Monitor, "Process Monitor", "Live Roblox Player telemetry"),
+                        (
+                            Section::Profiles,
+                            "Games",
+                            "Discover and manage Roblox experiences",
+                        ),
+                        (
+                            Section::Accounts,
+                            "Accounts",
+                            "Link and manage Roblox identities",
+                        ),
+                        (
+                            Section::Monitor,
+                            "Process Monitor",
+                            "Live Roblox Player telemetry",
+                        ),
                         (Section::Modules, "Feature Library", "Manage Phoinex tools"),
-                        (Section::Configuration, "Configurations", "Edit feature settings"),
-                        (Section::Screenshots, "Screenshot Vault", "Browse your screenshot folder"),
-                        (Section::Diagnostics, "Diagnostics", "Export a redacted support bundle"),
-                        (Section::Communities, "Communities", "Open support and saved destinations"),
-                        (Section::Destinations, "Destinations", "Open Roblox and community destinations"),
-                        (Section::Settings, "Settings", "Application preferences and storage"),
+                        (
+                            Section::Configuration,
+                            "Configurations",
+                            "Edit feature settings",
+                        ),
+                        (
+                            Section::Screenshots,
+                            "Screenshot Vault",
+                            "Browse your screenshot folder",
+                        ),
+                        (
+                            Section::Diagnostics,
+                            "Diagnostics",
+                            "Export a redacted support bundle",
+                        ),
+                        (
+                            Section::Communities,
+                            "Communities",
+                            "Open support and saved destinations",
+                        ),
+                        (
+                            Section::Destinations,
+                            "Destinations",
+                            "Open Roblox and community destinations",
+                        ),
+                        (
+                            Section::Settings,
+                            "Settings",
+                            "Application preferences and storage",
+                        ),
                     ];
-                    egui::ScrollArea::vertical().max_height(340.0).show(palette, |list| {
-                        for (section, label, description) in commands {
-                            if !query.is_empty() && !label.to_ascii_lowercase().contains(&query)
-                                && !description.to_ascii_lowercase().contains(&query) {
-                                continue;
+                    egui::ScrollArea::vertical()
+                        .max_height(340.0)
+                        .show(palette, |list| {
+                            for (section, label, description) in commands {
+                                if !query.is_empty()
+                                    && !label.to_ascii_lowercase().contains(&query)
+                                    && !description.to_ascii_lowercase().contains(&query)
+                                {
+                                    continue;
+                                }
+                                if list
+                                    .selectable_label(
+                                        false,
+                                        RichText::new(label).strong().color(text),
+                                    )
+                                    .clicked()
+                                {
+                                    self.section = section;
+                                    self.selected_game_id = None;
+                                    self.search_query.clear();
+                                    self.command_palette_open = false;
+                                    self.command_palette_query.clear();
+                                }
+                                list.label(RichText::new(description).small().color(muted));
+                                list.add_space(4.0);
                             }
-                            if list.selectable_label(false, RichText::new(label).strong().color(text)).clicked() {
-                                self.section = section;
-                                self.selected_game_id = None;
-                                self.search_query.clear();
-                                self.command_palette_open = false;
-                                self.command_palette_query.clear();
-                            }
-                            list.label(RichText::new(description).small().color(muted));
-                            list.add_space(4.0);
-                        }
-                    });
+                        });
                     palette.with_layout(egui::Layout::right_to_left(Align::Center), |actions| {
                         if actions.button("Close · Esc").clicked() {
                             self.command_palette_open = false;
