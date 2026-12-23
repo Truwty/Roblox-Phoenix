@@ -327,7 +327,7 @@ impl PhoinexApp {
                 .find(|profile| profile.id == selected_id)
                 .cloned()
             {
-                if ui.button("← Back to library").clicked() {
+                if ui.button("Back to library").clicked() {
                     self.selected_game_id = None;
                 }
                 ui.add_space(10.0);
@@ -359,7 +359,7 @@ impl PhoinexApp {
                             if primary_button(actions, "Launch experience") {
                                 self.launch_saved_profile(game.id);
                             }
-                            if danger_button(actions, "Delete shortcut…") {
+                            if danger_button(actions, "Delete shortcut") {
                                 self.pending_game_removal = Some(game.id);
                             }
                         });
