@@ -4,12 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_settings(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Settings").size(24.0).strong());
-        ui.label(
-            RichText::new("Local storage and quick access.")
-                .color(Color32::from_rgb(169, 151, 132)),
+        page_header(
+            ui,
+            "Phoinex preferences",
+            "Settings",
+            "Manage local storage and application behaviour. Changes affect Phoinex, not the Roblox client.",
         );
-        ui.add_space(16.0);
         egui::Frame::new().fill(Color32::from_rgb(22, 18, 16)).stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
             ui.label(RichText::new("APPLICATION DATA").small().strong().color(Color32::from_rgb(246, 179, 69)));
             ui.label(RichText::new(self.data_dir.display().to_string()).monospace());
