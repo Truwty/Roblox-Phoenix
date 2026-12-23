@@ -2805,7 +2805,11 @@ impl PhoinexApp {
             .map(LaunchProfileStore::list)
             .unwrap_or_default();
         let local_profiles = self.profiles();
-        let profile_count = local_profiles.len().to_string();
+        let linked_count = local_profiles
+            .iter()
+            .filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. }))
+            .count();
+        let profile_count = linked_count.to_string();
         let game_count = saved_games.len().to_string();
         let hero_logo = self.brand_texture.clone();
         let discovery_context = ui.ctx().clone();
@@ -2884,6 +2888,13 @@ impl PhoinexApp {
                                             self.section = Section::Profiles;
                                             self.selected_game_id = None;
                                         }
+                                        if actions.button(if linked_count == 0 {
+                                            "Connect Roblox"
+                                        } else {
+                                            "Manage accounts"
+                                        }).clicked() {
+                                            self.section = Section::Accounts;
+                                        }
                                     });
                                 });
                                 hero.with_layout(
@@ -2914,9 +2925,9 @@ impl PhoinexApp {
                     main.horizontal(|stats| {
                         metric_card(
                             stats,
-                            "LOCAL PROFILES",
+                            "LINKED ACCOUNTS",
                             &profile_count,
-                            "Saved on this PC",
+                            "Verified with Roblox",
                         );
                         metric_card(
                             stats,
@@ -2936,7 +2947,7 @@ impl PhoinexApp {
                     main.add_space(20.0);
                     main.horizontal(|heading| {
                         heading.label(
-                            RichText::new("TRENDING ON ROBLOX")
+                            RichText::new("TRENDING EXPERIENCES")
                                 .small()
                                 .strong()
                                 .color(Color32::from_rgb(246, 179, 69)),
@@ -2978,17 +2989,17 @@ impl PhoinexApp {
                                     .corner_radius(egui::CornerRadius::same(10))
                                     .inner_margin(9.0)
                                     .show(cards, |card| {
-                                        card.set_min_width(190.0);
-                                        card.set_max_width(218.0);
-                                        card.set_min_height(128.0);
+                                        card.set_min_width(206.0);
+                                        card.set_max_width(232.0);
+                                        card.set_min_height(142.0);
                                         if let Some(texture) = discovery_images.get(&game.universe_id) {
                                             card.add(egui::Image::new((
                                                 texture.id(),
-                                                egui::vec2(190.0, 76.0),
+                                                egui::vec2(206.0, 84.0),
                                             )));
                                         } else {
                                             let (rect, _) = card.allocate_exact_size(
-                                                egui::vec2(190.0, 76.0),
+                                                egui::vec2(206.0, 84.0),
                                                 egui::Sense::hover(),
                                             );
                                             card.painter().rect_filled(
@@ -3173,20 +3184,32 @@ impl PhoinexApp {
                                         .monospace()
                                         .color(Color32::from_rgb(169, 151, 132)),
                                 );
+                                let (account_state, account_color) =
+                                    if matches!(&profile.auth_state, AuthState::Linked { .. }) {
+                                        ("● LINKED WITH ROBLOX", Color32::from_rgb(137, 184, 128))
+                                    } else {
+                                        ("○ LOCAL PROFILE ONLY", Color32::from_rgb(169, 151, 132))
+                                    };
+                                panel.label(
+                                    RichText::new(account_state)
+                                        .small()
+                                        .strong()
+                                        .color(account_color),
+                                );
                             } else {
                                 panel.label(
-                                    RichText::new("Set up a local profile")
+                                    RichText::new("Connect your Roblox account")
                                         .strong()
                                         .color(Color32::from_rgb(248, 241, 229)),
                                 );
                                 panel.label(
-                                    RichText::new("Store a display label on this PC. Sign-in stays in Roblox.")
+                                    RichText::new("Link your identity securely using Roblox's official sign-in.")
                                         .small()
                                         .color(Color32::from_rgb(169, 151, 132)),
                                 );
                             }
                             panel.add_space(10.0);
-                            if panel.button("Manage profile").clicked() {
+                            if panel.button("Manage accounts").clicked() {
                                 self.section = Section::Accounts;
                             }
                         });
@@ -3305,7 +3328,7 @@ impl PhoinexApp {
                             );
                             for (section, label) in [
                                 (Section::Profiles, "Games library"),
-                                (Section::Accounts, "Player profiles"),
+                                (Section::Accounts, "Roblox accounts"),
                                 (Section::Modules, "Feature library"),
                                 (Section::Screenshots, "Screenshot Vault"),
                             ] {
@@ -4676,15 +4699,15 @@ impl PhoinexApp {
                     .corner_radius(egui::CornerRadius::same(11))
                     .inner_margin(11.0)
                     .show(cards, |card| {
-                        card.set_min_width(250.0);
-                        card.set_max_width(286.0);
-                        card.set_min_height(170.0);
+                        card.set_min_width(270.0);
+                        card.set_max_width(310.0);
+                        card.set_min_height(184.0);
                         card.horizontal(|body| {
                             if let Some(texture) = image {
-                                body.add(egui::Image::new((texture.id(), egui::vec2(86.0, 86.0))));
+                                body.add(egui::Image::new((texture.id(), egui::vec2(104.0, 104.0))));
                             } else {
                                 body.allocate_ui_with_layout(
-                                    egui::vec2(86.0, 86.0),
+                                    egui::vec2(104.0, 104.0),
                                     egui::Layout::top_down(Align::Center),
                                     |placeholder| {
                                         placeholder.label(
@@ -4707,7 +4730,7 @@ impl PhoinexApp {
                             }
 
                             body.vertical(|details| {
-                                details.set_min_width(145.0);
+                                details.set_min_width(150.0);
                                 details.label(
                                     RichText::new(&game.name)
                                         .strong()
