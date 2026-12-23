@@ -440,8 +440,22 @@ impl PhoinexApp {
             }
         }
 
-        self.render_roblox_catalog(ui);
-        ui.add_space(22.0);
+        ui.horizontal(|tabs| {
+            let discover_selected = !self.games_library_view;
+            let library_selected = self.games_library_view;
+            if tabs.selectable_label(discover_selected, RichText::new("Discover").strong()).clicked() {
+                self.games_library_view = false;
+            }
+            if tabs.selectable_label(library_selected, RichText::new("My Library").strong()).clicked() {
+                self.games_library_view = true;
+            }
+        });
+        ui.separator();
+        if !self.games_library_view {
+            self.render_roblox_catalog(ui);
+            return;
+        }
+        ui.add_space(12.0);
 
         ui.horizontal(|heading| {
             heading.vertical(|copy| {
