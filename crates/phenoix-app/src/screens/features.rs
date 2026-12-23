@@ -4,7 +4,7 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_modules(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Feature library").size(24.0).strong());
+        page_header(ui, "Phoinex tools", "Feature library", "Each tool has its own workspace. Only implemented functionality is presented as available.");
         ui.label(
             RichText::new("The registry and JSON configuration schemas are embedded. Every row shows the actual runtime status; written specifications are not presented as finished features.")
                 .color(Color32::from_rgb(169, 151, 132)),
@@ -13,63 +13,74 @@ impl PhoinexApp {
 
         let features = [
             (
+                "frame_pacer",
                 "Frame Pacer",
                 "Advisory settings only; no Roblox client cap or ETW telemetry.",
                 "Planned",
             ),
             (
+                "asset_pack_manager",
                 "Phoinex Asset Packs",
                 "Hash-checked data-only theme archive import.",
                 "Basic import",
             ),
             (
+                "fflag_catalog",
                 "FFlag Catalogue",
                 "Compare user-selected JSON snapshots; read-only.",
                 "Basic viewer",
             ),
             (
+                "audio_bus",
                 "Audio Bus",
                 "Reads and sets the official Roblox Player Core Audio session volume.",
                 "Implemented",
             ),
             (
+                "screenshot_effects",
                 "Screenshot Effects",
                 "Non-destructive image presets written to new PNG files.",
                 "Basic",
             ),
             (
+                "presence_sanitiser",
                 "Activity Sanitiser",
                 "Local Discord Rich Presence with privacy filtering; server links never emitted.",
                 "Source implemented",
             ),
             (
+                "screenshot_vault",
                 "Screenshot Vault",
                 "Index and open images in a user-selected folder.",
                 "Basic gallery",
             ),
             (
+                "network_helper",
                 "Network Helper",
                 "TCP checks against three fixed Roblox HTTPS endpoints.",
                 "Implemented",
             ),
             (
+                "crash_forensics",
                 "Crash Forensics",
                 "Opt-in, redacted diagnostics ZIP export.",
                 "Basic",
             ),
             (
+                "ram_manager",
                 "RAM Parker",
                 "Optional reversible below-normal priority for the official Roblox Player.",
                 "Basic",
             ),
             (
+                "modpack_profiles",
                 "Modpack Profiles",
                 "Hash-checked JSON-only profile archive import.",
                 "Basic import",
             ),
         ];
 
-        for (index, (name, description, state)) in features.into_iter().enumerate() {
+        for (index, (id, name, description, state)) in features.into_iter().enumerate() {
             egui::Frame::new()
                 .fill(Color32::from_rgb(22, 18, 16))
                 .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -102,12 +113,46 @@ impl PhoinexApp {
                                 Color32::from_rgb(246, 179, 69)
                             };
                             ui.label(RichText::new(state).small().color(color));
+                            if secondary_button(ui, "Open") {
+                                match id {
+                                    "screenshot_vault" => self.section = Section::Screenshots,
+                                    "crash_forensics" => self.section = Section::Diagnostics,
+                                    _ => self.active_feature = Some(id.to_owned()),
+                                }
+        if selected_feature == "asset_pack_manager" || selected_feature == "modpack_profiles" {
+                            }
                         });
                     });
                 });
             ui.add_space(6.0);
         }
 
+        let Some(selected_feature) = self.active_feature.clone() else {
+            return;
+        };
+        ui.horizontal(|ui| {
+            if secondary_button(ui, "← All features") {
+                self.active_feature = None;
+                return;
+            }
+        });
+        let selected_title = match selected_feature.as_str() {
+            "frame_pacer" => "Frame Pacer",
+            "asset_pack_manager" => "Phoinex Asset Packs",
+            "fflag_catalog" => "FFlag Catalogue",
+            "audio_bus" => "Audio Bus",
+            "screenshot_effects" => "Screenshot Effects",
+            "presence_sanitiser" => "Activity Sanitiser",
+            "network_helper" => "Network Helper",
+            "ram_manager" => "RAM Parker",
+            "modpack_profiles" => "Modpack Profiles",
+            _ => "Feature details",
+        };
+        page_header(ui, "Feature workspace", selected_title, "Configure this tool without leaving the feature workspace.");
+        if selected_feature == "frame_pacer" {
+            empty_panel(ui, "Not implemented", "Frame Pacer is currently specification-only. No frame limit or Roblox client modification is available.");
+            return;
+        }
         ui.add_space(12.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
@@ -174,7 +219,9 @@ impl PhoinexApp {
                                         backup.manifest.name,
                                         backup.manifest.version,
                                         backup.manifest.kind.label()
+        }
                                     ),
+        if selected_feature == "screenshot_effects" {
                                 );
                             }
                         });
@@ -206,7 +253,9 @@ impl PhoinexApp {
                         );
                     }
                 }
+        }
             });
+        if selected_feature == "fflag_catalog" {
 
         ui.add_space(10.0);
         egui::Frame::new()
@@ -251,7 +300,9 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Compare two JSON snapshots you choose. Phoinex does not search for or write Roblox configuration.")
                         .small()
+        }
                         .color(Color32::from_rgb(169, 151, 132)),
+        if selected_feature == "network_helper" {
                 );
                 ui.add_space(8.0);
                 ui.label("Baseline JSON path");
@@ -285,7 +336,9 @@ impl PhoinexApp {
                 }
             });
 
+        }
         ui.add_space(10.0);
+        if selected_feature == "audio_bus" {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -329,7 +382,9 @@ impl PhoinexApp {
                 ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(246, 179, 69)));
                 ui.label(
                     RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
+        }
                         .small()
+        if selected_feature == "ram_manager" {
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
                 #[cfg(windows)]
@@ -367,6 +422,8 @@ impl PhoinexApp {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+        }
+        if selected_feature == "presence_sanitiser" {
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -452,6 +509,7 @@ impl PhoinexApp {
                         ui.checkbox(&mut self.presence_show_place_id, "Show place ID");
                         ui.checkbox(&mut self.presence_show_username, "Show account username");
                     });
+        }
                     ui.horizontal(|ui| {
                         if primary_button(ui, "Set Discord Presence") {
                             self.set_discord_presence();
