@@ -2427,7 +2427,6 @@ impl eframe::App for PhoinexApp {
         let text = phenoix_ui::theme::TEXT;
         let muted = phenoix_ui::theme::MUTED;
         let gold = phenoix_ui::theme::GOLD;
-        let orange = phenoix_ui::theme::ORANGE;
         let red = phenoix_ui::theme::CRIMSON;
 
         phenoix_ui::theme::apply(ui.ctx());
