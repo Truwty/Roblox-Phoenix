@@ -800,7 +800,7 @@ impl BrokerState {
             .arg("--ui")
             .arg("--parent-pid")
             .arg(std::process::id().to_string())
-            .env("PHOINEX_WORKER_NONCE", &nonce)
+            .env(phenoix_ipc::WORKER_NONCE_ENV, &nonce)
             .spawn()
         {
             Ok(child) => child,

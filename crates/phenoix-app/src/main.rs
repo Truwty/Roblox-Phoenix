@@ -5414,7 +5414,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })?;
                 phenoix_win32::broker::validate_ui_parent(parent_pid)
                     .map_err(|error| error.to_string())?;
-                let nonce = std::env::var("PHOINEX_WORKER_NONCE")
+                let nonce = std::env::var(phenoix_ipc::WORKER_NONCE_ENV)
                     .map_err(|_| "UI worker is missing its broker nonce".to_owned())?;
                 phenoix_win32::broker::authenticate_ui_worker(&nonce)
                     .map_err(|error| error.to_string())?;

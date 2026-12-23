@@ -9,6 +9,8 @@ use url::Url;
 
 pub const PROTOCOL_VERSION: u16 = 1;
 pub const MAX_FRAME_BYTES: usize = 16 * 1024;
+/// Shared broker/UI worker startup nonce environment-variable name.
+pub const WORKER_NONCE_ENV: &str = "PHOINEX_WORKER_NONCE";
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum IpcError {
@@ -165,6 +167,11 @@ pub fn parse_phenoix_uri(input: &str) -> Result<PhenoixCommand, IpcError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn worker_nonce_environment_name_is_centralised() {
+        assert_eq!(WORKER_NONCE_ENV, "PHOINEX_WORKER_NONCE");
+    }
 
     #[test]
     fn parses_only_phenoix_owned_commands() {

@@ -7,6 +7,7 @@
 - Keep IPC Focus requests asynchronous on the broker's UI thread so the UI worker can complete its pipe nonce handshake without deadlocking the pipe listener.
 - Wait briefly for the broker's hidden message window when an IPC Focus request races with first-instance initialisation.
 - Capture the CreateMutexW result before releasing its security descriptor, avoiding a last-error race.
+- Centralise the broker/UI worker nonce environment-variable name in the shared IPC crate and add a regression test, fixing the startup failure caused by the previous spelling mismatch.
 - Bump the Windows launcher to 1.1.4 and retain the live, read-only Roblox Discover/search catalogue.
 
 ## 1.1.3
