@@ -1068,10 +1068,15 @@ impl PhoinexApp {
                     }
                 }
                 Ok(CatalogWorkerMessage::Searched {
-                    query: _,
+                    query,
                     append,
                     result,
-                }) => match result {
+                }) => {
+                    if query != self.catalog_query.trim() {
+                        self.catalog_loading = false;
+                        continue;
+                    }
+                    match result {
                     Ok(page) => {
                         self.catalog_session_id = Some(page.session_id.clone());
                         if append {
@@ -1097,7 +1102,8 @@ impl PhoinexApp {
                         self.catalog_error = Some(error);
                         self.set_status("Roblox game search failed.", true);
                     }
-                },
+                    }
+                }
                 Ok(CatalogWorkerMessage::GameImages(images)) => {
                     self.persist_catalog_image_cache("universe", &images);
                     for image in images {
