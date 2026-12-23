@@ -2604,9 +2604,18 @@ impl eframe::App for PhoinexApp {
                                             TextEdit::singleline(&mut self.search_query)
                                                 .hint_text("Search local content · Enter"),
                                         );
-                                        if search_response.has_focus()
+                                        if (search_response.has_focus()
+                                            || search_response.lost_focus())
                                             && bar.input(|input| input.key_pressed(egui::Key::Enter))
                                         {
+                                            let query = self.search_query.trim().to_ascii_lowercase();
+                                            self.submitted_search = if query.is_empty() {
+                                                None
+                                            } else {
+                                                Some(query)
+                                            };
+                                        }
+                                        if bar.small_button("Search").clicked() {
                                             let query = self.search_query.trim().to_ascii_lowercase();
                                             self.submitted_search = if query.is_empty() {
                                                 None
