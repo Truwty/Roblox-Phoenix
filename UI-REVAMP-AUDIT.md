@@ -235,6 +235,15 @@ The merge and CI build are complete. Do not claim the remaining manual desktop c
 - Updated release packaging to include the complete user documentation set.
 - Updated README, design, build, test and audit documentation for the second overhaul.
 
+
+### Final screen and catalogue refinements
+
+- Process Monitor now shows one shared detected-process heading and a count; each process card identifies itself by the real process ID instead of repeating the same section heading.
+- Diagnostics' included/excluded information cards now use the responsive grid helper and wrapped status rows.
+- Settings' primary application-data and screenshot-storage panels now use responsive widths instead of fixed two-column allocation.
+- The Roblox catalogue now loads official 16:9 experience thumbnails from the public multi-get thumbnails endpoint using each response's `universeId`; the official game icon endpoint is retained as a fallback when no thumbnail is available or download fails. A unit test verifies the response is keyed by universe ID rather than the thumbnail asset's target ID.
+- Strict Clippy exposed a collapsible nested condition in the existing transaction-journal marker cleanup. The equivalent condition was collapsed without changing the symlink/file checks or deletion rules; the strict Clippy gate remains enabled.
+
 ## Remaining verification
 
 - Run formatting, full workspace tests, strict Clippy and Windows x64 release build on the latest branch head.
