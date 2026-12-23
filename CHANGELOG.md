@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4
+
+- Recover from a stale tray-only single-instance broker: focus a visible existing dashboard, otherwise request the old broker to exit and acquire the mutex only after it releases ownership.
+- Add a bounded hand-off timeout and a visible diagnostic when an older broker cannot shut down safely.
+- Capture the CreateMutexW result before releasing its security descriptor, avoiding a last-error race.
+- Bump the Windows launcher to 1.1.4 and retain the live, read-only Roblox Discover/search catalogue.
+
 ## 1.1.3
 
 - Fixed the tray-only startup regression by waiting for the real dashboard window before reporting launch success.

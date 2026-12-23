@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+    branches:
+      - "release/v*"
 
 permissions:
   contents: write
@@ -23,6 +25,7 @@ jobs:
           fetch-depth: 0
 
       - name: Verify tag matches workspace version
+        id: release_metadata
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -30,10 +33,19 @@ jobs:
           if ($manifest -notmatch '(?ms)^\[workspace\.package\]\s*version\s*=\s*"([^"]+)"') {
             throw "Could not read workspace.package.version from Cargo.toml"
           }
-          $expectedTag = "v$($Matches[1])"
-          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
-            throw "Release tag $env:GITHUB_REF_NAME does not match $expectedTag"
+          if ($env:GITHUB_REF_TYPE -eq "branch") {
+            if (-not $env:GITHUB_REF_NAME.StartsWith("release/v")) {
+              throw "Only release/v* branches may publish a release."
+            }
+            $expectedTag = $env:GITHUB_REF_NAME.Substring(8)
+          } else {
+            $expectedTag = $env:GITHUB_REF_NAME
           }
+          $workspaceTag = "v$($Matches[1])"
+          if ($expectedTag -ne $workspaceTag) {
+            throw "Release ref $expectedTag does not match workspace version $workspaceTag"
+          }
+          "tag=$expectedTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Release version confirmed: $expectedTag"
 
       - name: Confirm pinned Rust toolchain
@@ -79,8 +91,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Phoinex ${{ github.ref_name }}
+          tag_name: ${{ steps.release_metadata.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Phoinex ${{ steps.release_metadata.outputs.tag }}
           generate_release_notes: true
           draft: false
           prerelease: false

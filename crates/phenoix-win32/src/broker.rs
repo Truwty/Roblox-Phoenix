@@ -45,7 +45,7 @@ use windows_sys::Win32::{
             ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
             PIPE_NOWAIT, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
         },
-        Threading::{CreateMutexW, GetCurrentProcessId},
+        Threading::{CreateMutexW, GetCurrentProcessId, WaitForSingleObject},
     },
     UI::{
         Shell::{
@@ -79,6 +79,7 @@ const ERROR_PIPE_LISTENING_CODE: u32 = 536;
 const PIPE_CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 const UI_STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
 const UI_STARTUP_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const EXISTING_BROKER_EXIT_TIMEOUT_MS: u32 = 8_000;
 const UI_WINDOW_TITLE: &str = "ROBLOX PHOINEX";
 const MAX_WORKER_ERROR_CHARS: usize = 2048;
 const PIPE_BUFFER_BYTES: u32 = 16 * 1024;
@@ -102,6 +103,8 @@ pub enum BrokerError {
     UiStartupTimeout { timeout_seconds: u64 },
     #[error("dashboard worker failed to initialise: {message}")]
     UiWorkerStartupFailed { message: String },
+    #[error("an older Phoinex background process did not release its single-instance lock within {timeout_seconds} seconds")]
+    ExistingBrokerDidNotExit { timeout_seconds: u64 },
 }
 
 #[derive(Default)]
@@ -116,6 +119,12 @@ struct FindWindowContext {
     process_id: u32,
     window: isize,
     title: Vec<u16>,
+}
+
+fn mutex_wait_succeeded(result: u32) -> bool {
+    // WAIT_OBJECT_0 means the mutex was released; WAIT_ABANDONED_0 means its
+    // previous owner terminated. Both results transfer ownership to this thread.
+    matches!(result, 0 | 0x80)
 }
 
 fn take_worker_nonce(expected: &mut Option<String>, provided: &str) -> bool {
@@ -139,24 +148,63 @@ fn last_error(operation: &'static str) -> BrokerError {
     }
 }
 
-/// Starts the broker. A second invocation forwards Focus over the local named pipe and exits.
+/// Starts the broker. A second invocation focuses the active dashboard or safely
+/// replaces a stale tray-only broker before continuing startup.
 pub fn run_broker() -> Result<(), BrokerError> {
     let mutex_name = wide(MUTEX_NAME);
     let (mutex_security, mutex_descriptor) = create_pipe_security_attributes()?;
     // SAFETY: the name and protected owner/SYSTEM security descriptor remain valid for the call.
     let mutex = unsafe { CreateMutexW(&mutex_security, 1, mutex_name.as_ptr()) };
+    // Capture the result before LocalFree can overwrite this thread's last-error value.
+    let create_mutex_error = unsafe { GetLastError() };
     // The kernel copies the security descriptor as part of CreateMutexW.
     unsafe { LocalFree(mutex_descriptor as _) };
     if mutex.is_null() {
-        return Err(last_error("CreateMutexW"));
+        return Err(BrokerError::Windows {
+            operation: "CreateMutexW",
+            code: create_mutex_error,
+        });
     }
 
-    // SAFETY: GetLastError is read immediately after CreateMutexW.
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS_CODE {
-        let _ = send_command(BrokerCommand::Focus);
-        // SAFETY: mutex is the owned handle returned by CreateMutexW.
-        let _ = unsafe { CloseHandle(mutex) };
-        return Ok(());
+    if create_mutex_error == ERROR_ALREADY_EXISTS_CODE {
+        // Preserve normal single-instance behaviour when a dashboard is already visible.
+        if let Some(hwnd) = find_process_window(0) {
+            focus_window(hwnd);
+            // SAFETY: mutex is the handle returned by CreateMutexW; it is not owned by us.
+            let _ = unsafe { CloseHandle(mutex) };
+            return Ok(());
+        }
+
+        // Ask the resident broker to open/focus its dashboard. Older releases returned
+        // immediately after spawning the UI worker, so allow the complete UI startup window.
+        let focus_result = send_command(BrokerCommand::Focus);
+        let dashboard_timeout = if focus_result.as_ref().is_ok_and(|response| response.ok) {
+            UI_STARTUP_TIMEOUT
+        } else {
+            Duration::from_secs(1)
+        };
+        if let Some(hwnd) = wait_for_any_dashboard_window(dashboard_timeout) {
+            focus_window(hwnd);
+            // SAFETY: mutex is the handle returned by CreateMutexW; it is not owned by us.
+            let _ = unsafe { CloseHandle(mutex) };
+            return Ok(());
+        }
+
+        // A resident tray broker with no dashboard is stale. Ask it to shut down normally,
+        // then wait on the mutex handle; this process only takes over after the old owner exits.
+        let _ = send_command(BrokerCommand::Exit);
+        let wait_result = unsafe { WaitForSingleObject(mutex, EXISTING_BROKER_EXIT_TIMEOUT_MS) };
+        if !mutex_wait_succeeded(wait_result) {
+            let error = BrokerError::ExistingBrokerDidNotExit {
+                timeout_seconds: u64::from(EXISTING_BROKER_EXIT_TIMEOUT_MS / 1_000),
+            };
+            show_startup_error(null_mut(), &error);
+            // SAFETY: mutex is the handle returned by CreateMutexW; it has not been acquired.
+            let _ = unsafe { CloseHandle(mutex) };
+            return Err(error);
+        }
+        // WAIT_OBJECT_0 / WAIT_ABANDONED_0 transferred mutex ownership to this process.
+        // Continue below and become the replacement broker.
     }
 
     let state = Arc::new(BrokerState::default());
@@ -886,6 +934,19 @@ fn post_process_window_message(process_id: u32, message: u32) {
     }
 }
 
+fn wait_for_any_dashboard_window(timeout: Duration) -> Option<HWND> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(hwnd) = find_process_window(0) {
+            return Some(hwnd);
+        }
+        if Instant::now() >= deadline {
+            return None;
+        }
+        thread::sleep(UI_STARTUP_POLL_INTERVAL);
+    }
+}
+
 fn find_process_window(process_id: u32) -> Option<HWND> {
     let mut context = FindWindowContext {
         process_id,
@@ -908,7 +969,9 @@ unsafe extern "system" fn find_phenoix_window(hwnd: HWND, parameter: LPARAM) -> 
     let mut process_id = 0u32;
     // SAFETY: hwnd is supplied by EnumWindows and process_id is writable.
     unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
-    if process_id != context.process_id || unsafe { IsWindowVisible(hwnd) } == 0 {
+    if (context.process_id != 0 && process_id != context.process_id)
+        || unsafe { IsWindowVisible(hwnd) } == 0
+    {
         return 1;
     }
 
@@ -1058,6 +1121,14 @@ unsafe extern "system" fn window_proc(
 #[cfg(test)]
 mod broker_security_tests {
     use super::take_worker_nonce;
+
+    #[test]
+    fn mutex_wait_accepts_signalled_and_abandoned_ownership_results_only() {
+        assert!(super::mutex_wait_succeeded(0));
+        assert!(super::mutex_wait_succeeded(0x80));
+        assert!(!super::mutex_wait_succeeded(0x102));
+        assert!(!super::mutex_wait_succeeded(u32::MAX));
+    }
 
     #[test]
     fn worker_nonce_mismatch_does_not_consume_expected_value() {
