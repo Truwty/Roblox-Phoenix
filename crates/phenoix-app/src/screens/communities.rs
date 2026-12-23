@@ -231,8 +231,8 @@ impl PhoinexApp {
         });
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(18, 16, 14))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(10))
             .inner_margin(egui::Margin::same(14))
             .show(ui, |note| {
