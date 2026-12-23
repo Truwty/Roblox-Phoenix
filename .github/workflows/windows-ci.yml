@@ -7,7 +7,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, redesign/complete-ui-revamp]
   pull_request:
     branches: [main]
 
