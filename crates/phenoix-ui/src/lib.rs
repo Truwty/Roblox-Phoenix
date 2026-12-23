@@ -8,5 +8,5 @@ pub mod theme;
 
 pub use components::{
     danger_button, empty_panel, info_tile, metric_card, page_header, primary_button,
-    secondary_button, section_label, status_badge, sparkline_chart, surface_card,
+    secondary_button, section_label, sparkline_chart, status_badge, surface_card,
 };
