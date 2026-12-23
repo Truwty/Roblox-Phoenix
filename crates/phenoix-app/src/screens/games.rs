@@ -219,14 +219,16 @@ impl PhoinexApp {
                         card.set_max_width(inner_width);
                         card.set_min_height(244.0);
                         card.vertical(|body| {
-                            let artwork_size = egui::vec2(inner_width, inner_width * 9.0 / 16.0);
+                            let artwork_size =
+                                    egui::vec2(inner_width, inner_width * 9.0 / 16.0);
                             if let Some(texture) = image {
                                 body.add(
                                     egui::Image::new((texture.id(), artwork_size))
                                         .fit_to_exact_size(artwork_size),
                                 );
                             } else {
-                                let (rect, _) = body.allocate_exact_size(artwork_size, egui::Sense::hover());
+                                let (rect, _) =
+                                    body.allocate_exact_size(artwork_size, egui::Sense::hover());
                                 body.painter().rect_filled(
                                     rect,
                                     egui::CornerRadius::same(8),
@@ -235,7 +237,11 @@ impl PhoinexApp {
                                 body.painter().text(
                                     rect.center(),
                                     egui::Align2::CENTER_CENTER,
-                                    if self.catalog_loading { "Artwork loading" } else { "Artwork unavailable" },
+                                    if self.catalog_loading {
+                                        "Artwork loading"
+                                    } else {
+                                        "Artwork unavailable"
+                                    },
                                     egui::FontId::proportional(12.0),
                                     phenoix_ui::theme::MUTED,
                                 );
@@ -255,7 +261,11 @@ impl PhoinexApp {
                                 );
                             }
                             body.horizontal_wrapped(|meta| {
-                                status_badge(meta, &format!("{} playing", game.player_count), phenoix_ui::theme::GOLD);
+                                status_badge(
+                                    meta,
+                                    &format!("{} playing", game.player_count),
+                                    phenoix_ui::theme::GOLD,
+                                );
                                 if game.is_sponsored {
                                     status_badge(meta, "SPONSORED", phenoix_ui::theme::ORANGE);
                                 }
@@ -566,7 +576,8 @@ impl PhoinexApp {
                                             .fit_to_exact_size(artwork_size),
                                     );
                                 } else {
-                                    let (rect, _) = content.allocate_exact_size(artwork_size, egui::Sense::hover());
+                                    let (rect, _) =
+                                        content.allocate_exact_size(artwork_size, egui::Sense::hover());
                                     content.painter().rect_filled(
                                         rect,
                                         egui::CornerRadius::same(7),
