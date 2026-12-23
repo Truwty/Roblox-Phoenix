@@ -2344,6 +2344,7 @@ impl eframe::App for PhoinexApp {
         }
         if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
             self.command_palette_open = false;
+            self.quick_actions_open = false;
         }
         self.collect_network_probe();
         self.collect_roblox_oauth_result();
