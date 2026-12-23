@@ -226,7 +226,6 @@ impl PhoinexApp {
             ),
         }
     }
-
     fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
@@ -328,7 +327,6 @@ impl PhoinexApp {
             });
     }
 
-
     fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
@@ -361,7 +359,6 @@ impl PhoinexApp {
                 }
             });
     }
-
 
     fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
@@ -409,7 +406,6 @@ impl PhoinexApp {
             });
     }
 
-
     fn render_network_helper(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
@@ -444,7 +440,6 @@ impl PhoinexApp {
                 }
             });
     }
-
 
     fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
@@ -491,7 +486,6 @@ impl PhoinexApp {
             });
     }
 
-
     fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
@@ -530,7 +524,6 @@ impl PhoinexApp {
                 );
             });
     }
-
 
     fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
