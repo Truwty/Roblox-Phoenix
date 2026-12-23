@@ -4,8 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_local_search(&mut self, ui: &mut egui::Ui, query: &str) {
-        ui.label(RichText::new("Local search").size(22.0).strong());
-        ui.label(RichText::new("Results are limited to your saved Phoinex data and built-in pages. Roblox catalogue, chat and global player searches are not queried.").small().color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "Search results",
+            "Local search",
+            "Only saved Phoinex data and built-in pages are searched. Roblox global catalogue and player search are not queried.",
+        );
         ui.add_space(12.0);
 
         let accounts = self.profiles();
