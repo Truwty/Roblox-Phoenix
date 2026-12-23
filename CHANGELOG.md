@@ -5,6 +5,7 @@
 - Recover from a stale tray-only single-instance broker: focus a visible existing dashboard, otherwise request the old broker to exit and acquire the mutex only after it releases ownership.
 - Add a bounded hand-off timeout and a visible diagnostic when an older broker cannot shut down safely.
 - Keep IPC Focus requests asynchronous on the broker's UI thread so the UI worker can complete its pipe nonce handshake without deadlocking the pipe listener.
+- Wait briefly for the broker's hidden message window when an IPC Focus request races with first-instance initialisation.
 - Capture the CreateMutexW result before releasing its security descriptor, avoiding a last-error race.
 - Bump the Windows launcher to 1.1.4 and retain the live, read-only Roblox Discover/search catalogue.
 

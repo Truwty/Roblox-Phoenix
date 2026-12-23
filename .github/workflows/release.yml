@@ -103,7 +103,7 @@ jobs:
             dist/SHA256SUMS.txt
             RobloxPhoinex-windows-x64.zip
           body: |
-            ## ROBLOX PHOINEX ${{ github.ref_name }}
+            ## ROBLOX PHOINEX ${{ steps.release_metadata.outputs.tag }}
 
             A maintenance release for the native Windows x64 companion.
 

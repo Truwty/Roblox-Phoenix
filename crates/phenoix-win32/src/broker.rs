@@ -665,12 +665,23 @@ fn read_exact(handle: HANDLE, buffer: &mut [u8]) -> Result<(), BrokerError> {
 }
 
 fn request_dashboard_open() -> Result<(), BrokerError> {
-    let hwnd = BROKER_HWND.load(Ordering::Acquire) as HWND;
-    if hwnd.is_null() {
-        return Err(BrokerError::Io(io::Error::other(
-            "The Phoinex broker window is not available for an Open request.",
-        )));
-    }
+    // The pipe listener starts shortly before the hidden broker window is created.
+    // Wait briefly for that HWND rather than rejecting a second launch during this gap.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let hwnd = loop {
+        let hwnd = BROKER_HWND.load(Ordering::Acquire) as HWND;
+        if !hwnd.is_null() {
+            break hwnd;
+        }
+        if Instant::now() >= deadline {
+            return Err(BrokerError::Io(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "The Phoinex broker window was not created in time for an Open request.",
+            )));
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+
     // The broker's UI thread owns eframe startup. Posting rather than opening the UI
     // directly on the pipe worker keeps the pipe free for the UI child's nonce handshake.
     if unsafe { PostMessageW(hwnd, WM_OPEN_DASHBOARD, 0, 0) } == 0 {
