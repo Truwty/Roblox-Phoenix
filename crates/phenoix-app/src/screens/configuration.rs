@@ -2,6 +2,25 @@
 #![allow(clippy::too_many_lines)]
 use super::super::*;
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+fn embedded_schema(feature_id: &str) -> Option<&'static serde_json::Value> {
+    static SCHEMAS: OnceLock<HashMap<&'static str, serde_json::Value>> = OnceLock::new();
+    SCHEMAS
+        .get_or_init(|| {
+            phenoix_mods::schemas::embedded_schemas()
+                .iter()
+                .filter_map(|(id, bytes)| {
+                    serde_json::from_slice::<serde_json::Value>(bytes)
+                        .ok()
+                        .map(|schema| (*id, schema))
+                })
+                .collect()
+        })
+        .get(feature_id)
+}
+
 impl PhoinexApp {
     pub(crate) fn render_configuration(&mut self, ui: &mut egui::Ui) {
         page_header(
@@ -119,10 +138,7 @@ impl PhoinexApp {
                 );
                 ui.add_space(12.0);
 
-                let schema = phenoix_mods::schemas::embedded_schemas()
-                    .iter()
-                    .find(|(feature_id, _)| *feature_id == self.config_feature_id.as_str())
-                    .and_then(|(_, bytes)| serde_json::from_slice::<serde_json::Value>(bytes).ok());
+                let schema = embedded_schema(&self.config_feature_id);
                 let mut visual_config = serde_json::from_str::<serde_json::Value>(&self.config_json)
                     .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()));
                 let original_visual_config = visual_config.clone();
