@@ -67,18 +67,26 @@ impl PhoinexApp {
             );
         }
 
+        if !self.monitor_rows.is_empty() {
+            ui.horizontal_wrapped(|heading| {
+                section_label(heading, "Detected Roblox Player processes");
+                status_badge(
+                    heading,
+                    &format!("{} detected", self.monitor_rows.len()),
+                    phenoix_ui::theme::SUCCESS,
+                );
+            });
+            ui.add_space(8.0);
+        }
+
         for row in self.monitor_rows.clone() {
             surface_card(ui, |panel| {
                 panel.horizontal(|heading| {
-                    heading.vertical(|copy| {
-                        section_label(copy, "Verified Roblox Player");
-                        copy.label(
-                            RichText::new(format!("Process ID · {}", row.metrics.process_id))
-                                .small()
-                                .monospace()
-                                .color(phenoix_ui::theme::MUTED),
-                        );
-                    });
+                    heading.label(
+                        RichText::new(format!("Roblox Player · PID {}", row.metrics.process_id))
+                            .strong()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
                     heading.with_layout(egui::Layout::right_to_left(Align::Center), |status| {
                         status_badge(
                             status,
