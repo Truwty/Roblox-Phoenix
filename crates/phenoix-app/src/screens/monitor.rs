@@ -1,6 +1,7 @@
 //! monitor screen rendering.
 #![allow(clippy::too_many_lines)]
 use super::super::*;
+use phenoix_ui::components::sparkline_chart;
 
 impl PhoinexApp {
     #[cfg(windows)]
