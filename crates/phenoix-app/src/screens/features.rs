@@ -113,6 +113,12 @@ impl PhoinexApp {
     }
 
     fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(22, 18, 16))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -206,16 +212,16 @@ impl PhoinexApp {
                         );
                     }
                 }
-            });
+    }
+
+
+    fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-    }
-
-
-    fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -241,16 +247,16 @@ impl PhoinexApp {
                 if let Some(path) = &self.effect_output {
                     ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
                 }
-            });
+    }
+
+
+    fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-    }
-
-
-    fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -289,16 +295,16 @@ impl PhoinexApp {
                         ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(169, 151, 132)));
                     }
                 }
-            });
+    }
+
+
+    fn render_network_helper(&mut self, ui: &mut egui::Ui) {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-    }
-
-
-    fn render_network_helper(&mut self, ui: &mut egui::Ui) {
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -326,16 +332,16 @@ impl PhoinexApp {
                         });
                     }
                 }
-            });
+    }
+
+
+    fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-    }
-
-
-    fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(246, 179, 69)));
@@ -373,16 +379,16 @@ impl PhoinexApp {
                 if primary_button(ui, "Open Windows app volume settings") {
                     self.open_audio_settings();
                 }
-            });
+    }
+
+
+    fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
 
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-    }
-
-
-    fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
+            .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
                 ui.label(
@@ -414,16 +420,16 @@ impl PhoinexApp {
                         .small()
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
+    }
+
+
+    fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
             });
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
-    }
-
-
-    fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
             .show(ui, |ui| {
                 ui.label(
                     RichText::new("ACTIVITY SANITISER")
@@ -503,12 +509,6 @@ impl PhoinexApp {
                         .small()
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
-            });
-    }
-
-    #[cfg(windows)]
-    fn set_discord_presence(&mut self) {
-        if self.presence_privacy == "hidden" {
     }
 
 }
