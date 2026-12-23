@@ -30,7 +30,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $manifest = Get-Content "Cargo.toml" -Raw
-          if ($manifest -notmatch '(?ms)^\[workspace\.package\]\s*version\s*=\s*"([^"]+)"') {
+          $versionMatch = [regex]::Match($manifest, '(?ms)^\[workspace\.package\]\s*version\s*=\s*"([^"]+)"')
+          if (-not $versionMatch.Success) {
             throw "Could not read workspace.package.version from Cargo.toml"
           }
           if ($env:GITHUB_REF_TYPE -eq "branch") {
@@ -41,7 +42,7 @@ jobs:
           } else {
             $expectedTag = $env:GITHUB_REF_NAME
           }
-          $workspaceTag = "v$($Matches[1])"
+          $workspaceTag = "v$($versionMatch.Groups[1].Value)"
           if ($expectedTag -ne $workspaceTag) {
             throw "Release ref $expectedTag does not match workspace version $workspaceTag"
           }
