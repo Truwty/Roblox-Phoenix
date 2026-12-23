@@ -116,5 +116,4 @@ impl PhoinexApp {
                 .color(Color32::from_rgb(169, 151, 132)),
         );
     }
-
 }
