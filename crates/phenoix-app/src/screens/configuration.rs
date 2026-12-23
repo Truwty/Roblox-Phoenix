@@ -121,7 +121,7 @@ impl PhoinexApp {
 
                 let schema = phenoix_mods::schemas::embedded_schemas()
                     .iter()
-                    .find(|(feature_id, _)| *feature_id == self.config_feature_id)
+                    .find(|(feature_id, _)| *feature_id == self.config_feature_id.as_str())
                     .and_then(|(_, bytes)| serde_json::from_slice::<serde_json::Value>(bytes).ok());
                 let mut visual_config = serde_json::from_str::<serde_json::Value>(&self.config_json)
                     .unwrap_or_else(|_| serde_json::Value::Object(serde_json::Map::new()));
