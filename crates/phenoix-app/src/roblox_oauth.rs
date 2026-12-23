@@ -4,7 +4,7 @@
 //! Passwords, browser cookies and .ROBLOSECURITY are never read. Only the refresh
 //! token is persisted, encrypted with current-user Windows DPAPI.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use phenoix_vault::SecretBox;
 #[cfg(windows)]
 use phenoix_vault::{DpapiFileVault, SecretVault};
@@ -138,8 +138,9 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
                     .map_err(|_| "Could not respond to the Roblox sign-in callback.".to_owned())?;
 
                 let request_target = read_request_target(&mut stream)?;
-                let callback_url = Url::parse(&format!("http://localhost:{CALLBACK_PORT}{request_target}"))
-                    .map_err(|_| "Roblox returned an invalid sign-in callback.".to_owned())?;
+                let callback_url =
+                    Url::parse(&format!("http://localhost:{CALLBACK_PORT}{request_target}"))
+                        .map_err(|_| "Roblox returned an invalid sign-in callback.".to_owned())?;
                 if callback_url.path() != "/oauth/callback" {
                     write_callback_page(&mut stream, false);
                     continue;
@@ -159,7 +160,10 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
 
                 if received_state.as_deref() != Some(expected_state) {
                     write_callback_page(&mut stream, false);
-                    return Err("The Roblox sign-in response could not be verified. Please try again.".to_owned());
+                    return Err(
+                        "The Roblox sign-in response could not be verified. Please try again."
+                            .to_owned(),
+                    );
                 }
                 if oauth_error.is_some() {
                     write_callback_page(&mut stream, false);
@@ -219,9 +223,15 @@ fn read_request_target(stream: &mut TcpStream) -> Result<String, String> {
 
 fn write_callback_page(stream: &mut TcpStream, success: bool) {
     let (title, message) = if success {
-        ("Phoinex sign-in complete", "You can close this browser tab and return to Phoinex.")
+        (
+            "Phoinex sign-in complete",
+            "You can close this browser tab and return to Phoinex.",
+        )
     } else {
-        ("Phoinex sign-in not completed", "Return to Phoinex and try signing in again.")
+        (
+            "Phoinex sign-in not completed",
+            "Return to Phoinex and try signing in again.",
+        )
     };
     let body = format!(
         "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{title}</title><style>body{{margin:0;background:#0b0908;color:#f8f1e5;font:16px Segoe UI,Arial,sans-serif;display:grid;place-items:center;min-height:100vh}}main{{max-width:520px;margin:24px;padding:32px;background:#19120e;border:1px solid #5a3a20;border-radius:16px}}h1{{color:#f6b345}}p{{color:#c4ad98}}</style></head><body><main><h1>{title}</h1><p>{message}</p></main></body></html>"
@@ -235,11 +245,7 @@ fn write_callback_page(stream: &mut TcpStream, success: bool) {
     let _ = stream.flush();
 }
 
-fn exchange_code(
-    client_id: &str,
-    code: &str,
-    verifier: &str,
-) -> Result<RobloxIdentity, String> {
+fn exchange_code(client_id: &str, code: &str, verifier: &str) -> Result<RobloxIdentity, String> {
     let mut form = url::form_urlencoded::Serializer::new(String::new());
     form.append_pair("grant_type", "authorization_code")
         .append_pair("client_id", client_id)
@@ -265,7 +271,9 @@ fn exchange_code(
         .get("access_token")
         .and_then(serde_json::Value::as_str)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| "Roblox did not issue an access token. Check the OAuth scopes.".to_owned())?;
+        .ok_or_else(|| {
+            "Roblox did not issue an access token. Check the OAuth scopes.".to_owned()
+        })?;
     let refresh = payload
         .get("refresh_token")
         .and_then(serde_json::Value::as_str)
@@ -277,10 +285,7 @@ fn exchange_code(
     identity_from_access_token(access_token, refresh_token)
 }
 
-fn refresh_flow(
-    client_id: &str,
-    refresh_token: SecretBox,
-) -> Result<RobloxIdentity, String> {
+fn refresh_flow(client_id: &str, refresh_token: SecretBox) -> Result<RobloxIdentity, String> {
     let refresh_value = std::str::from_utf8(refresh_token.expose())
         .map_err(|_| "The saved Roblox link is invalid. Sign in again.".to_owned())?;
     let mut form = url::form_urlencoded::Serializer::new(String::new());
@@ -293,7 +298,10 @@ fn refresh_flow(
         .header("Content-Type", "application/x-www-form-urlencoded")
         .header("Accept", "application/json")
         .send(form.finish().as_bytes())
-        .map_err(|_| "Roblox could not refresh this account link. It may have been revoked; sign in again.".to_owned())?;
+        .map_err(|_| {
+            "Roblox could not refresh this account link. It may have been revoked; sign in again."
+                .to_owned()
+        })?;
 
     let (_, body) = response.into_parts();
     let mut reader = body.into_with_config().limit(RESPONSE_LIMIT).reader();
@@ -307,7 +315,9 @@ fn refresh_flow(
         .get("access_token")
         .and_then(serde_json::Value::as_str)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| "Roblox did not issue a refreshed access token. Sign in again.".to_owned())?;
+        .ok_or_else(|| {
+            "Roblox did not issue a refreshed access token. Sign in again.".to_owned()
+        })?;
     let refresh = payload
         .get("refresh_token")
         .and_then(serde_json::Value::as_str)
@@ -330,7 +340,9 @@ fn identity_from_access_token(
         .header("Accept", "application/json")
         .header("Authorization", &format!("Bearer {token}"))
         .call()
-        .map_err(|_| "Roblox could not verify the authorised account. Try signing in again.".to_owned())?;
+        .map_err(|_| {
+            "Roblox could not verify the authorised account. Try signing in again.".to_owned()
+        })?;
 
     let (_, body) = response.into_parts();
     let mut reader = body.into_with_config().limit(RESPONSE_LIMIT).reader();
@@ -351,7 +363,9 @@ fn identity_from_access_token(
         .get("preferred_username")
         .and_then(serde_json::Value::as_str)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| "Roblox did not return a username. Ensure the profile scope is enabled.".to_owned())?
+        .ok_or_else(|| {
+            "Roblox did not return a username. Ensure the profile scope is enabled.".to_owned()
+        })?
         .to_owned();
     let display_name = payload
         .get("name")
@@ -446,10 +460,17 @@ mod tests {
     fn pkce_verifier_is_long_enough_and_uses_only_unreserved_characters() {
         let verifier = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
         assert!((43..=128).contains(&verifier.len()));
-        assert!(verifier
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte)));
-        assert_eq!(URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())).len(), 43);
+        assert!(
+            verifier
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
+        );
+        assert_eq!(
+            URL_SAFE_NO_PAD
+                .encode(Sha256::digest(verifier.as_bytes()))
+                .len(),
+            43
+        );
     }
 
     #[test]
