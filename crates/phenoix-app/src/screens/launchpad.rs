@@ -50,7 +50,7 @@ impl PhoinexApp {
                         RichText::new("WELCOME BACK")
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(246, 179, 69)),
+                            .color(phenoix_ui::theme::GOLD),
                     );
                     let welcome_name = active
                         .as_ref()
@@ -60,11 +60,11 @@ impl PhoinexApp {
                         RichText::new(format!("{welcome_name}. Ready when you are."))
                             .size(25.0)
                             .strong()
-                            .color(Color32::from_rgb(248, 241, 229)),
+                            .color(phenoix_ui::theme::TEXT),
                     );
                     main.label(
                         RichText::new("Your Roblox setup, library and desktop tools — together.")
-                            .color(Color32::from_rgb(169, 151, 132)),
+                            .color(phenoix_ui::theme::MUTED),
                     );
                     main.add_space(14.0);
 
@@ -169,7 +169,7 @@ impl PhoinexApp {
                             RichText::new("TRENDING EXPERIENCES")
                                 .small()
                                 .strong()
-                                .color(Color32::from_rgb(246, 179, 69)),
+                                .color(phenoix_ui::theme::GOLD),
                         );
                         heading.with_layout(
                             egui::Layout::right_to_left(Align::Center),
@@ -189,7 +189,7 @@ impl PhoinexApp {
                                 loading.label(
                                     RichText::new("Loading live Roblox Discover games…")
                                         .small()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                             } else if let Some(error) = &self.catalog_error {
                                 loading.colored_label(Color32::LIGHT_RED, error);
@@ -197,7 +197,7 @@ impl PhoinexApp {
                                 loading.label(
                                     RichText::new("No live games were returned yet.")
                                         .small()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                             }
                         });
@@ -265,7 +265,7 @@ impl PhoinexApp {
                             RichText::new("YOUR GAMES")
                                 .size(18.0)
                                 .strong()
-                                .color(Color32::from_rgb(248, 241, 229)),
+                                .color(phenoix_ui::theme::TEXT),
                         );
                         heading.with_layout(
                             egui::Layout::right_to_left(Align::Center),
@@ -282,7 +282,7 @@ impl PhoinexApp {
                     main.label(
                         RichText::new("Pick up where you left off.")
                             .small()
-                            .color(Color32::from_rgb(169, 151, 132)),
+                            .color(phenoix_ui::theme::MUTED),
                     );
                     main.add_space(9.0);
 
@@ -387,8 +387,8 @@ impl PhoinexApp {
                     side.set_min_width(right_width);
 
                     egui::Frame::new()
-                        .fill(Color32::from_rgb(22, 18, 16))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .fill(phenoix_ui::theme::SURFACE)
+                        .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                         .corner_radius(egui::CornerRadius::same(12))
                         .inner_margin(14.0)
                         .show(side, |panel| {
@@ -396,7 +396,7 @@ impl PhoinexApp {
                                 RichText::new("YOUR PROFILE")
                                     .small()
                                     .strong()
-                                    .color(Color32::from_rgb(246, 179, 69)),
+                                    .color(phenoix_ui::theme::GOLD),
                             );
                             panel.add_space(8.0);
                             if let Some(profile) = &active {
@@ -404,23 +404,23 @@ impl PhoinexApp {
                                     RichText::new(&profile.display_name)
                                         .size(19.0)
                                         .strong()
-                                        .color(Color32::from_rgb(248, 241, 229)),
+                                        .color(phenoix_ui::theme::TEXT),
                                 );
                                 panel.label(
                                     RichText::new(format!("@{}", profile.username))
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                                 panel.label(
                                     RichText::new(format!("Roblox ID · {}", profile.user_id))
                                         .small()
                                         .monospace()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                                 let (account_state, account_color) =
                                     if matches!(&profile.auth_state, AuthState::Linked { .. }) {
                                         ("LINKED WITH ROBLOX", Color32::from_rgb(137, 184, 128))
                                     } else {
-                                        ("LOCAL PROFILE ONLY", Color32::from_rgb(169, 151, 132))
+                                        ("LOCAL PROFILE ONLY", phenoix_ui::theme::MUTED)
                                     };
                                 panel.label(
                                     RichText::new(account_state)
@@ -432,12 +432,12 @@ impl PhoinexApp {
                                 panel.label(
                                     RichText::new("Connect your Roblox account")
                                         .strong()
-                                        .color(Color32::from_rgb(248, 241, 229)),
+                                        .color(phenoix_ui::theme::TEXT),
                                 );
                                 panel.label(
                                     RichText::new("Link your identity securely using Roblox's official sign-in.")
                                         .small()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                             }
                             panel.add_space(10.0);
@@ -463,8 +463,8 @@ impl PhoinexApp {
                     );
 
                     egui::Frame::new()
-                        .fill(Color32::from_rgb(22, 18, 16))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .fill(phenoix_ui::theme::SURFACE)
+                        .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                         .corner_radius(egui::CornerRadius::same(12))
                         .inner_margin(14.0)
                         .show(side, |panel| {
@@ -472,12 +472,12 @@ impl PhoinexApp {
                                 RichText::new("ROBLOX CLIENT")
                                     .small()
                                     .strong()
-                                    .color(Color32::from_rgb(246, 179, 69)),
+                                    .color(phenoix_ui::theme::GOLD),
                             );
                             panel.add_space(8.0);
                             panel.horizontal(|row| {
                                 let state_color = if client_state.0 == "RUNNING" {
-                                    Color32::from_rgb(246, 179, 69)
+                                    phenoix_ui::theme::GOLD
                                 } else {
                                     Color32::from_rgb(203, 75, 49)
                                 };
@@ -495,7 +495,7 @@ impl PhoinexApp {
                             panel.label(
                                 RichText::new(client_state.1)
                                     .small()
-                                    .color(Color32::from_rgb(169, 151, 132)),
+                                    .color(phenoix_ui::theme::MUTED),
                             );
                             panel.add_space(7.0);
                             if panel.button("Open process monitor").clicked() {
@@ -525,12 +525,12 @@ impl PhoinexApp {
                                     RichText::new(&featured.name)
                                         .size(17.0)
                                         .strong()
-                                        .color(Color32::from_rgb(248, 241, 229)),
+                                        .color(phenoix_ui::theme::TEXT),
                                 );
                                 panel.label(
                                     RichText::new(format!("Public place · {}", featured.place_id))
                                         .small()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                                 panel.add_space(8.0);
                                 if primary_button(panel, "Launch featured game") {
@@ -553,8 +553,8 @@ impl PhoinexApp {
 
                     side.add_space(12.0);
                     egui::Frame::new()
-                        .fill(Color32::from_rgb(22, 18, 16))
-                        .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                        .fill(phenoix_ui::theme::SURFACE)
+                        .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                         .corner_radius(egui::CornerRadius::same(12))
                         .inner_margin(14.0)
                         .show(side, |panel| {
@@ -562,7 +562,7 @@ impl PhoinexApp {
                                 RichText::new("QUICK ACCESS")
                                     .small()
                                     .strong()
-                                    .color(Color32::from_rgb(246, 179, 69)),
+                                    .color(phenoix_ui::theme::GOLD),
                             );
                             for (section, label) in [
                                 (Section::Profiles, "Games library"),
