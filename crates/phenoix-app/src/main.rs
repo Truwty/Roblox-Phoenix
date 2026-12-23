@@ -2696,7 +2696,7 @@ impl eframe::App for PhoinexApp {
                                             for (section, label) in [
                                                 (Section::Home, "Launchpad"),
                                                 (Section::Profiles, "Games"),
-                                                (Section::Accounts, "Players"),
+                                                (Section::Accounts, "Accounts"),
                                                 (Section::Communities, "Communities"),
                                                 (Section::Destinations, "Destinations"),
                                                 (Section::Monitor, "Process monitor"),
