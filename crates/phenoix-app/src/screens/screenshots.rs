@@ -80,9 +80,10 @@ impl PhoinexApp {
         self.screenshot_page = self.screenshot_page.min(page_count.saturating_sub(1));
         let current_page = self.screenshot_page;
         let page_entries = entries
-            .into_iter()
+            .iter()
             .skip(current_page * PAGE_SIZE)
             .take(PAGE_SIZE)
+            .cloned()
             .collect::<Vec<_>>();
 
         ui.add_space(12.0);
@@ -180,7 +181,7 @@ impl PhoinexApp {
                 }
             });
         } else {
-            for entry in entries {
+            for entry in page_entries {
                 surface_card(ui, |row| {
                     row.horizontal_wrapped(|row| {
                         row.vertical(|details| {
