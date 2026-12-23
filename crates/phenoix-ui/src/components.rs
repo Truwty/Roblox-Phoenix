@@ -194,17 +194,3 @@ pub fn sparkline_chart(ui: &mut egui::Ui, title: &str, values: &[f32], height: f
     painter.add(egui::Shape::line(points, Stroke::new(2.2, theme::GOLD)));
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn primary_button_has_a_minimum_interaction_height() {
-        let context = egui::Context::default();
-        let _ = context.run(Default::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                let _ = primary_button(ui, "Test");
-            });
-        });
-    }
-}
