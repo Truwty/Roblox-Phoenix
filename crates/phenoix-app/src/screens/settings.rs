@@ -111,9 +111,14 @@ impl PhoinexApp {
         });
 
         ui.add_space(12.0);
+        let cards_width = ui.available_width();
+        let columns = responsive_columns(cards_width, 300.0, 12.0, 2);
+        let card_width = responsive_card_width(cards_width, columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             surface_card(cards, |card| {
-                card.set_min_width(320.0);
+                let inner_width = (card_width - 30.0).max(180.0);
+                card.set_min_width(inner_width);
+                card.set_max_width(inner_width);
                 section_label(card, "Security and privacy");
                 card.add_space(8.0);
                 for item in [
@@ -126,7 +131,7 @@ impl PhoinexApp {
                 ] {
                     card.horizontal(|row| {
                         row.label(
-                            RichText::new("✓")
+                            RichText::new("OK")
                                 .strong()
                                 .color(phenoix_ui::theme::SUCCESS),
                         );
@@ -136,7 +141,9 @@ impl PhoinexApp {
             });
             cards.add_space(8.0);
             surface_card(cards, |card| {
-                card.set_min_width(320.0);
+                let inner_width = (card_width - 30.0).max(180.0);
+                card.set_min_width(inner_width);
+                card.set_max_width(inner_width);
                 section_label(card, "Keyboard shortcuts");
                 card.add_space(8.0);
                 card.horizontal(|row| {
