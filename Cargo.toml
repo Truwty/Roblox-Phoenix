@@ -16,7 +16,7 @@ members = [
 default-members = ["crates/phenoix-app"]
 
 [workspace.package]
-version = "1.1.6"
+version = "1.2.0
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
