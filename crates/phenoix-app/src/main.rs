@@ -60,6 +60,7 @@ enum CatalogWorkerMessage {
     },
     GameImages(Vec<roblox_catalog::CatalogImage>),
     SavedPlaceImages(Vec<roblox_catalog::CatalogImage>),
+    AccountHeadshots(Vec<roblox_catalog::CatalogImage>),
 }
 
 #[cfg(windows)]
@@ -366,6 +367,8 @@ struct PhoinexApp {
     catalog_images: HashMap<u64, egui::TextureHandle>,
     saved_game_images: HashMap<u64, egui::TextureHandle>,
     saved_icon_requested: HashSet<u64>,
+    account_headshot_images: HashMap<u64, egui::TextureHandle>,
+    account_headshot_requested: HashSet<u64>,
     launch_profiles: Option<LaunchProfileStore>,
     launch_profile_error: Option<String>,
     launch_profile_name: String,
@@ -551,6 +554,8 @@ impl PhoinexApp {
             catalog_images: HashMap::new(),
             saved_game_images: HashMap::new(),
             saved_icon_requested: HashSet::new(),
+            account_headshot_images: HashMap::new(),
+            account_headshot_requested: HashSet::new(),
             launch_profiles,
             launch_profile_error,
             launch_profile_name: String::new(),
@@ -1000,6 +1005,28 @@ impl PhoinexApp {
             });
     }
 
+    fn start_account_headshots(&mut self, user_ids: Vec<u64>, context: egui::Context) {
+        let missing = user_ids
+            .into_iter()
+            .filter(|id| {
+                !self.account_headshot_images.contains_key(id)
+                    && self.account_headshot_requested.insert(*id)
+            })
+            .collect::<Vec<_>>();
+        if missing.is_empty() {
+            return;
+        }
+
+        let sender = self.catalog_sender.clone();
+        let _ = std::thread::Builder::new()
+            .name("phoinex-roblox-account-headshots".to_owned())
+            .spawn(move || {
+                let images = roblox_catalog::download_user_headshots(&missing, 50);
+                let _ = sender.send(CatalogWorkerMessage::AccountHeadshots(images));
+                context.request_repaint();
+            });
+    }
+
     fn collect_catalog_messages(&mut self, context: &egui::Context) {
         loop {
             match self.catalog_receiver.try_recv() {
@@ -1135,6 +1162,22 @@ impl PhoinexApp {
                                 egui::TextureOptions::LINEAR,
                             );
                             self.saved_game_images.insert(image.target_id, texture);
+                        }
+                    }
+                }
+                Ok(CatalogWorkerMessage::AccountHeadshots(images)) => {
+                    for image in images {
+                        if let Ok(decoded) = image::load_from_memory(&image.bytes) {
+                            let rgba = decoded.thumbnail(128, 128).to_rgba8();
+                            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+                            let color_image =
+                                egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+                            let texture = context.load_texture(
+                                format!("roblox-account-headshot-{}", image.target_id),
+                                color_image,
+                                egui::TextureOptions::LINEAR,
+                            );
+                            self.account_headshot_images.insert(image.target_id, texture);
                         }
                     }
                 }
