@@ -3352,7 +3352,10 @@ impl PhoinexApp {
                                 .color(Color32::from_rgb(211, 183, 151)),
                         );
                         copy.add_space(12.0);
-                        copy.add_enabled_ui(!self.oauth_login_pending, |actions| {
+                        copy.add_enabled_ui(
+                            !self.oauth_login_pending
+                                && roblox_oauth::validate_client_id(&self.roblox_oauth_client_id),
+                            |actions| {
                             if primary_button(actions, "Continue with Roblox") {
                                 self.start_roblox_login();
                             }
@@ -3462,7 +3465,7 @@ impl PhoinexApp {
                     RichText::new("Create a private OAuth app in the Roblox Creator Dashboard. Select the Account Linking Tools category and the openid and profile scopes.")
                         .color(text),
                 );
-                settings.hyperlink_to("Open Roblox OAuth app settings", "https://create.roblox.com/dashboard/credentials");
+                settings.hyperlink_to("Read Roblox OAuth app registration instructions", "https://create.roblox.com/docs/cloud/auth/oauth2-registration");
                 settings.add_space(9.0);
                 settings.label(RichText::new("CLIENT ID").small().strong().color(muted));
                 settings.horizontal(|settings| {
@@ -5081,6 +5084,9 @@ impl eframe::App for PhoinexApp {
         visuals.selection.bg_fill = Color32::from_rgb(112, 62, 26);
         visuals.selection.stroke.color = text;
         ui.ctx().set_visuals(visuals);
+        ui.spacing_mut().item_spacing = egui::vec2(10.0, 9.0);
+        ui.spacing_mut().button_padding = egui::vec2(12.0, 8.0);
+        ui.spacing_mut().interact_size.y = 36.0;
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(bg).inner_margin(0.0))
@@ -5331,10 +5337,13 @@ impl eframe::App for PhoinexApp {
                                         {
                                             self.quick_actions_open = !self.quick_actions_open;
                                         }
-                                        let profile_label = self
-                                            .active_profile()
-                                            .map(|profile| profile.display_name)
-                                            .unwrap_or_else(|| "Set profile".to_owned());
+                                        let profile_label = self.active_profile().map(|profile| {
+                                            if matches!(&profile.auth_state, AuthState::Linked { .. }) {
+                                                format!("@{}", profile.username)
+                                            } else {
+                                                format!("{} · local", profile.display_name)
+                                            }
+                                        }).unwrap_or_else(|| "Link Roblox".to_owned());
                                         if bar
                                             .button(format!("◎ {profile_label}"))
                                             .clicked()
