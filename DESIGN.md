@@ -60,6 +60,7 @@ Search is local-only and covers saved Phoinex profiles, saved public experiences
 
 - Navigation glyphs are vector-drawn and do not depend on the user's symbol font.
 - Roblox experience titles and creator names are content, not layout constraints; they must wrap inside the card width.
+- Roblox catalogue cards request the public 16:9 experience thumbnail by universe ID. The official square game icon is used only when a thumbnail is unavailable or fails to download.
 - Image frames use a consistent 16:9 ratio and are fitted without stretching.
 - Cards calculate their inner width after padding before placing images, titles, metadata or actions.
 - All multi-action rows use wrapping layouts at narrow widths.
