@@ -22,11 +22,7 @@ impl PhoinexApp {
                 ui.spinner();
                 status_badge(ui, "WAITING FOR ROBLOX", gold);
             } else {
-                status_badge(
-                    ui,
-                    "OFFICIAL OAUTH · PKCE",
-                    phenoix_ui::theme::SUCCESS,
-                );
+                status_badge(ui, "OFFICIAL OAUTH · PKCE", phenoix_ui::theme::SUCCESS);
             }
         });
         ui.add_space(16.0);
