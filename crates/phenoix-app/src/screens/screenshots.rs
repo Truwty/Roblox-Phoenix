@@ -228,7 +228,7 @@ impl PhoinexApp {
         if result_count > PAGE_SIZE {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|controls| {
-                if secondary_button(controls, "← Previous") && current_page > 0 {
+                if secondary_button(controls, "Previous page") && current_page > 0 {
                     self.screenshot_page = current_page - 1;
                 }
                 controls.label(
@@ -242,7 +242,7 @@ impl PhoinexApp {
                     .strong()
                     .color(phenoix_ui::theme::GOLD),
                 );
-                if secondary_button(controls, "Next →") && current_page + 1 < page_count {
+                if secondary_button(controls, "Next page") && current_page + 1 < page_count {
                     self.screenshot_page = current_page + 1;
                 }
             });
