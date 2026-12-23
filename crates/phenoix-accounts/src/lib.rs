@@ -3,7 +3,7 @@
 //! Persistent, metadata-only Roblox account profiles.
 //! Roblox passwords, cookies, access tokens and session state are never read or stored.
 
-use phenoix_core::AccountProfile;
+use phenoix_core::{AccountProfile, AuthState};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -146,6 +146,64 @@ impl AccountStore {
             self.document.active_profile_id = Some(id);
         }
         self.persist()?;
+        Ok(id)
+    }
+
+    /// Links identity claims returned by Roblox's official OAuth userinfo endpoint.
+    /// This persists profile metadata only; the OAuth refresh token is stored separately via DPAPI.
+    pub fn link_verified_profile(
+        &mut self,
+        username: &str,
+        display_name: &str,
+        user_id: u64,
+    ) -> Result<Uuid, AccountStoreError> {
+        let username = username.trim();
+        let display_name = display_name.trim();
+        let valid_username = (3..=20).contains(&username.len())
+            && username
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+        let valid_display = !display_name.is_empty()
+            && display_name.chars().count() <= 32
+            && !display_name.chars().any(char::is_control);
+        if !valid_username || !valid_display || user_id == 0 {
+            return Err(AccountStoreError::InvalidProfile);
+        }
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
+        let existing_id = self
+            .document
+            .profiles
+            .values()
+            .find(|profile| profile.user_id == user_id)
+            .map(|profile| profile.id);
+        let id = if let Some(id) = existing_id {
+            let profile = self.document.profiles.get_mut(&id).expect("profile was found");
+            profile.username = username.to_owned();
+            profile.display_name = display_name.to_owned();
+            profile.auth_state = AuthState::Linked { linked_at_unix: now };
+            id
+        } else {
+            let mut profile = AccountProfile::new(
+                username.to_owned(),
+                display_name.to_owned(),
+                user_id,
+            );
+            profile.auth_state = AuthState::Linked { linked_at_unix: now };
+            let id = profile.id;
+            self.document.profiles.insert(id, profile);
+            id
+        };
+
+        let previous_active = self.document.active_profile_id;
+        self.document.active_profile_id = Some(id);
+        if let Err(error) = self.persist() {
+            self.document.active_profile_id = previous_active;
+            return Err(error);
+        }
         Ok(id)
     }
 
