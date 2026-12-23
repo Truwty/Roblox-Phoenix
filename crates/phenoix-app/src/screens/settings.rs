@@ -79,7 +79,11 @@ impl PhoinexApp {
                         .size(17.0)
                         .color(phenoix_ui::theme::TEXT),
                 );
-                status_badge(row, &format!("VERSION {}", env!("CARGO_PKG_VERSION")), phenoix_ui::theme::GOLD);
+                status_badge(
+                    row,
+                    &format!("VERSION {}", env!("CARGO_PKG_VERSION")),
+                    phenoix_ui::theme::GOLD,
+                );
                 status_badge(row, "WINDOWS COMPANION", phenoix_ui::theme::MUTED);
             });
             card.label(
@@ -89,11 +93,20 @@ impl PhoinexApp {
             );
             card.add_space(8.0);
             card.horizontal_wrapped(|links| {
-                links.hyperlink_to("GitHub repository", "https://github.com/Truwty/Roblox-Phoenix");
+                links.hyperlink_to(
+                    "GitHub repository",
+                    "https://github.com/Truwty/Roblox-Phoenix",
+                );
                 links.separator();
-                links.hyperlink_to("Security policy", "https://github.com/Truwty/Roblox-Phoenix/blob/main/SECURITY.md");
+                links.hyperlink_to(
+                    "Security policy",
+                    "https://github.com/Truwty/Roblox-Phoenix/blob/main/SECURITY.md",
+                );
                 links.separator();
-                links.hyperlink_to("MIT licence", "https://github.com/Truwty/Roblox-Phoenix/blob/main/LICENSE");
+                links.hyperlink_to(
+                    "MIT licence",
+                    "https://github.com/Truwty/Roblox-Phoenix/blob/main/LICENSE",
+                );
             });
         });
 
@@ -105,7 +118,12 @@ impl PhoinexApp {
                 .corner_radius(egui::CornerRadius::same(10))
                 .inner_margin(12.0)
                 .show(ui, |panel| {
-                    panel.label(RichText::new("STORAGE NEEDS ATTENTION").small().strong().color(phenoix_ui::theme::CRIMSON));
+                    panel.label(
+                        RichText::new("STORAGE NEEDS ATTENTION")
+                            .small()
+                            .strong()
+                            .color(phenoix_ui::theme::CRIMSON),
+                    );
                     panel.label(error);
                 });
         }
