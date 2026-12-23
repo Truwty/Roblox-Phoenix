@@ -32,9 +32,18 @@ The release package contains:
 
 - RobloxPhoinex.exe
 - portable.flag
-- README.md, LICENSE, SECURITY.md and this build guide
-- Bundled brand and README artwork under assets/
-- SHA256SUMS.txt
+- README.md and the MIT licence
+- Security, build, design, architecture, feature-catalogue, testing, contribution and UI-revamp audit guides:
+  - SECURITY.md
+  - BUILDING.md
+  - DESIGN.md
+  - ARCHITECTURE.md
+  - MOD_CATALOG.md
+  - TESTING.md
+  - CONTRIBUTING.md
+  - UI-REVAMP-AUDIT.md
+- The complete bundled `assets/` tree, including brand and README preview artwork
+- SHA256SUMS.txt, containing the SHA-256 of RobloxPhoinex.exe
 
 Extract the complete archive to a user-writable folder before running the executable. With portable.flag beside the application, Phoinex stores portable data in .\phenoix_data\. Existing internal storage names are retained for compatibility; the default development data folder remains %LOCALAPPDATA%\RobloxPhenoix\. The folder is not renamed or migrated automatically.
 

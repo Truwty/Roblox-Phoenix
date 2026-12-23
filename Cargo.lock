@@ -1793,6 +1793,7 @@ dependencies = [
  "phenoix-ipc",
  "phenoix-launch",
  "phenoix-mods",
+ "phenoix-ui",
  "phenoix-vault",
  "phenoix-win32",
  "serde_json",

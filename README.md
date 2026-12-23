@@ -55,18 +55,34 @@ The portable ZIP includes the executable, README, licence, security/build notes,
 
 ## 🖥️ Screens
 
-The following are **Phoinex interface concept renders** for the Lunar-inspired desktop layout: compact icon navigation, a wide launch hero, a saved-game library and a contextual side panel. They are not photographs or captures from a running release executable. Values that depend on a running Roblox Player are shown as placeholders rather than invented.
+The following are **Phoinex UI redesign previews** for the approved redesign branch. They are authored design previews, not photographs or captures from a running Windows executable. Genuine runtime screenshots will replace these previews after the Windows desktop acceptance pass.
 
 <p align="center">
-  <img src="assets/readme/dashboard-preview.svg" width="100%" alt="Phoinex Launchpad interface concept render" />
+  <img src="assets/readme/redesign-launchpad.svg" width="100%" alt="Phoinex Launchpad redesign preview" />
 </p>
 
 <p align="center">
-  <img src="assets/readme/features-preview.svg" width="100%" alt="Phoinex Process Monitor interface concept render" />
+  <img src="assets/readme/redesign-games.svg" width="100%" alt="Phoinex Games Discover redesign preview" />
 </p>
 
 <p align="center">
-  <img src="assets/readme/communities-preview.svg" width="100%" alt="Phoinex Discord and Yapin support destinations preview" />
+  <img src="assets/readme/redesign-feature-workspace.svg" width="100%" alt="Phoinex dedicated feature workspace redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-accounts.svg" width="100%" alt="Phoinex Accounts redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-monitor.svg" width="100%" alt="Phoinex Process Monitor redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-configuration.svg" width="100%" alt="Phoinex Feature Configuration redesign preview" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/redesign-screenshot-vault.svg" width="100%" alt="Phoinex Screenshot Vault redesign preview" />
 </p>
 
 ## ⚙️ Features
@@ -77,12 +93,12 @@ The following are **Phoinex interface concept renders** for the Lunar-inspired d
 - **Games** — browse Roblox's live public Discover categories, search the public experience catalogue, view Roblox-supplied player counts and official game icons, and save experiences to a local launch library. Category and keyword-search results come from Roblox; this is not a locally invented or third-party game list. Private-server access codes are not accepted.
 
 Roblox does not expose a single public endpoint that dumps every experience in one request. Phoinex loads the public Discover chart categories and follows their available pages; keyword search uses Roblox's paginated public search results. Hidden, private or otherwise non-public experiences are not included, and search results depend on the query and Roblox's current catalogue response.
-- **Players** — store local username, display-name and public numeric User ID labels. Selecting a label changes Phoinex's local preference only; it does not sign in to Roblox or switch the identity authenticated in the official client.
-- **Communities** — quick links to the two Phoinex support servers and official Roblox Communities, plus persistent custom bookmarks for approved public Discord, Yapin and Roblox Communities links.
-- **Marketplace** — opens the official Roblox Marketplace / Creator Store externally. This is separate from the Games experience-discovery catalogue.
-- **Chat** — opens the official Roblox messaging destination externally. Phoinex does not read, send or automate messages.
+- **Accounts** — official Roblox OAuth identity linking, public Roblox headshots, local-only profile labels, profile selection and token refresh/unlink management. A selected Phoinex profile does not switch the separate account used by Roblox Player.
+- **Communities** — Phoinex support links, official Roblox Communities and persistent user-managed public bookmarks.
+- **Destinations** — a unified set of external links to the official Roblox Marketplace, Creator Store, Messages and Communities. Phoinex does not mirror listings or automate messages.
 - **Local search** — searches your saved Phoinex account labels, saved experience names/place IDs and local tool/page names. Global experience search is provided separately by the Games section through Roblox's public search endpoint.
-- **Expandable navigation rail** — compact icon rail which expands on hover, with the main destinations separated from the built-in tools.
+- **Expandable navigation rail** — compact icon rail with explicit expand/collapse control, hover labels and tool destinations.
+- **Command palette** — press Ctrl+K to search and open Phoinex pages. Escape closes it.
 - **Quick Actions** — shortcuts between Phoinex pages and local actions. It does not simulate Roblox keypresses, macros or gameplay input.
 
 ### Roblox Player monitor
@@ -106,8 +122,8 @@ Metrics refresh about once per second while the Phoinex window is active. Access
 
 | Tool | What it does |
 |---|---|
-| Feature library | Lists the built-in feature modules and their current implementation status. |
-| Feature configuration | Stores Phoinex-owned JSON configuration at Base, Account and Game scope, validates the merged result against the embedded schema, and supports feature-only data share codes. Imports load into the editor and still require Save-layer validation. |
+| Feature library | Presents the built-in tools as a status catalogue. Each available tool opens a dedicated workspace instead of stacking every utility form on one page. |
+| Feature configuration | Uses embedded JSON Schemas to expose supported booleans, bounded numbers, enums and text values as visual controls, with an advanced JSON editor for complex values. Base, Account and Game inheritance is validated on save; feature-only share codes remain supported. |
 | Screenshot Vault | Recursively indexes images inside a folder you choose. It has depth, entry, size and pixel limits; does not follow symlinks; loads previews only when requested. |
 | Screenshot Effects | Creates a new processed PNG from a selected image using a preset. The source image is not overwritten. |
 | Data-only packs | Imports supported theme/profile archives with size, path, file-type and SHA-256 checks, durable transactions, recovery and previous-version backups. Archives are not executable plugins. |
@@ -123,7 +139,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The Accounts screen links Roblox identities through the official consent page, with clear linked/local-only states and encrypted refresh-token storage. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; those read-only requests do not need an account or cookie.
+Phoinex uses the shared `phenoix-ui` design system: deep black surfaces, warm gold, ember orange, restrained crimson, shared components and a persistent native navigation rail. The application shell is designed for a minimum 1024 × 680 logical-pixel window and adapts content by available width. The Accounts screen links Roblox identities through the official consent page, with clear linked/local-only states and encrypted refresh-token storage. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; those read-only requests do not need an account or cookie.
 
 | Token | Value |
 |---|---|
@@ -198,7 +214,8 @@ See [BUILDING.md](BUILDING.md) for portable packaging, checksums and signing not
 crates/
 ├── phenoix-app/       Native application entry point and page composition
 │   ├── navigation.rs  Primary and tools navigation model
-│   └── ui.rs          Shared widgets and display helpers
+│   ├── screens/        Dedicated screen renderers
+│   └── ui.rs          App-specific formatting helpers
 ├── phenoix-ui/        Shared egui presentation primitives
 ├── phenoix-core/      Domain contracts and state machines
 ├── phenoix-accounts/  Local profile and configuration stores
@@ -235,6 +252,7 @@ Do not interpret an unimplemented catalogue specification as a working feature. 
 ## 🧭 Project documentation
 
 - [Desktop design system](DESIGN.md)
+- [UI revamp implementation audit and release gates](UI-REVAMP-AUDIT.md)
 - [Architecture and implementation contract](ARCHITECTURE.md)
 - [Built-in feature catalogue](MOD_CATALOG.md)
 - [Security model](SECURITY.md)

@@ -1,8 +1,10 @@
 # Phoinex desktop design system
 
-## Direction
+## Product direction
 
-Phoinex uses the Lunar-style information architecture as a reference, not its visual identity. The product remains distinctly Phoinex: black surfaces, warm gold, ember orange and restrained crimson.
+Phoinex is a native Windows companion for Roblox. The interface should feel like a focused desktop product rather than a collection of unrelated utility forms. It uses Lunar-inspired information architecture as a reference, not its visual identity.
+
+The visual language remains distinctly Phoinex: deep black surfaces, warm gold, ember orange and restrained crimson. Gold identifies primary actions and selection; orange is secondary emphasis; crimson is reserved for errors and destructive actions.
 
 ## Colour tokens
 
@@ -10,52 +12,98 @@ Phoinex uses the Lunar-style information architecture as a reference, not its vi
 |---|---|---|
 | Canvas | `#0A0909` | Main application background |
 | Surface | `#161210` | Cards and panels |
-| Raised surface | `#1D1815` | Hoverable cards and controls |
+| Raised surface | `#1F1814` | Controls and elevated cards |
+| Hover surface | `#3A2316` | Hovered controls |
 | Border | `#38271D` | Quiet dividers and outlines |
 | Gold | `#F6B345` | Primary actions, selected states and section labels |
-| Orange | `#ED6F26` | Warm secondary emphasis |
-| Crimson | `#C43827` | Errors and rare warning states |
+| Orange | `#ED6F26` | Secondary emphasis |
+| Crimson | `#C43827` | Errors and destructive actions |
 | Text | `#F8F1E5` | Primary content |
 | Muted | `#A99584` | Supporting content |
+| Success | `#85B089` | Successful or connected states |
 
-## Shell
+## Shared presentation layer
 
-- Pinned, collapsible navigation rail; the user controls its width with a visible toggle. Hovering never changes the layout.
-- Breadcrumb/search/action header at the top of the content area.
-- Main content remains scrollable and uses the full available width.
-- Navigation remains available from every page.
-- Search is local-only: saved profiles, saved public experiences and built-in Phoinex pages.
+`phenoix-ui` is the shared presentation crate used by the application. It owns the colour tokens and reusable egui components:
+
+- Global dark-theme application and consistent control spacing.
+- Primary, secondary and destructive buttons.
+- Page headers and section labels.
+- Status badges.
+- Surface cards.
+- Metric cards and empty states.
+
+Screen-specific code must use these shared components instead of inventing new colours, radii or interaction styles. Platform operations and domain state remain outside the presentation crate.
+
+## Application shell
+
+- Pinned, collapsible navigation rail. Hovering never changes its width.
+- Main destinations: Launchpad, Games, Accounts, Communities and Destinations.
+- Tool destinations: Process Monitor, Feature Library, Feature Configuration, Screenshot Vault, Diagnostics and Settings.
+- Breadcrumb/page title, local search, quick actions and account shortcut.
+- `Ctrl+K` opens the command palette; Escape closes the palette or Quick Actions.
+- Collapsed navigation must expose a tooltip for every destination.
+- The content area is vertically scrollable and must not force unnecessary horizontal scrolling.
+- The minimum supported window size is 1024 × 680 logical pixels.
+- Launchpad switches from the two-column dashboard to a single-column layout when the available content width is below 940 logical pixels; the account and process status remains available as a compact strip.
+- Accounts, feature cards, community cards, gallery entries, diagnostics and quick actions wrap their controls instead of forcing a fixed-width row.
+
+Search is local-only and covers saved Phoinex profiles, saved public experiences and built-in pages. It does not silently query Roblox's global catalogue.
 
 ## Launchpad
 
-- Personal welcome and a high-contrast brand hero with official Roblox launch, Accounts and Games navigation actions.
-- Local profile, saved-game and module counts.
-- Saved public experience cards with launch and detail actions.
-- Right-hand contextual panels for the selected local profile, verified Roblox Player process detection, and a featured shortcut from the user's own library.
-- No fabricated friend presence, recommendations, game analytics, player counts or server status.
+The Launchpad is the application home, not a duplicate Games page. It prioritises:
 
-## Game library and details
+- Official Roblox launch.
+- Resume and saved public experiences.
+- Account-link status.
+- Verified Roblox Player process state.
+- Quick access to important tools.
 
-- Cards are generated from local saved experience records only.
-- Details show the user-supplied name and numeric public place ID, local selection state and whether a successful launch has been recorded.
-- Game-page links open the official Roblox website.
-- All launch actions continue through the existing official Roblox launch broker.
+Do not fabricate friend presence, recommendations, game analytics, server status or process metrics.
+
+## Games
+
+Games has two distinct views:
+
+- **Discover:** Roblox's live public Discover categories, keyword search, public player counts, Roblox-supplied artwork and pagination.
+- **My Library:** locally saved public experiences, launch shortcuts and manual public place-ID entry.
+
+Game details show local shortcut information and official Roblox links. Launch actions continue through the existing official launch broker. Private-server access codes are not accepted.
+
+## Accounts
+
+Accounts is OAuth-first. It distinguishes a Roblox identity linked through official OAuth from a local-only profile and from the separate login session used by Roblox Player.
+
+- Public profile headshots are fetched asynchronously from Roblox's public avatar endpoint by numeric user ID; the UI keeps an initial-letter fallback and does not attach OAuth credentials to the request.
+- Official Roblox OAuth 2.0 authorization-code flow with PKCE.
+- Only `openid profile` scopes.
+- Exact loopback callback: `http://localhost:3000/oauth/callback`.
+- OAuth refresh tokens remain protected by current-user Windows DPAPI.
+- Unlinking removes the Phoinex profile and its stored refresh token only after explicit confirmation.
+- A linked Phoinex identity does not switch the account signed into Roblox Player.
+
+## Feature Library and configuration
+
+The Feature Library is a catalogue, not a long page containing every utility form. Each implemented tool opens its own workspace. Specification-only features remain clearly marked. Screenshot Vault and Crash Forensics open their dedicated destinations.
+
+Feature Configuration preserves Base → Account → Game inheritance, schema validation, local JSON storage and bounded share codes. Configuration remains Phoinex-owned and is never written into Roblox files.
+
+Imported packs are data-only. They are validated and never executed as code.
+
+## Monitor, screenshots and diagnostics
+
+- Process Monitor reports only metrics available through the verified, read-only Windows process path.
+- FPS, frame time, in-game server ping and AFK state must not be invented.
+- Screenshot Vault only indexes a user-selected folder, retains its existing traversal and image limits, renders at most 48 gallery entries per page, and never overwrites source images.
+- Diagnostics remains opt-in and redacts credentials, identifiers and local paths.
+
+## Destinations and communities
+
+Roblox Marketplace, Creator Store, Messages and Communities open official destinations externally. Phoinex does not mirror marketplace listings or read, send or automate messages. Phoinex support links and user-managed bookmarks remain in Communities.
 
 ## Compatibility and integrity
 
-This is a presentation-layer redesign. Existing JSON stores, launch-profile ordering, account metadata, process-monitor permissions, IPC and Windows integration remain the source of truth. No Roblox client injection, memory reads/writes, client patching, game automation, global catalogue scraping or private-server code storage is introduced.
+A UI redesign must preserve the existing JSON stores, account metadata, OAuth vault, game-launch broker, process-monitor permissions, IPC, feature schemas, transaction journal, rollback and Windows integration.
 
-## Roblox account linking
-
-- The Accounts page is OAuth-first: clear link action, connected identity cards, active-profile state, refresh and unlink controls.
-- Use Roblox's official OAuth 2.0 authorization-code flow with PKCE as a public native client; request only the `openid profile` scopes.
-- Redirect to the exact registered loopback URL `http://localhost:53682/oauth/callback`. Validate the random state value and exchange the one-time code with the PKCE verifier.
-- Only the rotating refresh token is persisted, encrypted with current-user Windows DPAPI. Access tokens and authorization codes remain memory-only.
-- A linked Phoinex identity does not switch the distinct session used by the official Roblox Player.
-- The manual profile form is retained as a collapsed local-only option and is never labelled as authenticated.
-
-## Accounts visual treatment
-
-- Warm black/charcoal surfaces, restrained copper borders, gold primary action, ember orange highlight and crimson only for errors.
-- Connected and local-only profiles have distinct status labels and a single active profile indicator.
-- OAuth app setup is visible but secondary; the Client ID is stored locally and never treated as a secret. The UI never requests the OAuth app secret.
+Phoinex must not inject into Roblox, read or write Roblox process memory, patch client files, collect passwords or cookies, automate gameplay, or store private-server access codes.
