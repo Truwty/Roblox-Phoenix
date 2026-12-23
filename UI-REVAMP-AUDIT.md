@@ -1,9 +1,9 @@
 # Phoinex UI revamp — implementation audit
 
-**Working branch:** `redesign/complete-ui-revamp`  
-**Pull request:** [#11 — Complete Phoinex UI revamp](https://github.com/Truwty/Roblox-Phoenix/pull/11)  
-**Base:** `main` (kept unchanged)  
-**Release boundary:** this is a draft implementation. Do not merge, tag, publish or distribute a release without separate final approval.
+**Merged branch:** `main`  
+**Pull request:** [#11 — Complete Phoinex UI revamp](https://github.com/Truwty/Roblox-Phoenix/pull/11) (merged 23 December 2026)  
+**Merge commit:** [`9489b77a8a794f56c35d19134c1268cccacd27ef`](https://github.com/Truwty/Roblox-Phoenix/commit/9489b77a8a794f56c35d19134c1268cccacd27ef)  
+**Release boundary:** the implementation is merged and a Windows x64 CI artifact is available. This is not a GitHub Release or a signed installer. The hosted CI runner cannot provide the required OpenGL desktop environment for interactive visual acceptance, so the manual Windows checks and genuine runtime screenshots below remain outstanding.
 
 This document records the work delivered against the approved UI-revamp phases and separates code implementation from runtime acceptance. Design-preview SVGs in `assets/readme/` are concept renders, not screenshots from the running Windows executable.
 
@@ -147,37 +147,45 @@ This document records the work delivered against the approved UI-revamp phases a
 - Inspect keyboard-only operation, focus visibility, long content, minimum-window layout, reduced motion and actual assistive-technology behaviour.
 - Capture performance observations from the running application. No performance benchmark is claimed from the design previews.
 
-## 9. Testing, documentation, screenshots and release preparation
+## 9. Testing, documentation, screenshots and build verification
 
 **Implemented**
 
 - Updated `README.md`, `DESIGN.md` and `TESTING.md`.
 - Added seven authored SVG design previews covering Launchpad, Games, Feature Workspace, Accounts, Process Monitor, Configuration and Screenshot Vault.
-- Windows CI is configured for formatting, full workspace tests, Windows x64 release compilation, portable packaging, SHA-256 checksum generation and artifact upload.
-- Portable packaging includes README, licence, security/build/design/test documentation, architecture, feature catalogue, contribution guide, UI audit, assets, `portable.flag` and the executable checksum. The latest workflow update adds every Markdown guide linked from the packaged README.
+- Windows CI runs formatting, full workspace tests, Windows x64 release compilation, portable packaging, SHA-256 checksum generation and artifact upload.
+- Portable packaging includes README, licence, security/build/design/test documentation, architecture, feature catalogue, contribution guide, this UI audit, assets, `portable.flag` and the executable checksum.
 
-**Verification checkpoint**
+**Latest merged-main verification**
 
-- Full Windows x64 CI passed on commit `1317d2b5ded9fabd9704c73be1b4e5fe4c13dc3d` (push run `51281320194` and draft-PR run `51281326247`): pinned toolchain setup, Rust formatting, all workspace tests, release executable build, portable packaging and artifact upload.
-- The core UI source checkpoint passed full Windows x64 CI on commit `1317d2b5ded9fabd9704c73be1b4e5fe4c13dc3d` (push run `51281320194` and draft-PR run `51281326247`): pinned toolchain setup, Rust formatting, all workspace tests, release executable build, portable packaging and artifact upload.
-- The expanded portable-documentation manifest passed the same full Windows pipeline on commit `b290eb7c3038235e5b5eedbf06eb576c5486f216` (push run `51282912838`): formatting, all workspace tests, release build, packaging and artifact upload.
-- That expanded-package run produced the `RobloxPhoinex-windows-x64` Actions artifact (8,303,376 bytes; artifact ID `17641726732`) with outer artifact digest `sha256:a9d861de79aac72464866aec6a5d12a2a8966a1b0a28380c1b5c4f60381867bf`. It includes all README-linked Markdown guides and the full `assets/` tree. It is a CI artifact, not a GitHub release.
-- The verified source includes screenshot pagination ownership, schema-bounded numeric controls, stale catalogue-search response rejection, stable egui IDs and Node 24-pinned GitHub Actions. Accounts subsequently gained asynchronous public Roblox headshots with initial-letter fallbacks, removing the previously unused helper warning in principle.
-- The current branch head adds the headshot implementation and its documentation after the successful `b290eb7c` package checkpoint. Its own complete Windows CI run still needs to pass before the latest account-avatar change is marked verified. Genuine runtime screenshots and physical Windows desktop acceptance remain outstanding.
-- Genuine runtime screenshots and physical Windows desktop acceptance have not been performed. The seven SVGs remain design previews, not runtime captures.
+- PR [#11](https://github.com/Truwty/Roblox-Phoenix/pull/11) was merged to `main` on 23 December 2026. The merge commit is [`9489b77a8a794f56c35d19134c1268cccacd27ef`](https://github.com/Truwty/Roblox-Phoenix/commit/9489b77a8a794f56c35d19134c1268cccacd27ef).
+- Windows x64 CI completed successfully for that exact `main` commit in push run [`51298291507`](https://github.com/Truwty/Roblox-Phoenix/actions/runs/51298291507). Formatting, all workspace tests, release executable build, portable packaging, smoke-test stage and artifact upload all reported success.
+- **Smoke-test limitation:** the hosted runner exposed Microsoft GDI Generic OpenGL 1.1. The app uses `egui_glow`, which requires OpenGL 2.0 or newer, so interactive window and focus checks were skipped by the smoke-test. A successful job status does not prove those visual checks passed.
+- The merged-main Actions artifact is `RobloxPhoinex-windows-x64` (artifact ID `17648493120`; expiry 6 January 2027). Its outer artifact digest is `sha256:ad87490caefa8c97db2f6626a42eaad062d8ff31d522748189e074f025d04f56`.
+- The executable's bundled SHA-256 is `5e038f8286f2f4d6020a3f2a86da4ad05aadf2b491fc70101ca7cc992ab7803a`. The downloaded executable was compared with the package checksum and matched.
+- The CI artifact contains the Windows executable and a portable ZIP with the documentation and assets. It is a workflow artifact, not a GitHub Release. No tag, signed installer or public release was created.
+- The SVGs in `assets/readme/` remain authored design previews. They must not be described as screenshots captured from the running application.
 
-## 10. Release gate
+## 10. Remaining Windows acceptance and release status
 
-Do not mark this revamp release-ready until all of the following are true:
+**Still required on a normal Windows desktop**
 
-1. Latest branch head passes `cargo fmt --all -- --check`.
-2. Latest branch head passes `cargo test --workspace --locked`.
-3. Latest branch head completes `cargo build --release --locked --target x86_64-pc-windows-msvc`.
-4. Portable package and SHA-256 checksum are generated and the Actions artifact is uploaded.
-5. The artifact is downloaded and checksum-verified.
-6. The executable opens its dashboard directly and passes the desktop checks in `TESTING.md`.
-7. Genuine screenshots are captured from the running executable at representative screen sizes; SVG concept renders must not be relabelled as runtime captures.
-8. Existing account, OAuth, game-launch, storage, monitor, archive and screenshot behaviours pass their compatibility checks.
-9. The owner separately approves merge/release.
+1. Confirm the executable opens the dashboard directly and that tray reopen, close and exit behaviour work.
+2. Exercise Roblox OAuth success, denial, cancellation, state mismatch, timeout, refresh and unlink cases.
+3. Verify live catalogue search/pagination, saving, launching, restart persistence and confirmed/cancelled deletion using real public experiences.
+4. Exercise Feature Library workspaces and schema-backed Configuration controls, including validation failures and Advanced JSON.
+5. Compare Process Monitor values with Windows process tools while Roblox Player is running.
+6. Test Screenshot Vault limits and failure cases, and inspect a diagnostics ZIP to confirm redaction.
+7. Complete the responsive matrix in `TESTING.md` (1024×680, 1280×800, 1440×900 and 1920×1080; 100%, 125%, 150% and 200% scaling).
+8. Inspect keyboard-only operation, visible focus, screen-reader and Windows high-contrast behaviour, long content, dialog focus restoration and performance in the actual application.
+9. Capture genuine screenshots from the running executable at representative sizes. Do not relabel SVG design previews as runtime captures.
 
-The draft PR is intentionally not a release. No merge, tag, GitHub release or publication is authorised by this audit.
+**Current status**
+
+- Source implementation: merged into `main`.
+- Automated Windows x64 formatting, workspace tests, release build and portable packaging: passed.
+- Downloadable merged-main executable and portable package: produced; executable checksum verified.
+- Interactive Windows visual/accessibility acceptance and genuine runtime screenshots: outstanding because the hosted runner lacks a supported OpenGL desktop environment.
+- Public GitHub Release/tag and code signing: not created.
+
+The merge and CI build are complete. Do not claim the remaining manual desktop checks have passed until they are performed on a supported Windows machine.
