@@ -73,11 +73,35 @@ jobs:
                   GetWindowThreadProcessId(handle, out processId);
                   return processId;
               }
+              private delegate bool EnumWindowsProc(IntPtr handle, IntPtr parameter);
+              [DllImport("user32.dll")]
+              private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+              private static extern int GetWindowTextW(IntPtr handle, System.Text.StringBuilder text, int maxCount);
+              public static string DescribeTopLevelWindows() {
+                  var output = new System.Text.StringBuilder();
+                  EnumWindows((handle, parameter) => {
+                      var title = new System.Text.StringBuilder(512);
+                      GetWindowTextW(handle, title, title.Capacity);
+                      uint processId = GetProcessId(handle);
+                      output.Append("HWND=").Append(handle)
+                          .Append(" PID=").Append(processId)
+                          .Append(" Visible=").Append(IsWindowVisible(handle))
+                          .Append(" Title=").AppendLine(title.ToString());
+                      return true;
+                  }, IntPtr.Zero);
+                  return output.ToString();
+              }
           }
           "@
 
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist/RobloxPhoinex.exe"
-          $broker = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          $logDirectory = Join-Path $env:GITHUB_WORKSPACE "smoke-logs"
+          New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+          $stdoutLog = Join-Path $logDirectory "phoinex-stdout.log"
+          $stderrLog = Join-Path $logDirectory "phoinex-stderr.log"
+          $env:RUST_LOG = "debug"
+          $broker = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
           $dashboard = $null
           $secondInstance = $null
           $window = [IntPtr]::Zero
@@ -106,6 +130,21 @@ jobs:
               } while ([DateTime]::UtcNow -lt $deadline)
 
               if (-not $dashboard) {
+                  Write-Host "SESSIONNAME=$env:SESSIONNAME"
+                  Write-Host "Desktop windows observed during the smoke test:"
+                  Write-Host ([PhoinexDesktopCheck]::DescribeTopLevelWindows())
+                  Write-Host "Phoinex processes observed during the smoke test:"
+                  Get-CimInstance Win32_Process -Filter "Name = 'RobloxPhoinex.exe'" -ErrorAction SilentlyContinue |
+                      Select-Object ProcessId, ParentProcessId, CommandLine |
+                      Format-List | Out-String | Write-Host
+                  if (Test-Path $stdoutLog) {
+                      Write-Host "Phoinex stdout (last 100 lines):"
+                      Get-Content $stdoutLog -Tail 100 | Write-Host
+                  }
+                  if (Test-Path $stderrLog) {
+                      Write-Host "Phoinex stderr (last 100 lines):"
+                      Get-Content $stderrLog -Tail 100 | Write-Host
+                  }
                   throw "Phoinex did not create a visible ROBLOX PHOINEX dashboard window owned by its UI worker."
               }
               $dashboard.Refresh()
