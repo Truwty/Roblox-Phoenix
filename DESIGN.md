@@ -75,6 +75,7 @@ Game details show local shortcut information and official Roblox links. Launch a
 
 Accounts is OAuth-first. It distinguishes a Roblox identity linked through official OAuth from a local-only profile and from the separate login session used by Roblox Player.
 
+- Public profile headshots are fetched asynchronously from Roblox's public avatar endpoint by numeric user ID; the UI keeps an initial-letter fallback and does not attach OAuth credentials to the request.
 - Official Roblox OAuth 2.0 authorization-code flow with PKCE.
 - Only `openid profile` scopes.
 - Exact loopback callback: `http://localhost:3000/oauth/callback`.
