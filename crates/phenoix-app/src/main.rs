@@ -1177,7 +1177,8 @@ impl PhoinexApp {
                                 color_image,
                                 egui::TextureOptions::LINEAR,
                             );
-                            self.account_headshot_images.insert(image.target_id, texture);
+                            self.account_headshot_images
+                                .insert(image.target_id, texture);
                         }
                     }
                 }
