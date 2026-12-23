@@ -72,6 +72,7 @@ const MAX_SCREENSHOT_ENTRIES: usize = 10_000;
 const MAX_SCREENSHOT_FILES: usize = 500;
 
 const CONFIG_SHARE_CODE_PREFIX: &str = "PHOINEXCFG1:";
+const DEFAULT_ROBLOX_OAUTH_CLIENT_ID: &str = "7320018700591496828";
 const MAX_CONFIG_SHARE_BYTES: usize = 64 * 1024;
 fn encode_config_share_code(
     feature_id: &str,
@@ -482,9 +483,10 @@ impl PhoinexApp {
         let (catalog_sender, catalog_receiver) = mpsc::channel();
         let roblox_oauth_client_id =
             fs::read_to_string(data_dir.join("roblox-oauth-client-id.txt"))
-                .unwrap_or_default()
-                .trim()
-                .to_owned();
+                .ok()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| DEFAULT_ROBLOX_OAUTH_CLIENT_ID.to_owned());
         let (oauth_sender, oauth_receiver) = mpsc::channel();
 
         Self {
