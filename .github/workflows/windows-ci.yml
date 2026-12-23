@@ -58,119 +58,62 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Add-Type -AssemblyName System.Drawing
           Add-Type @"
           using System;
-          using System.Drawing;
-          using System.Drawing.Imaging;
           using System.Runtime.InteropServices;
           public static class PhoinexWindowCheck {
-              [StructLayout(LayoutKind.Sequential)]
-              public struct RECT {
-                  public int Left;
-                  public int Top;
-                  public int Right;
-                  public int Bottom;
-              }
+              [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)]
+              public static extern IntPtr FindWindow(string className, string windowName);
               [DllImport("user32.dll")]
               public static extern bool IsWindowVisible(IntPtr handle);
               [DllImport("user32.dll")]
-              public static extern bool GetWindowRect(IntPtr handle, out RECT rect);
-              public static void CaptureWindow(IntPtr handle, string path) {
-                  RECT rect;
-                  if (!GetWindowRect(handle, out rect)) {
-                      throw new InvalidOperationException("Could not read the Phoinex window bounds.");
-                  }
-                  int width = rect.Right - rect.Left;
-                  int height = rect.Bottom - rect.Top;
-                  if (width < 320 || height < 240) {
-                      throw new InvalidOperationException("Phoinex window bounds were unexpectedly small.");
-                  }
-                  using (var bitmap = new Bitmap(width, height)) {
-                      using (var graphics = Graphics.FromImage(bitmap)) {
-                          graphics.CopyFromScreen(
-                              rect.Left,
-                              rect.Top,
-                              0,
-                              0,
-                              bitmap.Size,
-                              CopyPixelOperation.SourceCopy
-                          );
-                      }
-                      bitmap.Save(path, ImageFormat.Png);
-                  }
+              public static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
+              public static uint FindDashboardProcess(uint brokerProcessId) {
+                  IntPtr handle = FindWindow(null, "ROBLOX PHOINEX");
+                  if (handle == IntPtr.Zero || !IsWindowVisible(handle)) return 0;
+                  uint processId;
+                  GetWindowThreadProcessId(handle, out processId);
+                  return processId == brokerProcessId ? 0 : processId;
               }
           }
           "@
-
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist/RobloxPhoinex.exe"
           $broker = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
-          $uiWorker = $null
-          $window = [IntPtr]::Zero
+          $dashboardPid = [uint32]0
           try {
               $deadline = [DateTime]::UtcNow.AddSeconds(30)
               do {
                   $broker.Refresh()
                   if ($broker.HasExited) {
-                      throw "Phoinex broker exited before starting its dashboard (exit code $($broker.ExitCode))."
+                      throw "Phoinex broker exited before creating the dashboard (exit code $($broker.ExitCode))."
                   }
-
-                  $children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($broker.Id)" -ErrorAction SilentlyContinue
-                  foreach ($child in $children) {
-                      if (-not $child.CommandLine -or $child.CommandLine -notmatch '(?:^|\s)--ui(?:\s|$)') {
-                          continue
-                      }
-                      $candidate = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
-                      if (-not $candidate) {
-                          continue
-                      }
-                      $candidate.Refresh()
-                      $candidateWindow = $candidate.MainWindowHandle
-                      if ($candidateWindow -ne [IntPtr]::Zero -and [PhoinexWindowCheck]::IsWindowVisible($candidateWindow)) {
-                          $uiWorker = $candidate
-                          $window = $candidateWindow
-                          break
-                      }
-                  }
-                  if ($uiWorker) {
+                  $dashboardPid = [PhoinexWindowCheck]::FindDashboardProcess([uint32]$broker.Id)
+                  if ($dashboardPid -ne 0) {
                       break
                   }
                   Start-Sleep -Milliseconds 500
               } while ([DateTime]::UtcNow -lt $deadline)
 
-              if (-not $uiWorker) {
-                  throw "Phoinex broker remained running but its --ui worker did not create a visible main window."
+              if ($dashboardPid -eq 0) {
+                  throw "Phoinex did not create a visible ROBLOX PHOINEX dashboard window."
+              }
+              $dashboard = Get-Process -Id $dashboardPid -ErrorAction Stop
+              $dashboard.Refresh()
+              if ($dashboard.HasExited) {
+                  throw "Phoinex dashboard process exited during the startup smoke test."
               }
 
-              Write-Host "Phoinex UI worker $($uiWorker.Id) created a visible desktop window (HWND $window)."
-              $captureDirectory = Join-Path $env:GITHUB_WORKSPACE "dist/screenshots"
-              New-Item -ItemType Directory -Path $captureDirectory -Force | Out-Null
-              $capturePath = Join-Path $captureDirectory "phoenix-desktop-window.png"
-              try {
-                  [PhoinexWindowCheck]::CaptureWindow($window, $capturePath)
-                  $captureSize = (Get-Item $capturePath).Length
-                  if ($captureSize -lt 4096) {
-                      throw "Runtime screenshot was unexpectedly small ($captureSize bytes)."
-                  }
-                  Write-Host "Captured real Phoinex desktop window: $capturePath ($captureSize bytes)."
-
-                  $zipPath = Join-Path $env:GITHUB_WORKSPACE "RobloxPhoinex-windows-x64.zip"
-                  Remove-Item $zipPath -Force
-                  Compress-Archive -Path (Join-Path $env:GITHUB_WORKSPACE "dist/*") -DestinationPath $zipPath -Force
-              }
-              catch {
-                  Write-Warning "The window smoke test passed, but this runner could not capture the desktop screenshot: $_"
+              Write-Host "Visible ROBLOX PHOINEX window verified. Broker PID $($broker.Id); dashboard PID $dashboardPid."
+              Start-Sleep -Seconds 2
+              $broker.Refresh()
+              $dashboard.Refresh()
+              if ($broker.HasExited -or $dashboard.HasExited) {
+                  throw "Phoinex broker or dashboard exited immediately after startup."
               }
           }
           finally {
-              if ($uiWorker) {
-                  $uiWorker.Refresh()
-                  if (-not $uiWorker.HasExited) {
-                      $null = $uiWorker.CloseMainWindow()
-                      if (-not $uiWorker.WaitForExit(5000)) {
-                          Stop-Process -Id $uiWorker.Id -Force
-                      }
-                  }
+              if ($dashboardPid -ne 0) {
+                  Stop-Process -Id $dashboardPid -Force -ErrorAction SilentlyContinue
               }
               $broker.Refresh()
               if (-not $broker.HasExited) {
