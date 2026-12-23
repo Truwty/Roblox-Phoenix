@@ -842,7 +842,7 @@ impl PhoinexApp {
                     context.request_repaint();
 
                     if !games.is_empty() {
-                        let images = roblox_catalog::download_game_icons(&games, 120);
+                        let images = roblox_catalog::download_game_thumbnails(&games, 120);
                         let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                         context.request_repaint();
                     }
@@ -907,7 +907,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&games, 80);
+                    let images = roblox_catalog::download_game_thumbnails(&games, 80);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                     context.request_repaint();
                 }
@@ -973,7 +973,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&games, 50);
+                    let images = roblox_catalog::download_game_thumbnails(&games, 50);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                     context.request_repaint();
                 }
