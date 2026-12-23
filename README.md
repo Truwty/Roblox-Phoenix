@@ -22,7 +22,7 @@
 <p align="center">
   <a href="#-download-phoinex-120">Download</a> ·
   <a href="#-features">Features</a> ·
-  <a href="#-screens">Screens</a> ·
+  <a href="#-interface-previews">Screens</a> ·
   <a href="#-security--roblox-integrity">Security</a> ·
   <a href="#-support-servers">Support</a> ·
   <a href="#-credits">Credits</a>
