@@ -4,8 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_diagnostics(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Diagnostics").size(24.0).strong());
-        ui.label(RichText::new("Create a small, opt-in diagnostic bundle. Phoinex does not collect process memory, Roblox cookies, passwords or hardware IDs.").color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "Support and troubleshooting",
+            "Diagnostics",
+            "Create a reviewed, opt-in support bundle. Process memory, Roblox cookies, passwords and hardware IDs are excluded.",
+        );
         ui.add_space(16.0);
         egui::Frame::new().fill(Color32::from_rgb(22, 18, 16)).stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29))).corner_radius(egui::CornerRadius::same(8)).inner_margin(16.0).show(ui, |ui| {
             ui.label(RichText::new("REDACTED EXPORT").small().strong().color(Color32::from_rgb(246, 179, 69)));
