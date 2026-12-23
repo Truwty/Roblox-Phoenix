@@ -30,8 +30,6 @@ mod screens;
 mod ui;
 
 use navigation::Section;
-#[cfg(windows)]
-use ui::sparkline;
 use ui::{
     danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card,
     navigation_button, page_header, paint_icon, primary_button, responsive_card_width,
