@@ -269,14 +269,14 @@ pub fn recover_incomplete_transactions(
     for entry in fs::read_dir(&journal_directory)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if let Some(id) = name.strip_suffix(".committed") {
-            if !transaction_ids.contains(id) {
-                let metadata = entry.file_type()?;
-                if metadata.is_symlink() || !metadata.is_file() {
-                    return Err(TransactionError::UnsafeDestination);
-                }
-                fs::remove_file(entry.path())?;
+        if let Some(id) = name.strip_suffix(".committed")
+            && !transaction_ids.contains(id)
+        {
+            let metadata = entry.file_type()?;
+            if metadata.is_symlink() || !metadata.is_file() {
+                return Err(TransactionError::UnsafeDestination);
             }
+            fs::remove_file(entry.path())?;
         }
     }
 
