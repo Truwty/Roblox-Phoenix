@@ -488,8 +488,7 @@ fn fetch_game_thumbnail_urls(agent: &Agent, ids: &[u64]) -> Vec<(u64, String)> {
             continue;
         }
 
-        let Ok(mut url) =
-            Url::parse(&format!("{THUMBNAILS_HOST}/v1/games/multiget/thumbnails"))
+        let Ok(mut url) = Url::parse(&format!("{THUMBNAILS_HOST}/v1/games/multiget/thumbnails"))
         else {
             continue;
         };
@@ -639,10 +638,7 @@ mod tests {
 
         assert_eq!(
             parse_game_thumbnail_urls(&payload),
-            vec![(
-                123,
-                "https://t1.rbxcdn.com/example-thumbnail".to_owned()
-            )]
+            vec![(123, "https://t1.rbxcdn.com/example-thumbnail".to_owned())]
         );
     }
 
