@@ -10,146 +10,157 @@ impl PhoinexApp {
             "Community spaces",
             "Official Phoinex support destinations and your saved public community bookmarks. Links open externally.",
         );
-        ui.add_space(18.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(18.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("DISCORD SUPPORT")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("Announcements, help and community discussion.")
-                        .color(Color32::from_rgb(245, 239, 230)),
-                );
-                ui.hyperlink_to(
-                    "Join the Phoinex Discord support server",
-                    "https://discord.gg/Qbgcjfk5S7",
-                );
-            });
-        ui.add_space(10.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(18.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("YAPIN SUPPORT")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.add_space(5.0);
-                ui.label(
-                    RichText::new("A second support and community destination.")
-                        .color(Color32::from_rgb(245, 239, 230)),
-                );
-                ui.hyperlink_to(
-                    "Open the Phoinex Yapin server",
-                    "https://yapin.gg/invite/SNZR",
-                );
-            });
-        ui.add_space(14.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(16.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("ROBLOX COMMUNITIES")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.label("Browse and manage Roblox communities on Roblox itself.");
-                ui.hyperlink_to(
-                    "Open official Roblox Communities",
-                    "https://www.roblox.com/communities",
-                );
-            });
 
-        ui.add_space(18.0);
-        egui::Frame::new()
-            .fill(Color32::from_rgb(24, 20, 18))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(18.0)
-            .show(ui, |ui| {
-                ui.label(
-                    RichText::new("YOUR COMMUNITY BOOKMARKS")
-                        .small()
-                        .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
-                );
-                ui.label(
-                    RichText::new(
-                        "Save public Discord, Yapin or Roblox Communities links for quick access.",
-                    )
-                    .color(Color32::from_rgb(169, 151, 132)),
-                );
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label("Name");
-                        ui.add_sized(
-                            [210.0, 34.0],
-                            TextEdit::singleline(&mut self.community_bookmark_name)
-                                .hint_text("Community name"),
-                        );
-                    });
-                    ui.vertical(|ui| {
-                        ui.label("HTTPS invite / community URL");
-                        ui.add_sized(
-                            [400.0, 34.0],
-                            TextEdit::singleline(&mut self.community_bookmark_url)
-                                .hint_text("https://discord.gg/..."),
-                        );
-                    });
-                    if primary_button(ui, "Add bookmark") {
+        let support = [
+            (
+                "Discord support",
+                "Announcements, help and community discussion.",
+                "Join the Phoinex Discord",
+                "https://discord.gg/Qbgcjfk5S7",
+            ),
+            (
+                "Yapin support",
+                "A second community and support destination.",
+                "Open Phoinex on Yapin",
+                "https://yapin.gg/invite/SNZR",
+            ),
+            (
+                "Roblox Communities",
+                "Browse and manage communities on Roblox itself.",
+                "Open Roblox Communities",
+                "https://www.roblox.com/communities",
+            ),
+        ];
+        ui.horizontal_wrapped(|cards| {
+            for (title, description, link, url) in support {
+                surface_card(cards, |card| {
+                    card.set_min_width(270.0);
+                    card.set_max_width(360.0);
+                    card.set_min_height(135.0);
+                    section_label(card, title);
+                    card.add_space(5.0);
+                    card.label(
+                        RichText::new(description)
+                            .color(phenoix_ui::theme::TEXT),
+                    );
+                    card.add_space(8.0);
+                    card.hyperlink_to(link, url);
+                });
+                cards.add_space(8.0);
+            }
+        });
+
+        ui.add_space(12.0);
+        surface_card(ui, |panel| {
+            section_label(panel, "Your community bookmarks");
+            panel.label(
+                RichText::new("Save public Discord, Yapin or Roblox Communities links for quick access.")
+                    .small()
+                    .color(phenoix_ui::theme::MUTED),
+            );
+            panel.add_space(10.0);
+            panel.horizontal_wrapped(|form| {
+                form.vertical(|field| {
+                    field.label("Name");
+                    field.add_sized(
+                        [200.0, 36.0],
+                        TextEdit::singleline(&mut self.community_bookmark_name)
+                            .hint_text("Community name"),
+                    );
+                });
+                form.vertical(|field| {
+                    field.label("Public HTTPS URL");
+                    field.add_sized(
+                        [330.0, 36.0],
+                        TextEdit::singleline(&mut self.community_bookmark_url)
+                            .hint_text("https://discord.gg/..."),
+                    );
+                });
+                form.with_layout(egui::Layout::bottom_up(Align::Min), |actions| {
+                    if primary_button(actions, "Add bookmark") {
                         self.add_community_bookmark();
                     }
                 });
-                ui.add_space(10.0);
-                let items = self
-                    .community_bookmarks
-                    .as_ref()
-                    .map(CommunityBookmarkStore::list)
-                    .unwrap_or_default();
-                if items.is_empty() {
-                    ui.label(
-                        RichText::new("No custom community bookmarks saved.")
-                            .small()
-                            .color(Color32::from_rgb(169, 151, 132)),
-                    );
-                }
-                let mut remove_id = None;
-                for item in items {
-                    ui.horizontal(|ui| {
-                        ui.hyperlink_to(&item.name, &item.url);
-                        ui.label(
-                            RichText::new(&item.url)
-                                .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
-                        );
-                        if ui.small_button("Remove").clicked() {
-                            remove_id = Some(item.id);
-                        }
-                    });
-                }
-                if let Some(id) = remove_id {
-                    self.remove_community_bookmark(id);
-                }
             });
+
+            panel.add_space(12.0);
+            let items = self
+                .community_bookmarks
+                .as_ref()
+                .map(CommunityBookmarkStore::list)
+                .unwrap_or_default();
+            if items.is_empty() {
+                empty_panel(
+                    panel,
+                    "No bookmarks yet",
+                    "Your saved public community links will appear here.",
+                );
+            } else {
+                for item in items {
+                    surface_card(panel, |bookmark| {
+                        bookmark.horizontal_wrapped(|content| {
+                            content.vertical(|details| {
+                                details.label(
+                                    RichText::new(&item.name)
+                                        .strong()
+                                        .color(phenoix_ui::theme::TEXT),
+                                );
+                                details.label(
+                                    RichText::new(&item.url)
+                                        .small()
+                                        .color(phenoix_ui::theme::MUTED),
+                                );
+                            });
+                            content.hyperlink_to("Open ↗", &item.url);
+                            if danger_button(content, "Remove…") {
+                                self.pending_community_bookmark_removal = Some(item.id);
+                            }
+                        });
+                    });
+                    panel.add_space(6.0);
+                }
+            }
+        });
+
         if let Some(error) = &self.community_bookmark_error {
+            ui.add_space(8.0);
+            status_badge(ui, "BOOKMARK NOT SAVED", phenoix_ui::theme::CRIMSON);
             ui.colored_label(Color32::LIGHT_RED, error);
+        }
+
+        if let Some(bookmark_id) = self.pending_community_bookmark_removal {
+            let mut confirm = false;
+            let mut cancel = false;
+            let mut open = true;
+            egui::Window::new("Remove community bookmark")
+                .id(egui::Id::new("remove-community-bookmark-confirmation"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .default_width(370.0)
+                .show(ui.ctx(), |dialog| {
+                    dialog.label(
+                        RichText::new("Remove this saved link from Phoinex?")
+                            .strong()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
+                    dialog.label(
+                        RichText::new("This only removes the local bookmark. It does not affect the external community or invite.")
+                            .small()
+                            .color(phenoix_ui::theme::MUTED),
+                    );
+                    dialog.add_space(10.0);
+                    dialog.horizontal(|actions| {
+                        confirm = danger_button(actions, "Remove bookmark");
+                        cancel = secondary_button(actions, "Keep bookmark");
+                    });
+                });
+            if confirm {
+                self.pending_community_bookmark_removal = None;
+                self.remove_community_bookmark(bookmark_id);
+            } else if cancel || !open {
+                self.pending_community_bookmark_removal = None;
+            }
         }
     }
 
