@@ -59,7 +59,7 @@ Clippy is an additional quality gate for the redesign. If an existing warning pr
 1. Confirm Launchpad shows correct saved game/account counts and truthful Roblox Player detection.
 2. Confirm Launch Roblox still uses the official launch path.
 3. Switch between Discover and My Library. Confirm each view is distinct and selection survives ordinary page redraws.
-4. Confirm Discover loads real Roblox categories, keyword results, public counts, official artwork and pagination.
+4. Confirm Discover loads real Roblox categories, keyword results, public counts, official 16:9 experience thumbnails, icon fallback and pagination.
 5. Test offline, rate-limited and empty catalogue responses. The UI must remain responsive and explain the failure.
 6. Save an experience, restart Phoinex and confirm the library entry persists.
 7. Launch a saved experience and confirm recent-launch state is updated only after a successful launch.
