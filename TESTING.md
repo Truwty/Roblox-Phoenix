@@ -45,6 +45,7 @@ Clippy is an additional quality gate for the redesign. If an existing warning pr
 2. Test successful authorisation, cancellation, denial, callback timeout, state mismatch and token exchange failure.
 3. Confirm linked and local-only profiles are visually and semantically distinct.
 4. Switch the selected Phoinex profile and confirm no claim is made that the separate Roblox Player session changed.
+5. Confirm linked/local account cards display public headshots when available and fall back to initials when offline or when Roblox returns no image. Confirm no OAuth token is passed to the public headshot request.
 5. Remove a linked account. Confirm the confirmation dialog explains that only local profile data and the stored refresh token are removed.
 6. Cancel removal and confirm the profile and token remain.
 7. Verify OAuth refresh-token protection still uses current-user DPAPI and no password, cookie or app secret is requested.
