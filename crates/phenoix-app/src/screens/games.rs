@@ -643,7 +643,7 @@ impl PhoinexApp {
         let mut cancel = false;
         let mut open = true;
         egui::Window::new("Delete saved experience")
-            .id(egui::Id::new("delete-game-confirmation"))
+            .id(egui::Id::unique("delete-game-confirmation"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
