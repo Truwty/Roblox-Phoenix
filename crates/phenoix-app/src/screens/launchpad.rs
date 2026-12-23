@@ -101,6 +101,8 @@ impl PhoinexApp {
                                         }
                                         if actions.button("Browse games").clicked() {
                                             self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                             self.selected_game_id = None;
                                         }
                                         if actions.button(if linked_count == 0 {
@@ -109,6 +111,8 @@ impl PhoinexApp {
                                             "Manage accounts"
                                         }).clicked() {
                                             self.section = Section::Accounts;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                         }
                                     });
                                 });
@@ -172,6 +176,8 @@ impl PhoinexApp {
                             |heading| {
                                 if heading.link("Open full catalogue").clicked() {
                                     self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                 }
                             },
                         );
@@ -260,6 +266,8 @@ impl PhoinexApp {
                             |heading| {
                                 if heading.link("View library").clicked() {
                                     self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                     self.selected_game_id = None;
                                 }
                             },
@@ -281,6 +289,8 @@ impl PhoinexApp {
                         main.add_space(8.0);
                         if primary_button(main, "Add your first game") {
                             self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                             self.selected_game_id = None;
                         }
                     } else {
@@ -352,6 +362,8 @@ impl PhoinexApp {
                                             if actions.small_button("Details").clicked() {
                                                 self.selected_game_id = Some(game.id);
                                                 self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                             }
                                         });
                                     });
@@ -427,6 +439,8 @@ impl PhoinexApp {
                             panel.add_space(10.0);
                             if panel.button("Manage accounts").clicked() {
                                 self.section = Section::Accounts;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                             }
                         });
 
@@ -482,6 +496,8 @@ impl PhoinexApp {
                             panel.add_space(7.0);
                             if panel.button("Open process monitor").clicked() {
                                 self.section = Section::Monitor;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                             }
                         });
 
@@ -519,6 +535,8 @@ impl PhoinexApp {
                                 if panel.small_button("View details").clicked() {
                                     self.selected_game_id = Some(featured.id);
                                     self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                 }
                             });
                     } else {
@@ -551,6 +569,8 @@ impl PhoinexApp {
                                 if panel.button(label).clicked() {
                                     self.section = section;
                                     self.selected_game_id = None;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                 }
                             }
                         });
@@ -587,14 +607,20 @@ impl PhoinexApp {
                     );
                     if secondary_button(compact, "Manage accounts") {
                         self.section = Section::Accounts;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                         self.submitted_search = None;
                     }
                     if secondary_button(compact, "Process monitor") {
                         self.section = Section::Monitor;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                         self.submitted_search = None;
                     }
                     if secondary_button(compact, "Feature library") {
                         self.section = Section::Modules;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                         self.active_feature = None;
                         self.submitted_search = None;
                     }
