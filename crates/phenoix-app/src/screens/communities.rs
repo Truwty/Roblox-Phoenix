@@ -225,4 +225,49 @@ impl PhoinexApp {
             });
     }
 
+
+    pub(crate) fn render_destinations(&mut self, ui: &mut egui::Ui) {
+        page_header(
+            ui,
+            "Roblox on the web",
+            "Destinations",
+            "Open Roblox-owned services in your default browser. Phoinex does not mirror listings or handle messages.",
+        );
+        let destinations = [
+            ("Avatar Marketplace", "Browse avatar items, accessories and avatar bundles.", "https://www.roblox.com/catalog"),
+            ("Creator Store", "Find creator assets and tools on Roblox.", "https://create.roblox.com/store"),
+            ("Roblox Messages", "Continue conversations on the official Roblox website.", "https://www.roblox.com/messages"),
+            ("Roblox Communities", "Browse and manage communities on Roblox.", "https://www.roblox.com/communities"),
+        ];
+        ui.horizontal_wrapped(|cards| {
+            for (title, description, url) in destinations {
+                egui::Frame::new()
+                    .fill(phenoix_ui::theme::SURFACE)
+                    .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
+                    .corner_radius(egui::CornerRadius::same(12))
+                    .inner_margin(egui::Margin::same(16))
+                    .show(cards, |card| {
+                        card.set_min_width(255.0);
+                        card.set_max_width(340.0);
+                        card.set_min_height(132.0);
+                        card.label(RichText::new(title).strong().size(17.0).color(phenoix_ui::theme::TEXT));
+                        card.label(RichText::new(description).small().color(phenoix_ui::theme::MUTED));
+                        card.add_space(8.0);
+                        card.hyperlink_to("Open official destination ↗", url);
+                    });
+                cards.add_space(8.0);
+            }
+        });
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(18, 16, 14))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .corner_radius(egui::CornerRadius::same(10))
+            .inner_margin(egui::Margin::same(14))
+            .show(ui, |note| {
+                note.label(RichText::new("OFFICIAL SERVICES ONLY").small().strong().color(phenoix_ui::theme::GOLD));
+                note.label(RichText::new("Links are opened externally. Phoinex does not read, send or automate messages, place trades or scrape marketplace listings.").small().color(phenoix_ui::theme::MUTED));
+            });
+    }
+
 }
