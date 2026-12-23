@@ -324,7 +324,6 @@ struct PhoinexApp {
     username: String,
     display_name: String,
     user_id: String,
-    roblox_oauth_client_id: String,
     oauth_sender: Sender<Result<roblox_oauth::RobloxIdentity, String>>,
     oauth_receiver: Receiver<Result<roblox_oauth::RobloxIdentity, String>>,
     oauth_login_pending: bool,
@@ -481,12 +480,9 @@ impl PhoinexApp {
             .unwrap_or_else(|| default_screenshot_dir.to_string_lossy().into_owned());
 
         let (catalog_sender, catalog_receiver) = mpsc::channel();
-        let roblox_oauth_client_id =
-            fs::read_to_string(data_dir.join("roblox-oauth-client-id.txt"))
-                .ok()
-                .map(|value| value.trim().to_owned())
-                .filter(|value| !value.is_empty())
-                .unwrap_or_else(|| DEFAULT_ROBLOX_OAUTH_CLIENT_ID.to_owned());
+        // Remove the legacy user-editable override. The registered public client ID
+        // is fixed for this build so stale local values cannot break OAuth sign-in.
+        let _ = fs::remove_file(data_dir.join("roblox-oauth-client-id.txt"));
         let (oauth_sender, oauth_receiver) = mpsc::channel();
 
         Self {
@@ -502,7 +498,6 @@ impl PhoinexApp {
             username: String::new(),
             display_name: String::new(),
             user_id: String::new(),
-            roblox_oauth_client_id,
             oauth_sender,
             oauth_receiver,
             oauth_login_pending: false,
@@ -1176,23 +1171,8 @@ impl PhoinexApp {
         }
     }
 
-    fn save_roblox_oauth_client_id(&mut self) {
-        let client_id = self.roblox_oauth_client_id.trim();
-        if !roblox_oauth::validate_client_id(client_id) {
-            self.set_status("Enter a valid numeric Roblox OAuth Client ID.", true);
-            return;
-        }
-        match fs::write(self.data_dir.join("roblox-oauth-client-id.txt"), client_id) {
-            Ok(()) => {
-                self.roblox_oauth_client_id = client_id.to_owned();
-                self.set_status("Roblox OAuth Client ID saved on this PC.", false);
-            }
-            Err(_) => self.set_status("Could not save the Roblox OAuth Client ID.", true),
-        }
-    }
-
     fn start_roblox_login(&mut self) {
-        let client_id = self.roblox_oauth_client_id.trim().to_owned();
+        let client_id = DEFAULT_ROBLOX_OAUTH_CLIENT_ID.to_owned();
         match roblox_oauth::begin_login(client_id, self.oauth_sender.clone()) {
             Ok(()) => {
                 self.oauth_login_pending = true;
@@ -1203,7 +1183,7 @@ impl PhoinexApp {
     }
 
     fn refresh_roblox_link(&mut self, user_id: u64) {
-        let client_id = self.roblox_oauth_client_id.trim().to_owned();
+        let client_id = DEFAULT_ROBLOX_OAUTH_CLIENT_ID.to_owned();
         if !roblox_oauth::validate_client_id(&client_id) {
             self.set_status(
                 "Save the Roblox OAuth Client ID before refreshing links.",
@@ -3396,7 +3376,7 @@ impl PhoinexApp {
                         copy.add_space(12.0);
                         copy.add_enabled_ui(
                             !self.oauth_login_pending
-                                && roblox_oauth::validate_client_id(&self.roblox_oauth_client_id),
+                                && roblox_oauth::validate_client_id(DEFAULT_ROBLOX_OAUTH_CLIENT_ID),
                             |actions| {
                             if primary_button(actions, "Continue with Roblox") {
                                 self.start_roblox_login();
@@ -3559,51 +3539,6 @@ impl PhoinexApp {
                 });
             ui.add_space(7.0);
         }
-
-        ui.add_space(14.0);
-        egui::Frame::new()
-            .fill(surface)
-            .stroke(Stroke::new(1.0, border))
-            .corner_radius(egui::CornerRadius::same(10))
-            .inner_margin(15.0)
-            .show(ui, |settings| {
-                settings.label(RichText::new("ONE-TIME OAUTH SETUP").small().strong().color(gold));
-                settings.add_space(5.0);
-                settings.label(
-                    RichText::new("Create a private OAuth app in the Roblox Creator Dashboard. Select the Account Linking Tools category and the openid and profile scopes.")
-                        .color(text),
-                );
-                settings.hyperlink_to("Read Roblox OAuth app registration instructions", "https://create.roblox.com/docs/cloud/auth/oauth2-registration");
-                settings.add_space(9.0);
-                settings.label(RichText::new("CLIENT ID").small().strong().color(muted));
-                settings.horizontal(|settings| {
-                    settings.add_sized(
-                        [340.0, 36.0],
-                        TextEdit::singleline(&mut self.roblox_oauth_client_id)
-                            .hint_text("Numeric Roblox OAuth Client ID"),
-                    );
-                    if primary_button(settings, "Save Client ID") {
-                        self.save_roblox_oauth_client_id();
-                    }
-                });
-                settings.add_space(6.0);
-                settings.label(
-                    RichText::new("Register this exact redirect URL in the Roblox OAuth app:")
-                        .small()
-                        .color(muted),
-                );
-                settings.horizontal(|settings| {
-                    settings.label(RichText::new("http://localhost:53682/oauth/callback").monospace().color(text));
-                    if settings.small_button("Copy").clicked() {
-                        settings.ctx().copy_text("http://localhost:53682/oauth/callback".to_owned());
-                    }
-                });
-                settings.label(
-                    RichText::new("Only the public Client ID is saved here. Do not enter the app secret. Phoinex uses PKCE as a public desktop client.")
-                        .small()
-                        .color(muted),
-                );
-            });
 
         ui.add_space(12.0);
         egui::Frame::new()
