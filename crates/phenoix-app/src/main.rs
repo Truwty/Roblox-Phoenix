@@ -4704,7 +4704,10 @@ impl PhoinexApp {
                         card.set_min_height(184.0);
                         card.horizontal(|body| {
                             if let Some(texture) = image {
-                                body.add(egui::Image::new((texture.id(), egui::vec2(104.0, 104.0))));
+                                body.add(egui::Image::new((
+                                    texture.id(),
+                                    egui::vec2(104.0, 104.0),
+                                )));
                             } else {
                                 body.allocate_ui_with_layout(
                                     egui::vec2(104.0, 104.0),
