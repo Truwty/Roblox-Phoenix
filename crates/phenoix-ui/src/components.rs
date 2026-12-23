@@ -193,4 +193,3 @@ pub fn sparkline_chart(ui: &mut egui::Ui, title: &str, values: &[f32], height: f
         .collect::<Vec<_>>();
     painter.add(egui::Shape::line(points, Stroke::new(2.2, theme::GOLD)));
 }
-
