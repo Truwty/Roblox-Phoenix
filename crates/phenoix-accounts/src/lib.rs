@@ -180,6 +180,8 @@ impl AccountStore {
             .values()
             .find(|profile| profile.user_id == user_id)
             .map(|profile| profile.id);
+        let previous_profile = existing_id.and_then(|id| self.document.profiles.get(&id).cloned());
+        let previous_active = self.document.active_profile_id;
         let id = if let Some(id) = existing_id {
             let profile = self.document.profiles.get_mut(&id).expect("profile was found");
             profile.username = username.to_owned();
@@ -198,9 +200,13 @@ impl AccountStore {
             id
         };
 
-        let previous_active = self.document.active_profile_id;
         self.document.active_profile_id = Some(id);
         if let Err(error) = self.persist() {
+            if let Some(previous_profile) = previous_profile {
+                self.document.profiles.insert(id, previous_profile);
+            } else {
+                self.document.profiles.remove(&id);
+            }
             self.document.active_profile_id = previous_active;
             return Err(error);
         }
