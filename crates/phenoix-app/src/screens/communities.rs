@@ -225,7 +225,6 @@ impl PhoinexApp {
             });
     }
 
-
     pub(crate) fn render_destinations(&mut self, ui: &mut egui::Ui) {
         page_header(
             ui,
@@ -234,10 +233,26 @@ impl PhoinexApp {
             "Open Roblox-owned services in your default browser. Phoinex does not mirror listings or handle messages.",
         );
         let destinations = [
-            ("Avatar Marketplace", "Browse avatar items, accessories and avatar bundles.", "https://www.roblox.com/catalog"),
-            ("Creator Store", "Find creator assets and tools on Roblox.", "https://create.roblox.com/store"),
-            ("Roblox Messages", "Continue conversations on the official Roblox website.", "https://www.roblox.com/messages"),
-            ("Roblox Communities", "Browse and manage communities on Roblox.", "https://www.roblox.com/communities"),
+            (
+                "Avatar Marketplace",
+                "Browse avatar items, accessories and avatar bundles.",
+                "https://www.roblox.com/catalog",
+            ),
+            (
+                "Creator Store",
+                "Find creator assets and tools on Roblox.",
+                "https://create.roblox.com/store",
+            ),
+            (
+                "Roblox Messages",
+                "Continue conversations on the official Roblox website.",
+                "https://www.roblox.com/messages",
+            ),
+            (
+                "Roblox Communities",
+                "Browse and manage communities on Roblox.",
+                "https://www.roblox.com/communities",
+            ),
         ];
         ui.horizontal_wrapped(|cards| {
             for (title, description, url) in destinations {
@@ -250,8 +265,17 @@ impl PhoinexApp {
                         card.set_min_width(255.0);
                         card.set_max_width(340.0);
                         card.set_min_height(132.0);
-                        card.label(RichText::new(title).strong().size(17.0).color(phenoix_ui::theme::TEXT));
-                        card.label(RichText::new(description).small().color(phenoix_ui::theme::MUTED));
+                        card.label(
+                            RichText::new(title)
+                                .strong()
+                                .size(17.0)
+                                .color(phenoix_ui::theme::TEXT),
+                        );
+                        card.label(
+                            RichText::new(description)
+                                .small()
+                                .color(phenoix_ui::theme::MUTED),
+                        );
                         card.add_space(8.0);
                         card.hyperlink_to("Open official destination ↗", url);
                     });
@@ -269,5 +293,4 @@ impl PhoinexApp {
                 note.label(RichText::new("Links are opened externally. Phoinex does not read, send or automate messages, place trades or scrape marketplace listings.").small().color(phenoix_ui::theme::MUTED));
             });
     }
-
 }
