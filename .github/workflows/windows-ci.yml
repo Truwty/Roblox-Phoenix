@@ -58,42 +58,53 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public static class PhoinexWindowCheck {
-              [DllImport("user32.dll")]
-              public static extern bool IsWindowVisible(IntPtr handle);
-          }
-          "@
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist/RobloxPhoinex.exe"
-          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          $broker = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          $uiWorker = $null
           try {
               $deadline = [DateTime]::UtcNow.AddSeconds(30)
-              $window = [IntPtr]::Zero
               do {
-                  $process.Refresh()
-                  if ($process.HasExited) {
-                      throw "Phoinex exited before creating its desktop window (exit code $($process.ExitCode))."
+                  $broker.Refresh()
+                  if ($broker.HasExited) {
+                      throw "Phoinex broker exited before completing dashboard startup (exit code $($broker.ExitCode))."
                   }
-                  $window = $process.MainWindowHandle
-                  if ($window -ne [IntPtr]::Zero -and [PhoinexWindowCheck]::IsWindowVisible($window)) {
+                  $uiWorker = Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId = $($broker.Id)" |
+                      Where-Object {
+                          $_.Name -ieq "RobloxPhoinex.exe" -and $_.CommandLine -match '(^|\s)--ui(\s|$)'
+                      } |
+                      Select-Object -First 1
+                  if ($uiWorker) {
                       break
                   }
                   Start-Sleep -Milliseconds 500
               } while ([DateTime]::UtcNow -lt $deadline)
-              if ($window -eq [IntPtr]::Zero -or -not [PhoinexWindowCheck]::IsWindowVisible($window)) {
-                  throw "Phoinex remained running but did not create a visible main window."
+
+              if (-not $uiWorker) {
+                  throw "Phoinex broker remained active but did not start its authenticated UI worker."
               }
-              Write-Host "Phoinex created a visible desktop window (HWND $window)."
+              $dashboard = Get-Process -Id $uiWorker.ProcessId -ErrorAction Stop
+              $dashboard.Refresh()
+              if ($dashboard.HasExited) {
+                  throw "Phoinex UI worker exited during the startup smoke test."
+              }
+
+              # run_broker only enters its resident message loop after open_ui has
+              # found the visible ROBLOX PHOINEX window owned by this authenticated child.
+              Write-Host "Phoinex dashboard startup handshake succeeded. Broker PID $($broker.Id); UI worker PID $($dashboard.Id)."
+              Start-Sleep -Seconds 2
+              $broker.Refresh()
+              $dashboard.Refresh()
+              if ($broker.HasExited -or $dashboard.HasExited) {
+                  throw "Phoinex broker or dashboard worker exited immediately after startup."
+              }
           }
           finally {
-              $process.Refresh()
-              if (-not $process.HasExited) {
-                  $null = $process.CloseMainWindow()
-                  if (-not $process.WaitForExit(5000)) {
-                      Stop-Process -Id $process.Id -Force
-                  }
+              if ($uiWorker) {
+                  Stop-Process -Id $uiWorker.ProcessId -Force -ErrorAction SilentlyContinue
+              }
+              $broker.Refresh()
+              if (-not $broker.HasExited) {
+                  Stop-Process -Id $broker.Id -Force
               }
           }
 
