@@ -1,0 +1,274 @@
+//! accounts screen rendering.
+#![allow(clippy::too_many_lines)]
+use super::super::*;
+
+impl PhoinexApp {
+    pub(crate) fn render_accounts(&mut self, ui: &mut egui::Ui) {
+        let gold = Color32::from_rgb(246, 179, 69);
+        let orange = Color32::from_rgb(237, 111, 38);
+        let text = Color32::from_rgb(248, 241, 229);
+        let muted = Color32::from_rgb(169, 151, 132);
+        let surface = Color32::from_rgb(22, 17, 14);
+        let border = Color32::from_rgb(66, 43, 29);
+
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("ROBLOX IDENTITY").small().strong().color(gold));
+                ui.label(RichText::new("Your accounts").size(28.0).strong().color(text));
+                ui.label(
+                    RichText::new("Connect Roblox securely, manage linked identities and switch your Phoinex profile.")
+                        .color(muted),
+                );
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if self.oauth_login_pending {
+                    ui.spinner();
+                    ui.label(RichText::new("WAITING FOR ROBLOX").small().strong().color(gold));
+                } else {
+                    ui.label(RichText::new("OFFICIAL OAUTH").small().strong().color(muted));
+                }
+            });
+        });
+        ui.add_space(16.0);
+
+        egui::Frame::new()
+            .fill(Color32::from_rgb(34, 20, 13))
+            .stroke(Stroke::new(1.2, Color32::from_rgb(137, 76, 34)))
+            .corner_radius(egui::CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(20))
+            .show(ui, |hero| {
+                hero.horizontal(|hero| {
+                    hero.vertical(|copy| {
+                        copy.label(RichText::new("ROBLOX ACCOUNT LINKING").small().strong().color(gold));
+                        copy.add_space(6.0);
+                        copy.label(
+                            RichText::new("Sign in with Roblox.")
+                                .size(26.0)
+                                .strong()
+                                .color(text),
+                        );
+                        copy.label(
+                            RichText::new("Authorise Phoinex through Roblox's own sign-in and consent screen.")
+                                .color(Color32::from_rgb(211, 183, 151)),
+                        );
+                        copy.add_space(12.0);
+                        copy.add_enabled_ui(
+                            !self.oauth_login_pending
+                                && roblox_oauth::validate_client_id(DEFAULT_ROBLOX_OAUTH_CLIENT_ID),
+                            |actions| {
+                            if primary_button(actions, "Continue with Roblox") {
+                                self.start_roblox_login();
+                            }
+                        });
+                        copy.add_space(5.0);
+                        copy.label(
+                            RichText::new("No password entry, browser-cookie access or .ROBLOSECURITY handling.")
+                                .small()
+                                .color(Color32::from_rgb(194, 166, 140)),
+                        );
+                    });
+                    hero.with_layout(Layout::right_to_left(Align::Center), |art| {
+                        art.label(
+                            RichText::new("R")
+                                .size(76.0)
+                                .strong()
+                                .color(orange),
+                        );
+                    });
+                });
+            });
+
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new("LINKED ACCOUNTS")
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
+                ui.label(RichText::new("Saved on this PC").strong().color(text));
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let linked_count = self
+                    .profiles()
+                    .iter()
+                    .filter(|profile| matches!(&profile.auth_state, AuthState::Linked { .. }))
+                    .count();
+                ui.label(
+                    RichText::new(format!("{linked_count} LINKED"))
+                        .small()
+                        .strong()
+                        .color(gold),
+                );
+            });
+        });
+        ui.add_space(8.0);
+
+        let profiles = self.profiles();
+        let active_id = self
+            .accounts
+            .as_ref()
+            .and_then(AccountStore::active_profile_id);
+        if profiles.is_empty() {
+            empty_panel(
+                ui,
+                "No Roblox accounts linked",
+                "Continue with Roblox above to add your first account. Your identity is verified through the official OAuth user-info endpoint.",
+            );
+        }
+
+        for profile in profiles {
+            let linked = matches!(&profile.auth_state, AuthState::Linked { .. });
+            egui::Frame::new()
+                .fill(surface)
+                .stroke(Stroke::new(
+                    1.0,
+                    if active_id == Some(profile.id) {
+                        orange
+                    } else {
+                        border
+                    },
+                ))
+                .corner_radius(egui::CornerRadius::same(10))
+                .inner_margin(14.0)
+                .show(ui, |card| {
+                    card.horizontal(|card| {
+                        card.allocate_ui(egui::vec2(42.0, 42.0), |avatar| {
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(54, 32, 20))
+                                .corner_radius(egui::CornerRadius::same(21))
+                                .inner_margin(7.0)
+                                .show(avatar, |avatar| {
+                                    avatar.centered_and_justified(|avatar| {
+                                        avatar.label(
+                                            RichText::new(
+                                                profile
+                                                    .display_name
+                                                    .chars()
+                                                    .next()
+                                                    .unwrap_or('R')
+                                                    .to_uppercase()
+                                                    .to_string(),
+                                            )
+                                            .size(21.0)
+                                            .strong()
+                                            .color(gold),
+                                        );
+                                    });
+                                });
+                        });
+                        card.vertical(|details| {
+                            details.label(
+                                RichText::new(&profile.display_name)
+                                    .size(17.0)
+                                    .strong()
+                                    .color(text),
+                            );
+                            details.label(
+                                RichText::new(format!(
+                                    "@{}  ·  {}",
+                                    profile.username, profile.user_id
+                                ))
+                                .small()
+                                .monospace()
+                                .color(muted),
+                            );
+                            details.horizontal(|details| {
+                                details.label(
+                                    RichText::new(if linked {
+                                        "● LINKED WITH ROBLOX"
+                                    } else {
+                                        "○ LOCAL PROFILE ONLY"
+                                    })
+                                    .small()
+                                    .strong()
+                                    .color(if linked {
+                                        Color32::from_rgb(137, 184, 128)
+                                    } else {
+                                        muted
+                                    }),
+                                );
+                                if active_id == Some(profile.id) {
+                                    details.label(
+                                        RichText::new("ACTIVE IN PHOINEX")
+                                            .small()
+                                            .strong()
+                                            .color(gold),
+                                    );
+                                }
+                            });
+                        });
+                        card.with_layout(Layout::right_to_left(Align::Center), |actions| {
+                            if actions.button("Remove").clicked() {
+                                self.remove_account(profile.id);
+                            }
+                            if active_id != Some(profile.id) && actions.button("Switch").clicked() {
+                                self.activate_account(profile.id);
+                            }
+                            if linked
+                                && !self.oauth_login_pending
+                                && actions.button("Refresh link").clicked()
+                            {
+                                self.refresh_roblox_link(profile.user_id);
+                            }
+                        });
+                    });
+                });
+            ui.add_space(7.0);
+        }
+
+        ui.add_space(12.0);
+        egui::Frame::new()
+            .fill(Color32::from_rgb(18, 16, 14))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .corner_radius(egui::CornerRadius::same(9))
+            .inner_margin(12.0)
+            .show(ui, |note| {
+                note.label(RichText::new("IMPORTANT DISTINCTION").small().strong().color(gold));
+                note.label(
+                    RichText::new("This links your Roblox identity to Phoinex. It does not sign the separate Roblox Player app in or switch the account currently used by that game client.")
+                        .small()
+                        .color(muted),
+                );
+            });
+
+        ui.add_space(10.0);
+        ui.collapsing("Add a local-only profile (manual)", |ui| {
+            ui.label(
+                RichText::new("Use this only for a label that you do not want to authenticate.")
+                    .small()
+                    .color(muted),
+            );
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label("Username");
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.username).hint_text("Roblox username"),
+                    );
+                });
+                ui.vertical(|ui| {
+                    ui.label("Display name");
+                    ui.add_sized(
+                        [190.0, 34.0],
+                        TextEdit::singleline(&mut self.display_name).hint_text("Display name"),
+                    );
+                });
+                ui.vertical(|ui| {
+                    ui.label("User ID");
+                    ui.add_sized(
+                        [150.0, 34.0],
+                        TextEdit::singleline(&mut self.user_id).hint_text("Numeric ID"),
+                    );
+                });
+                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                    if primary_button(ui, "Save local profile") {
+                        self.add_account();
+                    }
+                });
+            });
+        });
+    }
+
+}
