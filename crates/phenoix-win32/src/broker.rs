@@ -780,8 +780,9 @@ impl BrokerState {
             .worker
             .lock()
             .map_err(|_| BrokerError::Io(io::Error::other("UI worker state mutex is poisoned")))?;
-        if let Some(child) = worker.as_mut() {
-            if child.try_wait()?.is_none() {
+        if let Some(child) = worker.as_mut()
+            && child.try_wait()?.is_none()
+        {
                 let process_id = child.id();
                 drop(worker);
                 return match wait_for_worker_window(self, process_id, UI_STARTUP_TIMEOUT) {
@@ -873,16 +874,14 @@ impl BrokerState {
     }
 
     fn stop_ui_worker(&self, process_id: u32) {
-        if let Ok(mut worker) = self.worker.lock() {
-            if worker
+        if let Ok(mut worker) = self.worker.lock()
+            && worker
                 .as_ref()
                 .is_some_and(|child| child.id() == process_id)
-            {
-                if let Some(mut child) = worker.take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
-            }
+            && let Some(mut child) = worker.take()
+        {
+            let _ = child.kill();
+            let _ = child.wait();
         }
         if let Ok(mut expected) = self.worker_nonce.lock() {
             *expected = None;
@@ -912,13 +911,13 @@ impl BrokerState {
     }
 
     fn park_ui(&self) {
-        if let Ok(mut worker) = self.worker.lock() {
-            if let Some(child) = worker.as_mut() {
-                if child.try_wait().ok().flatten().is_none() {
-                    post_process_window_message(child.id(), WM_CLOSE);
-                } else {
-                    *worker = None;
-                }
+        if let Ok(mut worker) = self.worker.lock()
+            && let Some(child) = worker.as_mut()
+        {
+            if child.try_wait().ok().flatten().is_none() {
+                post_process_window_message(child.id(), WM_CLOSE);
+            } else {
+                *worker = None;
             }
         }
     }
@@ -1123,10 +1122,10 @@ unsafe extern "system" fn window_proc(
         WM_TRAY_CALLBACK => {
             match lparam as u32 {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
-                    if let Some(state) = BROKER_STATE.get() {
-                        if let Err(error) = state.open_ui() {
-                            show_startup_error(hwnd, &error);
-                        }
+                    if let Some(state) = BROKER_STATE.get()
+                        && let Err(error) = state.open_ui()
+                    {
+                        show_startup_error(hwnd, &error);
                     }
                 }
                 WM_RBUTTONUP => show_tray_menu(hwnd),
@@ -1135,12 +1134,12 @@ unsafe extern "system" fn window_proc(
             0
         }
         WM_COMMAND => {
-            match (wparam & 0xffff) as usize {
+            match wparam & 0xffff {
                 COMMAND_OPEN => {
-                    if let Some(state) = BROKER_STATE.get() {
-                        if let Err(error) = state.open_ui() {
-                            show_startup_error(hwnd, &error);
-                        }
+                    if let Some(state) = BROKER_STATE.get()
+                        && let Err(error) = state.open_ui()
+                    {
+                        show_startup_error(hwnd, &error);
                     }
                 }
                 COMMAND_EXIT => {
