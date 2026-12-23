@@ -64,7 +64,7 @@ impl PhoinexApp {
                 self.export_diagnostics();
             }
 
-            if let Some(path) = &self.last_export {
+            if let Some(path) = self.last_export.clone() {
                 panel.add_space(12.0);
                 panel.horizontal(|row| {
                     status_badge(row, "EXPORT CREATED", phenoix_ui::theme::SUCCESS);
@@ -81,8 +81,8 @@ impl PhoinexApp {
                         .color(phenoix_ui::theme::MUTED),
                 );
                 if secondary_button(panel, "Open diagnostics folder") {
-                    if let Some(parent) = path.parent() {
-                        self.open_folder(parent);
+                    if let Some(parent) = path.parent().map(Path::to_path_buf) {
+                        self.open_folder(&parent);
                     }
                 }
             } else {
