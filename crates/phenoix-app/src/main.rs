@@ -2438,6 +2438,11 @@ impl eframe::App for PhoinexApp {
                                                 .stroke(Stroke::new(1.0, border))
                                                 .corner_radius(egui::CornerRadius::same(7)),
                                             )
+                                            .on_hover_text(if self.nav_expanded {
+                                                "Collapse navigation"
+                                            } else {
+                                                "Expand navigation"
+                                            })
                                             .clicked()
                                         {
                                             self.nav_expanded = !self.nav_expanded;
