@@ -65,7 +65,11 @@ impl PhoinexApp {
             .filter(|entry| {
                 query.is_empty()
                     || entry.name.to_ascii_lowercase().contains(&query)
-                    || entry.path.to_string_lossy().to_ascii_lowercase().contains(&query)
+                    || entry
+                        .path
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .contains(&query)
             })
             .cloned()
             .collect::<Vec<_>>();
@@ -223,12 +227,9 @@ impl PhoinexApp {
                         .strong()
                         .color(phenoix_ui::theme::GOLD),
                     );
-                    heading.with_layout(
-                        egui::Layout::right_to_left(Align::Center),
-                        |actions| {
-                            close_preview = secondary_button(actions, "Close preview");
-                        },
-                    );
+                    heading.with_layout(egui::Layout::right_to_left(Align::Center), |actions| {
+                        close_preview = secondary_button(actions, "Close preview");
+                    });
                 });
                 preview.add_space(8.0);
                 preview.image((texture.id(), texture.size_vec2()));
