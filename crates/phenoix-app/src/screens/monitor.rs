@@ -79,21 +79,20 @@ impl PhoinexApp {
                         );
                     });
                     heading.with_layout(egui::Layout::right_to_left(Align::Center), |status| {
-                            status_badge(
-                                status,
-                                if row.metrics.is_foreground {
-                                    "FOREGROUND"
-                                } else {
-                                    "RUNNING · BACKGROUND"
-                                },
-                                if row.metrics.is_foreground {
-                                    phenoix_ui::theme::SUCCESS
-                                } else {
-                                    phenoix_ui::theme::MUTED
-                                },
-                            );
-                        },
-                    );
+                        status_badge(
+                            status,
+                            if row.metrics.is_foreground {
+                                "FOREGROUND"
+                            } else {
+                                "RUNNING · BACKGROUND"
+                            },
+                            if row.metrics.is_foreground {
+                                phenoix_ui::theme::SUCCESS
+                            } else {
+                                phenoix_ui::theme::MUTED
+                            },
+                        );
+                    });
                 });
                 panel.add_space(12.0);
                 panel.horizontal_wrapped(|metrics| {
