@@ -2,6 +2,14 @@
 
 ## Release verification status
 
+### 1.1.5 named-pipe response delivery
+
+1. Run the Windows broker test `response_is_read_before_the_server_disconnects`. It creates a real local named pipe, delays the client read, and verifies the reply is fully received before the server disconnects.
+2. On Windows 10/11 x64, launch `RobloxPhoinex.exe` from a clean start. Confirm the UI worker completes its broker nonce handshake and the dashboard window appears without a tray click.
+3. Close and relaunch the dashboard several times, then test tray Open and a second-process Focus request. Confirm every request receives its broker reply and no startup dialog reports Win32 233.
+4. Repeat after closing the tray broker and after a stale tray-only broker recovery. Confirm the server remains responsive and the worker is not left stranded in the tray.
+
+
 ### 1.1.4 stale tray-broker upgrade recovery
 
 1. Verify the broker and UI worker both use the shared PHOINEX_WORKER_NONCE constant, then start a 1.1.2 or 1.1.3 build and leave its tray broker resident. Close its dashboard so only the tray icon remains.

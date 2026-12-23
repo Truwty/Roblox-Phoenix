@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5
+
+- Fix broker IPC response delivery by flushing each named-pipe response before disconnecting, preventing Windows from discarding the unread worker-authentication reply (Win32 233).
+- Add a Windows named-pipe regression test that delays the client read and verifies the response is available before the server disconnects.
+- Bump the Windows launcher release to 1.1.5.
+
+
 ## 1.1.4
 
 - Recover from a stale tray-only single-instance broker: focus a visible existing dashboard, otherwise request the old broker to exit and acquire the mutex only after it releases ownership.

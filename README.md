@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.4 — native Windows companion" />
+  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.5 — native Windows companion" />
 </p>
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.1.4-F6B345?style=flat-square" alt="Version 1.1.4" />
+  <img src="https://img.shields.io/badge/version-1.1.5-F6B345?style=flat-square" alt="Version 1.1.5" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F6B345?style=flat-square" alt="MIT licence" /></a>
@@ -38,18 +38,18 @@ Phoinex does not replace Roblox. Authentication, game execution and messaging re
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
-## 🚀 Download Phoinex 1.1.4
+## 🚀 Download Phoinex 1.1.5
 
 The current public release includes a portable Windows x64 ZIP and a standalone executable.
 
-1. Open the [Phoinex v1.1.4 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.1.4).
+1. Open the [Phoinex v1.1.5 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.1.5).
 2. Download **RobloxPhoinex-windows-x64.zip** for the complete portable folder, or **RobloxPhoinex.exe** for a standalone run.
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**. The dashboard opens automatically; the system-tray icon keeps the single-instance broker available for later opens.
 
 The portable ZIP includes the executable, README, licence, security/build notes, artwork, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
 
-[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.4/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.4/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.4/SHA256SUMS.txt)
+[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.5/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.5/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.5/SHA256SUMS.txt)
 
 [View all releases](https://github.com/Truwty/Roblox-Phoenix/releases)
 
@@ -123,7 +123,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex 1.1.4 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; no Roblox account or cookie is needed for those read-only requests.
+Phoinex 1.1.5 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; no Roblox account or cookie is needed for those read-only requests.
 
 | Token | Value |
 |---|---|

@@ -33,7 +33,8 @@ use windows_sys::Win32::{
     },
     Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES},
     Storage::FileSystem::{
-        CreateFileW, FILE_ATTRIBUTE_NORMAL, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FlushFileBuffers, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+        ReadFile, WriteFile,
     },
     System::{
         Diagnostics::ToolHelp::{
@@ -515,7 +516,7 @@ fn pipe_server_loop(state: Arc<BrokerState>) {
                         )
                     };
                 if let Ok(frame) = encode_frame(&response) {
-                    let _ = write_all(pipe, &frame);
+                    let _ = write_response_and_flush(pipe, &frame);
                 }
             }
             // SAFETY: pipe is still the connected server handle.
@@ -634,6 +635,19 @@ fn write_all(handle: HANDLE, mut bytes: &[u8]) -> Result<(), BrokerError> {
             )));
         }
         bytes = &bytes[written as usize..];
+    }
+    Ok(())
+}
+
+/// Writes a broker reply and waits until the connected client has consumed it.
+///
+/// DisconnectNamedPipe discards unread bytes. Flushing here is therefore part of
+/// the response protocol, not an optional durability step.
+fn write_response_and_flush(handle: HANDLE, bytes: &[u8]) -> Result<(), BrokerError> {
+    write_all(handle, bytes)?;
+    // SAFETY: handle is the connected server end of the named pipe and was opened for duplex I/O.
+    if unsafe { FlushFileBuffers(handle) } == 0 {
+        return Err(last_error("FlushFileBuffers(named pipe response)"));
     }
     Ok(())
 }
@@ -1185,5 +1199,66 @@ mod broker_security_tests {
         assert!(take_worker_nonce(&mut expected, "valid-worker-nonce"));
         assert!(!take_worker_nonce(&mut expected, "valid-worker-nonce"));
         assert!(expected.is_none());
+    }
+
+    #[test]
+    fn response_is_read_before_the_server_disconnects() {
+        let name = super::wide(&format!(
+            r"\\.\pipe\RobloxPhenoix.Test.{}",
+            uuid::Uuid::now_v7()
+        ));
+        let server = unsafe {
+            super::CreateNamedPipeW(
+                name.as_ptr(),
+                super::PIPE_ACCESS_DUPLEX,
+                super::PIPE_TYPE_BYTE
+                    | super::PIPE_READMODE_BYTE
+                    | windows_sys::Win32::System::Pipes::PIPE_WAIT
+                    | super::PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                4096,
+                4096,
+                0,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(server, super::INVALID_HANDLE_VALUE);
+
+        let client = unsafe {
+            super::CreateFileW(
+                name.as_ptr(),
+                super::GENERIC_READ | super::GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                super::OPEN_EXISTING,
+                super::FILE_ATTRIBUTE_NORMAL,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(client, super::INVALID_HANDLE_VALUE);
+
+        let connected = unsafe { super::ConnectNamedPipe(server, std::ptr::null_mut()) };
+        if connected == 0 {
+            assert_eq!(unsafe { super::GetLastError() }, super::ERROR_PIPE_CONNECTED_CODE);
+        }
+
+        let client_handle = client as isize;
+        let reader = std::thread::spawn(move || {
+            let client = client_handle as super::HANDLE;
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let mut received = [0u8; 8];
+            let result = super::read_exact(client, &mut received);
+            unsafe { super::CloseHandle(client) };
+            result.map(|()| received)
+        });
+
+        let expected = *b"PHOINEX!";
+        super::write_response_and_flush(server, &expected).unwrap();
+        unsafe {
+            super::DisconnectNamedPipe(server);
+            super::CloseHandle(server);
+        }
+
+        assert_eq!(reader.join().unwrap().unwrap(), expected);
     }
 }
