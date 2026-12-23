@@ -106,6 +106,10 @@ impl PhoinexApp {
         ui.add_space(8.0);
 
         let profiles = self.profiles();
+        self.start_account_headshots(
+            profiles.iter().map(|profile| profile.user_id).collect(),
+            ui.ctx().clone(),
+        );
         let active_id = self
             .accounts
             .as_ref()
@@ -120,6 +124,10 @@ impl PhoinexApp {
 
         for profile in profiles {
             let linked = matches!(&profile.auth_state, AuthState::Linked { .. });
+            let avatar_texture = self
+                .account_headshot_images
+                .get(&profile.user_id)
+                .map(egui::TextureHandle::id);
             egui::Frame::new()
                 .fill(surface)
                 .stroke(Stroke::new(
@@ -134,29 +142,37 @@ impl PhoinexApp {
                 .inner_margin(14.0)
                 .show(ui, |card| {
                     card.horizontal_wrapped(|card| {
-                        card.allocate_ui(egui::vec2(42.0, 42.0), |avatar| {
-                            egui::Frame::new()
-                                .fill(Color32::from_rgb(54, 32, 20))
-                                .corner_radius(egui::CornerRadius::same(21))
-                                .inner_margin(7.0)
-                                .show(avatar, |avatar| {
-                                    avatar.centered_and_justified(|avatar| {
-                                        avatar.label(
-                                            RichText::new(
-                                                profile
-                                                    .display_name
-                                                    .chars()
-                                                    .next()
-                                                    .unwrap_or('R')
-                                                    .to_uppercase()
-                                                    .to_string(),
-                                            )
-                                            .size(21.0)
-                                            .strong()
-                                            .color(gold),
-                                        );
+                        card.allocate_ui(egui::vec2(46.0, 46.0), |avatar| {
+                            if let Some(texture) = avatar_texture {
+                                avatar.add(
+                                    egui::Image::new((texture, egui::vec2(46.0, 46.0)))
+                                        .fit_to_exact_size(egui::vec2(46.0, 46.0)),
+                                );
+                            } else {
+                                egui::Frame::new()
+                                    .fill(Color32::from_rgb(54, 32, 20))
+                                    .stroke(Stroke::new(1.0, border))
+                                    .corner_radius(egui::CornerRadius::same(23))
+                                    .inner_margin(7.0)
+                                    .show(avatar, |avatar| {
+                                        avatar.centered_and_justified(|avatar| {
+                                            avatar.label(
+                                                RichText::new(
+                                                    profile
+                                                        .display_name
+                                                        .chars()
+                                                        .next()
+                                                        .unwrap_or('R')
+                                                        .to_uppercase()
+                                                        .to_string(),
+                                                )
+                                                .size(21.0)
+                                                .strong()
+                                                .color(gold),
+                                            );
+                                        });
                                     });
-                                });
+                            }
                         });
                         card.vertical(|details| {
                             details.label(
