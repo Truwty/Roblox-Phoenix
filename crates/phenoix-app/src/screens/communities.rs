@@ -39,10 +39,7 @@ impl PhoinexApp {
                     card.set_min_height(135.0);
                     section_label(card, title);
                     card.add_space(5.0);
-                    card.label(
-                        RichText::new(description)
-                            .color(phenoix_ui::theme::TEXT),
-                    );
+                    card.label(RichText::new(description).color(phenoix_ui::theme::TEXT));
                     card.add_space(8.0);
                     card.hyperlink_to(link, url);
                 });
@@ -54,9 +51,11 @@ impl PhoinexApp {
         surface_card(ui, |panel| {
             section_label(panel, "Your community bookmarks");
             panel.label(
-                RichText::new("Save public Discord, Yapin or Roblox Communities links for quick access.")
-                    .small()
-                    .color(phenoix_ui::theme::MUTED),
+                RichText::new(
+                    "Save public Discord, Yapin or Roblox Communities links for quick access.",
+                )
+                .small()
+                .color(phenoix_ui::theme::MUTED),
             );
             panel.add_space(10.0);
             panel.horizontal_wrapped(|form| {
