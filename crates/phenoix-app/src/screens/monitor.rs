@@ -4,8 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_process_monitor(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Roblox Player monitor").size(24.0).strong());
-        ui.label(RichText::new("Read-only metrics for the verified official Windows Player process. Phoinex never reads process memory or changes game code.").color(Color32::from_rgb(169, 151, 132)));
+        page_header(
+            ui,
+            "Live Windows telemetry",
+            "Roblox Player monitor",
+            "Read-only metrics for the verified official Player process. No process-memory access or game-code changes.",
+        );
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
             if primary_button(ui, "Focus Roblox") {
@@ -30,7 +34,6 @@ impl PhoinexApp {
             }
         });
         ui.add_space(12.0);
-
         if let Some(error) = &self.monitor_error {
             empty_panel(ui, "Roblox Player not detected", error);
         } else if self.monitor_rows.is_empty() {
