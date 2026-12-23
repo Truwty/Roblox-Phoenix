@@ -22,11 +22,7 @@ impl PhoinexApp {
                     "Whether a local profile is selected",
                 ] {
                     panel.horizontal(|row| {
-                        row.label(
-                            RichText::new("✓")
-                                .strong()
-                                .color(phenoix_ui::theme::SUCCESS),
-                        );
+                        status_badge(row, "INCLUDED", phenoix_ui::theme::SUCCESS);
                         row.label(RichText::new(item).small().color(phenoix_ui::theme::TEXT));
                     });
                 }
@@ -44,7 +40,7 @@ impl PhoinexApp {
                     "Your local data directory path",
                 ] {
                     panel.horizontal(|row| {
-                        row.label(RichText::new("—").strong().color(phenoix_ui::theme::MUTED));
+                        status_badge(row, "EXCLUDED", phenoix_ui::theme::MUTED);
                         row.label(RichText::new(item).small().color(phenoix_ui::theme::TEXT));
                     });
                 }
