@@ -7,7 +7,7 @@ pub mod components;
 pub mod theme;
 
 pub use components::{
-    danger_button, empty_panel, info_tile, metric_card, navigation_button, paint_icon,
-    page_header, primary_button, responsive_card_width, responsive_columns, secondary_button,
-    section_label, sparkline_chart, status_badge, surface_card,
+    danger_button, empty_panel, info_tile, metric_card, navigation_button, page_header, paint_icon,
+    primary_button, responsive_card_width, responsive_columns, secondary_button, section_label,
+    sparkline_chart, status_badge, surface_card,
 };
