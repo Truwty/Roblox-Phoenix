@@ -2548,6 +2548,8 @@ impl eframe::App for PhoinexApp {
                                         {
                                             self.section = section;
                                             self.selected_game_id = None;
+                                            self.active_feature = None;
+                                            self.submitted_search = None;
                                             self.quick_actions_open = false;
                                         }
                                         nav_ui.add_space(3.0);
