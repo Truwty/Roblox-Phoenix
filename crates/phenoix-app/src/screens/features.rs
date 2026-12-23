@@ -96,6 +96,9 @@ impl PhoinexApp {
                 true,
             ),
         ];
+        let available_width = ui.available_width();
+        let columns = responsive_columns(available_width, 248.0, 12.0, 3);
+        let card_width = responsive_card_width(available_width, columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             for (id, name, description, availability, implemented) in features {
                 egui::Frame::new()
@@ -104,10 +107,31 @@ impl PhoinexApp {
                     .corner_radius(egui::CornerRadius::same(12))
                     .inner_margin(egui::Margin::same(14))
                     .show(cards, |card| {
-                        card.set_min_width(270.0);
-                        card.set_max_width(340.0);
-                        card.set_min_height(150.0);
+                        let inner_width = (card_width - 28.0).max(180.0);
+                        card.set_min_width(inner_width);
+                        card.set_max_width(inner_width);
+                        card.set_min_height(170.0);
                         card.vertical(|content| {
+                            let icon = match id {
+                                "frame_pacer" | "ram_manager" => "monitor",
+                                "asset_pack_manager" | "modpack_profiles" => "library",
+                                "fflag_catalog" | "network_helper" => "diagnostics",
+                                "audio_bus" => "settings",
+                                "screenshot_effects" | "screenshot_vault" => "screenshots",
+                                _ => "configuration",
+                            };
+                            let (icon_rect, _) = content.allocate_exact_size(
+                                egui::vec2(32.0, 32.0),
+                                egui::Sense::hover(),
+                            );
+                            paint_icon(
+                                content.painter(),
+                                icon,
+                                icon_rect.center(),
+                                24.0,
+                                phenoix_ui::theme::GOLD,
+                            );
+                            content.add_space(5.0);
                             content.label(
                                 RichText::new(name)
                                     .strong()
@@ -119,8 +143,8 @@ impl PhoinexApp {
                                     .small()
                                     .color(phenoix_ui::theme::MUTED),
                             );
-                            content.add_space(6.0);
-                            content.horizontal(|actions| {
+                            content.add_space(8.0);
+                            content.horizontal_wrapped(|actions| {
                                 status_badge(
                                     actions,
                                     availability,
@@ -140,7 +164,6 @@ impl PhoinexApp {
                             });
                         });
                     });
-                cards.add_space(8.0);
             }
         });
         ui.add_space(10.0);
