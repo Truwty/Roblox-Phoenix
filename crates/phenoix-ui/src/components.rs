@@ -137,7 +137,6 @@ pub fn empty_panel(ui: &mut egui::Ui, title: &str, description: &str) {
         });
 }
 
-
 /// Render a compact CPU-history chart for percentages sampled by the caller.
 pub fn sparkline_chart(ui: &mut egui::Ui, title: &str, values: &[f32], height: f32) {
     let width = ui.available_width().max(180.0);
