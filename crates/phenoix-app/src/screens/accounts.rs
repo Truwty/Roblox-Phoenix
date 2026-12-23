@@ -11,23 +11,19 @@ impl PhoinexApp {
         let surface = Color32::from_rgb(22, 17, 14);
         let border = Color32::from_rgb(66, 43, 29);
 
+        page_header(
+            ui,
+            "Roblox identity",
+            "Your accounts",
+            "Link identities through Roblox's official sign-in and manage local Phoinex profiles.",
+        );
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new("ROBLOX IDENTITY").small().strong().color(gold));
-                ui.label(RichText::new("Your accounts").size(28.0).strong().color(text));
-                ui.label(
-                    RichText::new("Connect Roblox securely, manage linked identities and switch your Phoinex profile.")
-                        .color(muted),
-                );
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.oauth_login_pending {
-                    ui.spinner();
-                    ui.label(RichText::new("WAITING FOR ROBLOX").small().strong().color(gold));
-                } else {
-                    ui.label(RichText::new("OFFICIAL OAUTH").small().strong().color(muted));
-                }
-            });
+            if self.oauth_login_pending {
+                ui.spinner();
+                status_badge(ui, "WAITING FOR ROBLOX", gold);
+            } else {
+                status_badge(ui, "OFFICIAL OAUTH · PKCE", Color32::from_rgb(133, 176, 137));
+            }
         });
         ui.add_space(16.0);
 
@@ -200,8 +196,8 @@ impl PhoinexApp {
                             });
                         });
                         card.with_layout(Layout::right_to_left(Align::Center), |actions| {
-                            if actions.button("Remove").clicked() {
-                                self.remove_account(profile.id);
+                            if danger_button(actions, "Remove…") {
+                                self.pending_account_removal = Some(profile.id);
                             }
                             if active_id != Some(profile.id) && actions.button("Switch").clicked() {
                                 self.activate_account(profile.id);
@@ -216,6 +212,31 @@ impl PhoinexApp {
                     });
                 });
             ui.add_space(7.0);
+        }
+
+        if let Some(profile_id) = self.pending_account_removal {
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new("Remove Phoinex account")
+                .id(egui::Id::new("remove-account-confirmation"))
+                .collapsible(false)
+                .resizable(false)
+                .default_width(390.0)
+                .show(ui.ctx(), |dialog| {
+                    dialog.label(RichText::new("This removes the profile from this PC.").strong().color(text));
+                    dialog.label(RichText::new("Any OAuth refresh token stored for this profile will also be deleted. Your Roblox account itself is not affected.").color(muted));
+                    dialog.add_space(12.0);
+                    dialog.horizontal(|actions| {
+                        confirm = danger_button(actions, "Remove account");
+                        cancel = secondary_button(actions, "Keep account");
+                    });
+                });
+            if confirm {
+                self.pending_account_removal = None;
+                self.remove_account(profile_id);
+            } else if cancel {
+                self.pending_account_removal = None;
+            }
         }
 
         ui.add_space(12.0);
