@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.1.6 — native Windows companion" />
+  <img src="assets/readme/hero.svg" width="100%" alt="Phoinex 1.2.0 — native Windows companion" />
 </p>
 
 <p align="center">
   <a href="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml"><img src="https://github.com/Truwty/Roblox-Phoenix/actions/workflows/windows-ci.yml/badge.svg?branch=main" alt="Windows CI" /></a>
-  <img src="https://img.shields.io/badge/version-1.1.6-F6B345?style=flat-square" alt="Version 1.1.6" />
+  <img src="https://img.shields.io/badge/version-1.2.0-F6B345?style=flat-square" alt="Version 1.2.0" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3A2920?style=flat-square" alt="Windows 10 and 11 x64" />
   <img src="https://img.shields.io/badge/Rust-Edition%202024-D9381E?style=flat-square" alt="Rust Edition 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F6B345?style=flat-square" alt="MIT licence" /></a>
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="#-download-phoinex-114">Download</a> ·
+  <a href="#-download-phoinex-120">Download</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-screens">Screens</a> ·
   <a href="#-security--roblox-integrity">Security</a> ·
@@ -38,24 +38,24 @@ Phoinex does not replace Roblox. Account identity linking uses Roblox's official
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
-## 🚀 Download Phoinex 1.1.6
+## 🚀 Download Phoinex 1.2.0
 
 The current public release includes a portable Windows x64 ZIP and a standalone executable.
 
-1. Open the [Phoinex v1.1.6 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.1.6).
+1. Open the [Phoinex v1.2.0 release page](https://github.com/Truwty/Roblox-Phoenix/releases/tag/v1.2.0).
 2. Download **RobloxPhoinex-windows-x64.zip** for the complete portable folder, or **RobloxPhoinex.exe** for a standalone run.
 3. Extract the full ZIP to a folder you can write to.
 4. Run **RobloxPhoinex.exe**. The dashboard opens automatically; the system-tray icon keeps the single-instance broker available for later opens.
 
 The portable ZIP includes the executable, README, licence, security/build notes, artwork, `portable.flag` and SHA-256 checksum. Keep `portable.flag` beside the executable to use the portable data folder. A standalone executable without that flag uses the normal per-user data location. Do not run the executable from inside the ZIP preview.
 
-[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.6/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.6/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.1.6/SHA256SUMS.txt)
+[Portable ZIP](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/RobloxPhoinex-windows-x64.zip) · [Standalone EXE](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/RobloxPhoinex.exe) · [SHA-256 list](https://github.com/Truwty/Roblox-Phoenix/releases/download/v1.2.0/SHA256SUMS.txt)
 
 [View all releases](https://github.com/Truwty/Roblox-Phoenix/releases)
 
-## 🖥️ Screens
+## 🖥️ Interface previews
 
-The following are **Phoinex UI redesign previews** for the approved redesign branch. They are authored design previews, not photographs or captures from a running Windows executable. Genuine runtime screenshots will replace these previews after the Windows desktop acceptance pass.
+The following are **Phoinex 1.2.0 interface design previews**. They show the intended layout and visual system; they are not photographs or captures from a running Windows executable. Runtime screenshots must be captured from the completed Windows build during desktop acceptance.
 
 <p align="center">
   <img src="assets/readme/redesign-launchpad.svg" width="100%" alt="Phoinex Launchpad redesign preview" />
@@ -84,6 +84,13 @@ The following are **Phoinex UI redesign previews** for the approved redesign bra
 <p align="center">
   <img src="assets/readme/redesign-screenshot-vault.svg" width="100%" alt="Phoinex Screenshot Vault redesign preview" />
 </p>
+
+
+### 1.2.0 interface update
+
+Phoinex 1.2.0 replaces the previous UI layout with a consistent native desktop design system: vector-drawn navigation icons, a full-width toolbar, responsive artwork-first game cards, compact Roblox Discover category selection, and consistent feature, account and settings workspaces. The interface keeps the black, gold, orange and crimson identity.
+
+The Games page continues to use the public Roblox Discover and search responses. Phoinex does not invent catalogue entries or player counts. The UI shows loading, empty and error states when Roblox has not returned usable results.
 
 ## ⚙️ Features
 
