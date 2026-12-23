@@ -200,7 +200,7 @@ impl PhoinexApp {
                     .show(hud, |hud| {
                         hud.horizontal(|hud| {
                             hud.label(
-                                RichText::new("✦ PHOINEX")
+                                RichText::new("P  PHOINEX")
                                     .strong()
                                     .color(Color32::from_rgb(246, 179, 69)),
                             );
