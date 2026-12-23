@@ -1,15 +1,20 @@
 //! Reusable Phoinex presentation components.
-use egui::{self, Color32, RichText, Stroke};
 use crate::theme;
+use egui::{self, Color32, RichText, Stroke};
 
 pub fn primary_button(ui: &mut egui::Ui, label: &str) -> bool {
     ui.add(
-        egui::Button::new(RichText::new(label).strong().color(Color32::from_rgb(28, 19, 11)))
-            .fill(theme::GOLD)
-            .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
-            .corner_radius(egui::CornerRadius::same(9))
-            .min_size(egui::vec2(0.0, 40.0)),
-    ).clicked()
+        egui::Button::new(
+            RichText::new(label)
+                .strong()
+                .color(Color32::from_rgb(28, 19, 11)),
+        )
+        .fill(theme::GOLD)
+        .stroke(Stroke::new(1.0, Color32::from_rgb(255, 205, 112)))
+        .corner_radius(egui::CornerRadius::same(9))
+        .min_size(egui::vec2(0.0, 40.0)),
+    )
+    .clicked()
 }
 
 pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> bool {
@@ -19,7 +24,8 @@ pub fn secondary_button(ui: &mut egui::Ui, label: &str) -> bool {
             .stroke(Stroke::new(1.0, theme::BORDER))
             .corner_radius(egui::CornerRadius::same(9))
             .min_size(egui::vec2(0.0, 38.0)),
-    ).clicked()
+    )
+    .clicked()
 }
 
 pub fn danger_button(ui: &mut egui::Ui, label: &str) -> bool {
@@ -29,14 +35,20 @@ pub fn danger_button(ui: &mut egui::Ui, label: &str) -> bool {
             .stroke(Stroke::new(1.0, theme::CRIMSON))
             .corner_radius(egui::CornerRadius::same(9))
             .min_size(egui::vec2(0.0, 38.0)),
-    ).clicked()
+    )
+    .clicked()
 }
 
 pub fn page_header(ui: &mut egui::Ui, eyebrow: &str, title: &str, description: &str) {
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             if !eyebrow.is_empty() {
-                ui.label(RichText::new(eyebrow.to_uppercase()).small().strong().color(theme::GOLD));
+                ui.label(
+                    RichText::new(eyebrow.to_uppercase())
+                        .small()
+                        .strong()
+                        .color(theme::GOLD),
+                );
                 ui.add_space(3.0);
             }
             ui.heading(RichText::new(title).size(26.0).strong().color(theme::TEXT));
@@ -49,13 +61,26 @@ pub fn page_header(ui: &mut egui::Ui, eyebrow: &str, title: &str, description: &
 }
 
 pub fn section_label(ui: &mut egui::Ui, label: &str) {
-    ui.label(RichText::new(label.to_uppercase()).small().strong().color(theme::GOLD));
+    ui.label(
+        RichText::new(label.to_uppercase())
+            .small()
+            .strong()
+            .color(theme::GOLD),
+    );
 }
 
 pub fn status_badge(ui: &mut egui::Ui, label: &str, color: Color32) {
     egui::Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 26))
-        .stroke(Stroke::new(1.0, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 110)))
+        .fill(Color32::from_rgba_unmultiplied(
+            color.r(),
+            color.g(),
+            color.b(),
+            26,
+        ))
+        .stroke(Stroke::new(
+            1.0,
+            Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 110),
+        ))
         .corner_radius(egui::CornerRadius::same(20))
         .inner_margin(egui::Margin::symmetric(9, 4))
         .show(ui, |ui| {
