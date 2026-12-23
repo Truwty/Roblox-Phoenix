@@ -5,7 +5,9 @@
 //! token is persisted, encrypted with current-user Windows DPAPI.
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use phenoix_vault::{DpapiFileVault, SecretBox, SecretVault};
+use phenoix_vault::SecretBox;
+#[cfg(windows)]
+use phenoix_vault::{DpapiFileVault, SecretVault};
 use sha2::{Digest, Sha256};
 use std::{
     io::{BufRead, BufReader, Read, Write},
