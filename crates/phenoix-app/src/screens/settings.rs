@@ -10,8 +10,14 @@ impl PhoinexApp {
             "Manage local storage and application information. These settings affect Phoinex, not Roblox.",
         );
 
-        ui.columns(2, |columns| {
-            surface_card(&mut columns[0], |card| {
+        let top_width = ui.available_width();
+        let top_columns = responsive_columns(top_width, 300.0, 12.0, 2);
+        let top_card_width = responsive_card_width(top_width, top_columns, 12.0);
+        ui.horizontal_wrapped(|cards| {
+            surface_card(cards, |card| {
+                let inner_width = (top_card_width - 30.0).max(180.0);
+                card.set_min_width(inner_width);
+                card.set_max_width(inner_width);
                 section_label(card, "Application data");
                 card.add_space(6.0);
                 card.label(
@@ -36,8 +42,11 @@ impl PhoinexApp {
                         .color(phenoix_ui::theme::MUTED),
                 );
             });
-
-            surface_card(&mut columns[1], |card| {
+            cards.add_space(8.0);
+            surface_card(cards, |card| {
+                let inner_width = (top_card_width - 30.0).max(180.0);
+                card.set_min_width(inner_width);
+                card.set_max_width(inner_width);
                 section_label(card, "Screenshot storage");
                 card.add_space(6.0);
                 card.label(
