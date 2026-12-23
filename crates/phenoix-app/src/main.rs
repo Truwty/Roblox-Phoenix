@@ -2226,8 +2226,6 @@ impl PhoinexApp {
     }
 
     #[cfg(windows)]
-
-    #[cfg(windows)]
     fn set_discord_presence(&mut self) {
         if self.presence_privacy == "hidden" {
             self.clear_discord_presence();
@@ -2328,7 +2326,6 @@ impl PhoinexApp {
             }
         }
     }
-
 }
 
 impl eframe::App for PhoinexApp {
