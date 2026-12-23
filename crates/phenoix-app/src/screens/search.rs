@@ -29,8 +29,8 @@ impl PhoinexApp {
             if haystack.contains(query) {
                 found = true;
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(24, 20, 18))
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+                    .fill(phenoix_ui::theme::SURFACE)
+                    .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(12.0)
                     .show(ui, |ui| {
@@ -43,7 +43,7 @@ impl PhoinexApp {
                                         profile.username, profile.user_id
                                     ))
                                     .small()
-                                    .color(Color32::from_rgb(169, 151, 132)),
+                                    .color(phenoix_ui::theme::MUTED),
                                 );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -64,8 +64,8 @@ impl PhoinexApp {
             if haystack.contains(query) {
                 found = true;
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(24, 20, 18))
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+                    .fill(phenoix_ui::theme::SURFACE)
+                    .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                     .corner_radius(egui::CornerRadius::same(8))
                     .inner_margin(12.0)
                     .show(ui, |ui| {
@@ -75,7 +75,7 @@ impl PhoinexApp {
                                 ui.label(
                                     RichText::new(format!("Public place ID · {}", game.place_id))
                                         .small()
-                                        .color(Color32::from_rgb(169, 151, 132)),
+                                        .color(phenoix_ui::theme::MUTED),
                                 );
                             });
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
