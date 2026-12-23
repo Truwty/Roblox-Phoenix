@@ -1077,31 +1077,31 @@ impl PhoinexApp {
                         continue;
                     }
                     match result {
-                    Ok(page) => {
-                        self.catalog_session_id = Some(page.session_id.clone());
-                        if append {
-                            for game in page.games {
-                                if !self
-                                    .catalog_games
-                                    .iter()
-                                    .any(|existing| existing.universe_id == game.universe_id)
-                                {
-                                    self.catalog_games.push(game);
+                        Ok(page) => {
+                            self.catalog_session_id = Some(page.session_id.clone());
+                            if append {
+                                for game in page.games {
+                                    if !self
+                                        .catalog_games
+                                        .iter()
+                                        .any(|existing| existing.universe_id == game.universe_id)
+                                    {
+                                        self.catalog_games.push(game);
+                                    }
                                 }
+                            } else {
+                                self.catalog_games = page.games;
                             }
-                        } else {
-                            self.catalog_games = page.games;
+                            self.catalog_next_page = page.next_page_token;
+                            self.catalog_error = None;
+                            self.catalog_loading = false;
+                            self.set_status("Roblox game search completed.", false);
                         }
-                        self.catalog_next_page = page.next_page_token;
-                        self.catalog_error = None;
-                        self.catalog_loading = false;
-                        self.set_status("Roblox game search completed.", false);
-                    }
-                    Err(error) => {
-                        self.catalog_loading = false;
-                        self.catalog_error = Some(error);
-                        self.set_status("Roblox game search failed.", true);
-                    }
+                        Err(error) => {
+                            self.catalog_loading = false;
+                            self.catalog_error = Some(error);
+                            self.set_status("Roblox game search failed.", true);
+                        }
                     }
                 }
                 Ok(CatalogWorkerMessage::GameImages(images)) => {
