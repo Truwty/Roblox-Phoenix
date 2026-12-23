@@ -641,8 +641,10 @@ impl PhoinexApp {
         };
         let mut confirm = false;
         let mut cancel = false;
+        let mut open = true;
         egui::Window::new("Delete saved experience")
             .id(egui::Id::new("delete-game-confirmation"))
+            .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .default_width(380.0)
@@ -668,7 +670,7 @@ impl PhoinexApp {
             self.pending_game_removal = None;
             self.remove_launch_profile(game_id);
             self.selected_game_id = None;
-        } else if cancel {
+        } else if cancel || !open {
             self.pending_game_removal = None;
         }
     }
