@@ -77,6 +77,7 @@ Clippy is an additional quality gate for the redesign. If an existing warning pr
 
 1. Confirm support destinations and bookmarks persist after restart.
 2. Confirm bookmark allow-list validation still rejects unsupported URLs.
+3. Attempt to remove a bookmark, cancel, then confirm removal; cancel must preserve the local link and confirm must remove only that bookmark.
 3. Confirm Destinations opens only official Roblox Marketplace, Creator Store, Messages and Communities URLs.
 4. Confirm no page claims to read or send Roblox messages or handle trades.
 5. Verify Settings only exposes controls backed by real functionality.
