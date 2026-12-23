@@ -49,6 +49,8 @@ impl PhoinexApp {
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 if ui.button("Open Accounts").clicked() {
                                     self.section = Section::Accounts;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                     self.search_query.clear();
                                 }
                             });
@@ -79,10 +81,13 @@ impl PhoinexApp {
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 if primary_button(ui, "Launch") {
                                     self.launch_saved_profile(game.id);
+                                    self.submitted_search = None;
                                     self.search_query.clear();
                                 }
                                 if ui.button("Open Games").clicked() {
                                     self.section = Section::Profiles;
+                                    self.active_feature = None;
+                                    self.submitted_search = None;
                                     self.search_query.clear();
                                 }
                             });
@@ -108,6 +113,8 @@ impl PhoinexApp {
                 found = true;
                 if ui.button(format!("Open {label}")).clicked() {
                     self.section = section;
+                    self.active_feature = None;
+                    self.submitted_search = None;
                     self.search_query.clear();
                 }
             }
