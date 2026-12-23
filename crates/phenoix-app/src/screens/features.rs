@@ -203,10 +203,13 @@ impl PhoinexApp {
         };
         page_header(ui, "Feature workspace", title, description);
         match id {
-            "asset_pack_manager" => self.render_asset_packs(ui),
+            "asset_pack_manager" => {
+                self.pack_kind = phenoix_mods::packs::PackKind::Theme;
+                self.render_asset_packs(ui, true);
+            }
             "modpack_profiles" => {
                 self.pack_kind = phenoix_mods::packs::PackKind::Profile;
-                self.render_asset_packs(ui);
+                self.render_asset_packs(ui, false);
             }
             "fflag_catalog" => self.render_fflag_catalogue(ui),
             "audio_bus" => self.render_audio_bus(ui),
@@ -226,7 +229,7 @@ impl PhoinexApp {
             ),
         }
     }
-    fn render_asset_packs(&mut self, ui: &mut egui::Ui) {
+    fn render_asset_packs(&mut self, ui: &mut egui::Ui, allow_kind_selection: bool) {
         egui::Frame::new()
             .fill(Color32::from_rgb(22, 18, 16))
             .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
@@ -240,12 +243,29 @@ impl PhoinexApp {
                         .color(Color32::from_rgb(169, 151, 132)),
                 );
                 ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
-                egui::ComboBox::from_label("Pack type")
-                    .selected_text(self.pack_kind.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Theme, "Phoinex theme assets");
-                        ui.selectable_value(&mut self.pack_kind, phenoix_mods::packs::PackKind::Profile, "Modpack profile data");
-                    });
+                if allow_kind_selection {
+                    egui::ComboBox::from_label("Pack type")
+                        .selected_text(self.pack_kind.label())
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut self.pack_kind,
+                                phenoix_mods::packs::PackKind::Theme,
+                                "Phoinex theme assets",
+                            );
+                            ui.selectable_value(
+                                &mut self.pack_kind,
+                                phenoix_mods::packs::PackKind::Profile,
+                                "Modpack profile data",
+                            );
+                        });
+                } else {
+                    ui.label(
+                        RichText::new(format!("PACK TYPE · {}", self.pack_kind.label()))
+                            .small()
+                            .strong()
+                            .color(phenoix_ui::theme::GOLD),
+                    );
+                }
                 if primary_button(ui, "Verify and install data pack") {
                     self.install_data_pack();
                 }
