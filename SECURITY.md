@@ -14,7 +14,8 @@ The official Roblox third-party-program guidance says third-party tools must not
 - never changes Roblox install files, assets, internal FFlags or ClientAppSettings;
 - never alters Hyperion/Byfron, security checks, anti-tamper state, debugger state or kernel drivers;
 - never scrapes cookies from browsers, Roblox processes or local storage;
-- never stores .ROBLOSECURITY, Roblox passwords, access tokens or session cookies;
+- never stores .ROBLOSECURITY, Roblox passwords, browser cookies or Roblox Player session cookies;
+- never stores OAuth access tokens or authorization codes on disk; an explicitly authorised OAuth refresh token is stored only encrypted with current-user DPAPI;
 - never enumerates private servers or automates private-server joining.
 
 Any contribution that crosses these boundaries is rejected, regardless of whether it appears to work.
@@ -47,7 +48,7 @@ Out of scope:
 
 ## Account and vault rules
 
-Community bookmarks accept only HTTPS Discord invite, Yapin invite and Roblox Communities destinations. URL credentials, custom ports, query strings, fragments, arbitrary hosts and Roblox game/private-server URLs are rejected. Feature configuration share codes contain one feature ID and JSON object only; they exclude account identifiers and are loaded into the editor for schema validation before saving. Account profiles are user-entered metadata. Roblox authentication stays in the official browser/client flow. Phoinex does not claim that a local profile selection proves the currently signed-in Roblox identity.
+Community bookmarks accept only HTTPS Discord invite, Yapin invite and Roblox Communities destinations. URL credentials, custom ports, query strings, fragments, arbitrary hosts and Roblox game/private-server URLs are rejected. Feature configuration share codes contain one feature ID and JSON object only; they exclude account identifiers and are loaded into the editor for schema validation before saving. Account profiles can be linked using Roblox's official OAuth 2.0 authorization-code flow with PKCE and the minimum openid/profile scopes. The user signs in and approves access on Roblox's own page. Only the refresh token is persisted, encrypted with current-user DPAPI; short-lived access tokens and authorization codes remain memory-only. This is identity linking for Phoinex and does not sign in or switch the separate official Roblox Player session.
 
 The vault uses current-user DPAPI with product/version-specific optional entropy. Private-server bookmark URLs are encrypted at rest. Plaintext is wrapped in Zeroizing<Vec<u8>> and Debug always returns a fixed redacted string. Do not use machine-scope DPAPI. A DPAPI failure must not fall back to plaintext.
 
