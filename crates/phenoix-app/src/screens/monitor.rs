@@ -248,5 +248,4 @@ impl PhoinexApp {
             self.hud_open = false;
         }
     }
-
 }
