@@ -28,7 +28,7 @@ Phoinex uses the Lunar-style information architecture as a reference, not its vi
 
 ## Launchpad
 
-- Personal welcome and a high-contrast brand hero with official Roblox launch and Games navigation actions.
+- Personal welcome and a high-contrast brand hero with official Roblox launch, Accounts and Games navigation actions.
 - Local profile, saved-game and module counts.
 - Saved public experience cards with launch and detail actions.
 - Right-hand contextual panels for the selected local profile, verified Roblox Player process detection, and a featured shortcut from the user's own library.
@@ -44,3 +44,18 @@ Phoinex uses the Lunar-style information architecture as a reference, not its vi
 ## Compatibility and integrity
 
 This is a presentation-layer redesign. Existing JSON stores, launch-profile ordering, account metadata, process-monitor permissions, IPC and Windows integration remain the source of truth. No Roblox client injection, memory reads/writes, client patching, game automation, global catalogue scraping or private-server code storage is introduced.
+
+## Roblox account linking
+
+- The Accounts page is OAuth-first: clear link action, connected identity cards, active-profile state, refresh and unlink controls.
+- Use Roblox's official OAuth 2.0 authorization-code flow with PKCE as a public native client; request only the `openid profile` scopes.
+- Redirect to the exact registered loopback URL `http://localhost:53682/oauth/callback`. Validate the random state value and exchange the one-time code with the PKCE verifier.
+- Only the rotating refresh token is persisted, encrypted with current-user Windows DPAPI. Access tokens and authorization codes remain memory-only.
+- A linked Phoinex identity does not switch the distinct session used by the official Roblox Player.
+- The manual profile form is retained as a collapsed local-only option and is never labelled as authenticated.
+
+## Accounts visual treatment
+
+- Warm black/charcoal surfaces, restrained copper borders, gold primary action, ember orange highlight and crimson only for errors.
+- Connected and local-only profiles have distinct status labels and a single active profile indicator.
+- OAuth app setup is visible but secondary; the Client ID is stored locally and never treated as a secret. The UI never requests the OAuth app secret.
