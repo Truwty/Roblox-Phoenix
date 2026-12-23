@@ -50,7 +50,7 @@ jobs:
           $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
           New-Item -ItemType Directory -Path $dist -Force | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/RobloxPhoinex.exe" (Join-Path $dist "RobloxPhoinex.exe")
-          Copy-Item "README.md","LICENSE","SECURITY.md","BUILDING.md","DESIGN.md","TESTING.md","ARCHITECTURE.md","MOD_CATALOG.md","CONTRIBUTING.md","UI-REVAMP-AUDIT.md" $dist
+          Copy-Item "README.md","LICENSE","SECURITY.md","BUILDING.md","DESIGN.md","TESTING.md","ARCHITECTURE.md","MOD_CATALOG.md","CONTRIBUTING.md","CHANGELOG.md","UI-REVAMP-AUDIT.md" $dist
           Copy-Item -Path "assets" -Destination $dist -Recurse
           New-Item -ItemType File -Path (Join-Path $dist "portable.flag") -Force | Out-Null
           $hash = (Get-FileHash (Join-Path $dist "RobloxPhoinex.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
