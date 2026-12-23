@@ -9,7 +9,8 @@ impl PhoinexApp {
         let text = Color32::from_rgb(248, 241, 229);
         let muted = Color32::from_rgb(169, 151, 132);
         let surface = Color32::from_rgb(22, 17, 14);
-        let border = Color32::from_rgb(66, 43, 29);
+        let border = phenoix_ui::theme::BORDER;
+        let brand_texture = self.brand_texture.clone();
 
         page_header(
             ui,
@@ -32,8 +33,8 @@ impl PhoinexApp {
         ui.add_space(16.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(34, 20, 13))
-            .stroke(Stroke::new(1.2, Color32::from_rgb(137, 76, 34)))
+            .fill(phenoix_ui::theme::SURFACE_RAISED)
+            .stroke(Stroke::new(1.2, phenoix_ui::theme::ORANGE))
             .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(20))
             .show(ui, |hero| {
@@ -68,12 +69,29 @@ impl PhoinexApp {
                         );
                     });
                     hero.with_layout(Layout::right_to_left(Align::Center), |art| {
-                        art.label(
-                            RichText::new("R")
-                                .size(76.0)
-                                .strong()
-                                .color(orange),
+                        let (rect, _) = art.allocate_exact_size(
+                            egui::vec2(82.0, 82.0),
+                            egui::Sense::hover(),
                         );
+                        if let Some(texture) = &brand_texture {
+                            art.painter().image(
+                                texture.id(),
+                                rect,
+                                egui::Rect::from_min_max(
+                                    egui::pos2(0.0, 0.0),
+                                    egui::pos2(1.0, 1.0),
+                                ),
+                                Color32::WHITE,
+                            );
+                        } else {
+                            paint_icon(
+                                art.painter(),
+                                "accounts",
+                                rect.center(),
+                                54.0,
+                                phenoix_ui::theme::GOLD,
+                            );
+                        }
                     });
                 });
             });
@@ -129,7 +147,7 @@ impl PhoinexApp {
                 .get(&profile.user_id)
                 .map(egui::TextureHandle::id);
             egui::Frame::new()
-                .fill(surface)
+                .fill(phenoix_ui::theme::SURFACE)
                 .stroke(Stroke::new(
                     1.0,
                     if active_id == Some(profile.id) {
@@ -265,8 +283,8 @@ impl PhoinexApp {
 
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(18, 16, 14))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(9))
             .inner_margin(12.0)
             .show(ui, |note| {
