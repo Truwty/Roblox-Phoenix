@@ -224,7 +224,6 @@ impl PhoinexApp {
                 ui.hyperlink_to("Open Roblox Messages", "https://www.roblox.com/messages");
             });
     }
-
     pub(crate) fn render_destinations(&mut self, ui: &mut egui::Ui) {
         page_header(
             ui,
