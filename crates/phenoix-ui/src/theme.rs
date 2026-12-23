@@ -1,5 +1,7 @@
 //! Phoinex design tokens and global egui theme.
 use egui::{Color32, Context, Stroke};
+#[cfg(windows)]
+use std::sync::{Arc, OnceLock};
 
 pub const CANVAS: Color32 = Color32::from_rgb(9, 10, 13);
 pub const SURFACE: Color32 = Color32::from_rgb(17, 19, 24);
@@ -16,6 +18,7 @@ pub const SUCCESS: Color32 = Color32::from_rgb(133, 176, 137);
 
 /// Apply the shared dark gold/ember palette and stable desktop control sizing.
 pub fn apply(ctx: &Context) {
+    configure_windows_font_fallbacks(ctx);
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = CANVAS;
     visuals.window_fill = SURFACE;
@@ -46,3 +49,48 @@ pub fn apply(ctx: &Context) {
         style.spacing.window_margin = egui::Margin::same(14);
     });
 }
+
+
+/// Register common Windows text fonts after the egui defaults. The fallback
+/// stack is used for Roblox experience names and creator labels that contain
+/// characters outside the primary UI font. Navigation icons are vector-drawn
+/// and are deliberately independent of this font stack.
+#[cfg(windows)]
+fn configure_windows_font_fallbacks(ctx: &Context) {
+    static CONFIGURED: OnceLock<()> = OnceLock::new();
+    CONFIGURED.get_or_init(|| {
+        let mut fonts = egui::FontDefinitions::default();
+        let candidates = [
+            ("Windows Segoe UI", r"C:\Windows\Fonts\segoeui.ttf"),
+            ("Windows Arial", r"C:\Windows\Fonts\arial.ttf"),
+            ("Windows Malgun Gothic", r"C:\Windows\Fonts\malgun.ttf"),
+            ("Windows Consolas", r"C:\Windows\Fonts\consola.ttf"),
+        ];
+        let mut proportional = Vec::new();
+        let mut monospace = Vec::new();
+        for (name, path) in candidates {
+            let Ok(bytes) = std::fs::read(path) else {
+                continue;
+            };
+            fonts.font_data.insert(
+                name.to_owned(),
+                Arc::new(egui::FontData::from_owned(bytes)),
+            );
+            if name == "Windows Consolas" {
+                monospace.push(name.to_owned());
+            } else {
+                proportional.push(name.to_owned());
+            }
+        }
+        if let Some(family) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+            family.extend(proportional);
+        }
+        if let Some(family) = fonts.families.get_mut(&egui::FontFamily::Monospace) {
+            family.extend(monospace);
+        }
+        ctx.set_fonts(fonts);
+    });
+}
+
+#[cfg(not(windows))]
+fn configure_windows_font_fallbacks(_ctx: &Context) {}
