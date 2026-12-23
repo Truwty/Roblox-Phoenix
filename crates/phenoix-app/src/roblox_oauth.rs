@@ -62,6 +62,8 @@ pub fn begin_login(
 
 pub fn begin_refresh(
     client_id: String,
+    data_dir: std::path::PathBuf,
+    user_id: u64,
     refresh_token: SecretBox,
     sender: Sender<Result<RobloxIdentity, String>>,
 ) -> Result<(), String> {
@@ -72,7 +74,7 @@ pub fn begin_refresh(
     thread::Builder::new()
         .name("phoinex-roblox-refresh".to_owned())
         .spawn(move || {
-            let result = refresh_flow(&client_id, refresh_token);
+            let result = refresh_flow(&client_id, &data_dir, user_id, refresh_token);
             let _ = sender.send(result);
         })
         .map_err(|_| "Could not start the Roblox link refresh.".to_owned())?;
@@ -285,7 +287,12 @@ fn exchange_code(client_id: &str, code: &str, verifier: &str) -> Result<RobloxId
     identity_from_access_token(access_token, refresh_token)
 }
 
-fn refresh_flow(client_id: &str, refresh_token: SecretBox) -> Result<RobloxIdentity, String> {
+fn refresh_flow(
+    client_id: &str,
+    data_dir: &Path,
+    user_id: u64,
+    refresh_token: SecretBox,
+) -> Result<RobloxIdentity, String> {
     let refresh_value = std::str::from_utf8(refresh_token.expose())
         .map_err(|_| "The saved Roblox link is invalid. Sign in again.".to_owned())?;
     let mut form = url::form_urlencoded::Serializer::new(String::new());
@@ -326,6 +333,10 @@ fn refresh_flow(client_id: &str, refresh_token: SecretBox) -> Result<RobloxIdent
 
     let access_token = SecretBox::new(access.as_bytes().to_vec());
     let rotated_refresh_token = SecretBox::new(refresh.as_bytes().to_vec());
+    // Roblox refresh tokens rotate on every successful use. Persist the new token
+    // before calling userinfo so a temporary profile lookup failure cannot strand
+    // the account with an already-consumed refresh token.
+    store_refresh_token(data_dir, user_id, &rotated_refresh_token)?;
     identity_from_access_token(access_token, rotated_refresh_token)
 }
 
