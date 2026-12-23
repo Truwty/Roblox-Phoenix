@@ -24,8 +24,8 @@ use uuid::Uuid;
 const AUTHORIZE_ENDPOINT: &str = "https://apis.roblox.com/oauth/v1/authorize";
 const TOKEN_ENDPOINT: &str = "https://apis.roblox.com/oauth/v1/token";
 const USERINFO_ENDPOINT: &str = "https://apis.roblox.com/oauth/v1/userinfo";
-const REDIRECT_URI: &str = "http://localhost:53682/oauth/callback";
-const CALLBACK_PORT: u16 = 53682;
+const REDIRECT_URI: &str = "http://localhost:3000/oauth/callback";
+const CALLBACK_PORT: u16 = 3000;
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(180);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const RESPONSE_LIMIT: u64 = 1024 * 1024;
@@ -157,11 +157,15 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
                 let mut received_state = None;
                 let mut code = None;
                 let mut oauth_error = None;
+                let mut oauth_error_description = None;
                 for (key, value) in callback_url.query_pairs() {
                     match key.as_ref() {
                         "state" => received_state = Some(value.into_owned()),
                         "code" => code = Some(value.into_owned()),
                         "error" => oauth_error = Some(value.into_owned()),
+                        "error_description" => {
+                            oauth_error_description = Some(value.into_owned())
+                        }
                         _ => {}
                     }
                 }
@@ -173,9 +177,17 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
                             .to_owned(),
                     );
                 }
-                if oauth_error.is_some() {
+                if let Some(error) = oauth_error {
                     write_callback_page(&mut stream, false);
-                    return Err("Roblox sign-in was cancelled or denied.".to_owned());
+                    let description = oauth_error_description
+                        .filter(|value| !value.is_empty() && value.len() <= 512);
+                    let message = match description {
+                        Some(description) => {
+                            format!("Roblox sign-in failed ({error}): {description}")
+                        }
+                        None => format!("Roblox sign-in failed ({error})."),
+                    };
+                    return Err(message);
                 }
                 let code = code.filter(|value| !value.is_empty() && value.len() <= 4096);
                 let Some(code) = code else {
@@ -462,6 +474,12 @@ pub fn delete_refresh_token(_data_dir: &Path, _user_id: u64) -> Result<(), Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redirect_uri_matches_the_roblox_documented_localhost_callback() {
+        assert_eq!(REDIRECT_URI, "http://localhost:3000/oauth/callback");
+        assert_eq!(CALLBACK_PORT, 3000);
+    }
 
     #[test]
     fn client_id_accepts_numeric_ids_only() {
