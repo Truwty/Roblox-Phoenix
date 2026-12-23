@@ -2,7 +2,7 @@
 
 //! App-specific formatting helpers backed by the shared Phoinex design system.
 
-pub use phenoix_ui::components::{empty_panel, info_tile, metric_card, primary_button};
+pub use phenoix_ui::components::{danger_button, empty_panel, info_tile, metric_card, page_header, primary_button, secondary_button, section_label, status_badge, surface_card};
 
 pub fn format_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
