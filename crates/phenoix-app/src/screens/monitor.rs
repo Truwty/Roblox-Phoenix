@@ -191,8 +191,8 @@ impl PhoinexApp {
             viewport,
             egui::ViewportBuilder::default()
                 .with_title(title)
-                .with_inner_size([340.0, 250.0])
-                .with_min_inner_size([300.0, 210.0])
+                .with_inner_size([360.0, 300.0])
+                .with_min_inner_size([320.0, 260.0])
                 .with_resizable(true),
             |hud, _class| {
                 hud.ctx().set_visuals(egui::Visuals::dark());
