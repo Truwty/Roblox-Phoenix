@@ -154,7 +154,6 @@ impl PhoinexApp {
                 note.label(RichText::new("Specification-only features are clearly marked. Importable archives are data-only and are never executed as code.").small().color(phenoix_ui::theme::MUTED));
             });
     }
-
     fn render_feature_workspace(&mut self, ui: &mut egui::Ui, id: &str) {
         if secondary_button(ui, "← Back to feature library") {
             self.active_feature = None;
