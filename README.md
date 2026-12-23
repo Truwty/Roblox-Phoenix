@@ -32,9 +32,9 @@
 
 ## What is Phoinex?
 
-**ROBLOX PHOINEX** is an independent, native Windows companion launcher written in Rust. It puts the parts of your Roblox desktop setup that can be safely managed outside the game into one focused app: local account labels, saved public experiences, read-only process telemetry, Windows audio controls, user-selected screenshots, configuration tools and diagnostics.
+**ROBLOX PHOINEX** is an independent, native Windows companion launcher written in Rust. It puts the parts of your Roblox desktop setup that can be safely managed outside the game into one focused app: official Roblox OAuth account linking, saved public experiences, read-only process telemetry, Windows audio controls, user-selected screenshots, configuration tools and diagnostics.
 
-Phoinex does not replace Roblox. Authentication, game execution and messaging remain with Roblox's official client and website. Games discovery reads public Roblox Discover and search data; artwork is loaded from Roblox's public thumbnail service.
+Phoinex does not replace Roblox. Account identity linking uses Roblox's official OAuth 2.0 flow with PKCE; game execution and messaging remain with Roblox's official client and website. Games discovery reads public Roblox Discover and search data; artwork is loaded from Roblox's public thumbnail service.
 
 > **Unofficial Windows Companion.** Phoinex is not an executor, cheat, alternative Roblox client, client patcher, injector or Hyperion bypass.
 
@@ -123,7 +123,7 @@ See [MOD_CATALOG.md](MOD_CATALOG.md) for the full module-by-module scope and kno
 
 ## 🎨 Visual system
 
-Phoinex 1.1.6 uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; no Roblox account or cookie is needed for those read-only requests.
+Phoinex uses a deep black surface with a gold, orange and crimson ember palette, a compact navigation rail, a two-column launchpad, live Roblox game cards and a focused game-detail view. The Accounts screen links Roblox identities through the official consent page, with clear linked/local-only states and encrypted refresh-token storage. The logo and application icon are bundled locally. Experience names, public player counts and game artwork are fetched from Roblox's public services when the catalogue is opened; those read-only requests do not need an account or cookie.
 
 | Token | Value |
 |---|---|
@@ -141,14 +141,14 @@ Phoinex is designed to stay outside the Roblox client boundary:
 
 - No injection, DLL loading, manual mapping, process-memory read/write, client patching or code modification.
 - No Roblox installation file replacement or client asset patching.
-- No Roblox password, browser cookie, .ROBLOSECURITY cookie, OAuth token or game-session credential collection. Public catalogue requests are unauthenticated and read-only.
+- No Roblox password, browser cookie, .ROBLOSECURITY cookie or Roblox Player session credential collection. Optional OAuth linking requests only openid/profile identity scopes; only the refresh token is stored, protected by current-user Windows DPAPI. Public catalogue requests remain unauthenticated and read-only.
 - No private-server code or JobId extraction.
 - No automated gameplay, click simulation, keypress loops, trades, chat or social actions.
 - No second Roblox game client is created by the companion.
 - Process telemetry queries the exact official Player image with limited Windows query access; it does not use PROCESS_VM_READ, PROCESS_VM_WRITE or PROCESS_CREATE_THREAD.
 - Diagnostics are opt-in and redact account identifiers and local paths.
 
-The selected account profile is a Phoinex metadata label, not a Roblox login session. The user remains responsible for deciding which external links to open and what data to share.
+A linked account confirms the identity returned by Roblox OAuth, but does not prove which account the separate Roblox Player is signed into. Phoinex never reads or imports the Player's cookies.
 
 Read [SECURITY.md](SECURITY.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before contributing to process, launcher or archive code.
 
