@@ -41,10 +41,12 @@ Screen-specific code must use these shared components instead of inventing new c
 - Main destinations: Launchpad, Games, Accounts, Communities and Destinations.
 - Tool destinations: Process Monitor, Feature Library, Feature Configuration, Screenshot Vault, Diagnostics and Settings.
 - Breadcrumb/page title, local search, quick actions and account shortcut.
-- `Ctrl+K` opens the command palette; Escape closes it.
+- `Ctrl+K` opens the command palette; Escape closes the palette or Quick Actions.
 - Collapsed navigation must expose a tooltip for every destination.
 - The content area is vertically scrollable and must not force unnecessary horizontal scrolling.
 - The minimum supported window size is 1024 × 680 logical pixels.
+- Launchpad switches from the two-column dashboard to a single-column layout when the available content width is below 940 logical pixels; the account and process status remains available as a compact strip.
+- Accounts, feature cards, community cards, gallery entries, diagnostics and quick actions wrap their controls instead of forcing a fixed-width row.
 
 Search is local-only and covers saved Phoinex profiles, saved public experiences and built-in pages. It does not silently query Roblox's global catalogue.
 
