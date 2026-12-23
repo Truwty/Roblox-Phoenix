@@ -129,7 +129,7 @@ impl PhoinexApp {
                                             );
                                         } else {
                                             art.label(
-                                                RichText::new("✦")
+                                                RichText::new("P")
                                                     .size(84.0)
                                                     .strong()
                                                     .color(Color32::from_rgb(255, 184, 74)),
@@ -418,9 +418,9 @@ impl PhoinexApp {
                                 );
                                 let (account_state, account_color) =
                                     if matches!(&profile.auth_state, AuthState::Linked { .. }) {
-                                        ("● LINKED WITH ROBLOX", Color32::from_rgb(137, 184, 128))
+                                        ("LINKED WITH ROBLOX", Color32::from_rgb(137, 184, 128))
                                     } else {
-                                        ("○ LOCAL PROFILE ONLY", Color32::from_rgb(169, 151, 132))
+                                        ("LOCAL PROFILE ONLY", Color32::from_rgb(169, 151, 132))
                                     };
                                 panel.label(
                                     RichText::new(account_state)
@@ -482,7 +482,7 @@ impl PhoinexApp {
                                     Color32::from_rgb(203, 75, 49)
                                 };
                                 row.label(
-                                    RichText::new("●")
+                                    RichText::new("•")
                                         .size(13.0)
                                         .color(state_color),
                                 );
