@@ -1216,7 +1216,13 @@ impl PhoinexApp {
                 return;
             }
         };
-        match roblox_oauth::begin_refresh(client_id, refresh_token, self.oauth_sender.clone()) {
+        match roblox_oauth::begin_refresh(
+            client_id,
+            self.data_dir.clone(),
+            user_id,
+            refresh_token,
+            self.oauth_sender.clone(),
+        ) {
             Ok(()) => {
                 self.oauth_login_pending = true;
                 self.set_status("Checking the saved Roblox account link…", false);
