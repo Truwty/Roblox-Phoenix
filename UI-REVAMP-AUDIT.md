@@ -153,15 +153,15 @@ This document records the work delivered against the approved UI-revamp phases a
 - Updated `README.md`, `DESIGN.md` and `TESTING.md`.
 - Added seven authored SVG design previews covering Launchpad, Games, Feature Workspace, Accounts, Process Monitor, Configuration and Screenshot Vault.
 - Windows CI is configured for formatting, full workspace tests, Windows x64 release compilation, portable packaging, SHA-256 checksum generation and artifact upload.
-- Portable packaging includes README, licence, security/build/design/test documentation, assets, `portable.flag` and the executable checksum.
+- Portable packaging includes README, licence, security/build/design/test documentation, architecture, feature catalogue, contribution guide, UI audit, assets, `portable.flag` and the executable checksum. The latest workflow update adds every Markdown guide linked from the packaged README.
 
 **Verification checkpoint**
 
-- Windows CI passed Rust formatting on commit `82279139e8ae27aeeeb5914bca63c1452663f469`.
-- The full workspace test stage also passed on that commit.
-- The Windows x64 release executable build was in progress at the last observed status for that run; it was superseded by later branch commits.
-- Later changes include schema-bound numeric input correction, Screenshot Vault pagination and its docs. These later commits still require a fresh successful Windows run.
-- A Windows executable/package artifact, real runtime screenshots, and physical Windows desktop acceptance have not yet been verified for the latest branch head.
+- Full Windows x64 CI passed on commit `1317d2b5ded9fabd9704c73be1b4e5fe4c13dc3d`: pinned toolchain setup, Rust formatting, all workspace tests, release executable build, portable packaging and artifact upload.
+- The successful checkpoint produced the `RobloxPhoinex-windows-x64` Actions artifact (8,250,878 bytes) with artifact ZIP digest `sha256:856ffcd2281ad1ad6d1afc4c0adca911fc891c11f7a395b223ba1220aa9cb545`. This is an Actions artifact, not a GitHub release.
+- The checkpoint also included the screenshot pagination ownership fix, schema-bound numeric controls, stale catalogue-search response rejection, deprecated egui ID cleanup, Node 24 action pins and the 48-item Screenshot Vault page limit.
+- The current head additionally changes the portable copy list so all README-linked Markdown guides are inside the ZIP. A fresh Windows workflow is running for that packaging-only update; do not mark the final package manifest verified until it completes.
+- Genuine runtime screenshots and physical Windows desktop acceptance have not been performed. The seven SVGs remain design previews, not runtime captures.
 
 ## 10. Release gate
 
