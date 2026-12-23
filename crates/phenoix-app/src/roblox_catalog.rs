@@ -572,16 +572,16 @@ pub fn download_game_thumbnails(games: &[CatalogGame], limit: usize) -> Vec<Cata
     }
 
     let thumbnails = fetch_game_thumbnail_urls(&agent, &ids);
-    let found_ids = thumbnails
-        .iter()
-        .map(|(universe_id, _)| *universe_id)
-        .collect::<std::collections::HashSet<_>>();
     let mut images = download_images(&agent, thumbnails);
+    let downloaded_ids = images
+        .iter()
+        .map(|image| image.target_id)
+        .collect::<std::collections::HashSet<_>>();
 
     let missing_ids = ids
         .iter()
         .copied()
-        .filter(|universe_id| !found_ids.contains(universe_id))
+        .filter(|universe_id| !downloaded_ids.contains(universe_id))
         .collect::<Vec<_>>();
     if !missing_ids.is_empty() {
         let fallback_icons =
