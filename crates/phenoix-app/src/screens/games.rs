@@ -635,7 +635,6 @@ impl PhoinexApp {
             );
         }
     }
-
     fn show_pending_game_removal(&mut self, context: &egui::Context) {
         let Some(game_id) = self.pending_game_removal else {
             return;
