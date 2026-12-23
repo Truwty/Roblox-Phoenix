@@ -27,7 +27,7 @@ impl PhoinexApp {
             ui,
             "Advanced settings",
             "Feature configuration",
-            "Edit Phoinex-owned settings using Base → Account → Game inheritance. Nothing is written into Roblox files.",
+            "Edit Phoinex-owned settings using Base / Account / Game inheritance. Nothing is written into Roblox files.",
         );
         ui.horizontal(|ui| {
             for (scope, label) in [
@@ -210,7 +210,7 @@ impl PhoinexApp {
                 if let Some(preview) = &self.config_preview {
                     ui.add_space(12.0);
                     ui.label(
-                        RichText::new("RESOLVED: BASE → ACCOUNT → GAME")
+                        RichText::new("RESOLVED: BASE / ACCOUNT / GAME")
                             .small()
                             .strong()
                             .color(Color32::from_rgb(246, 179, 69)),
