@@ -3,9 +3,9 @@
 //! App-specific formatting helpers backed by the shared Phoinex design system.
 
 pub use phenoix_ui::components::{
-    danger_button, empty_panel, info_tile, metric_card, navigation_button, paint_icon,
-    page_header, primary_button, responsive_card_width, responsive_columns, secondary_button,
-    section_label, status_badge, surface_card,
+    danger_button, empty_panel, info_tile, metric_card, navigation_button, page_header, paint_icon,
+    primary_button, responsive_card_width, responsive_columns, secondary_button, section_label,
+    status_badge, surface_card,
 };
 
 pub fn format_duration(seconds: u64) -> String {
