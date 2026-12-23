@@ -8,6 +8,7 @@
 - Rebuild Launchpad and both Games views around responsive artwork-first cards with width-calculated columns.
 - Replace the full-width wall of Discover category chips with a compact selector while keeping every category supplied by Roblox accessible.
 - Keep the Games results area visible while catalogue requests are loading or have no results.
+- Load Roblox's actual 16:9 experience thumbnails for catalogue cards, keyed by universe ID, with the official square game icon as a fallback.
 - Replace the oversized account hero monogram and rebuild the Feature Library, Communities, Destinations, Settings and Screenshot Vault card layouts.
 - Preserve existing account/OAuth, launch, storage, monitoring, configuration and security boundaries.
 - Add responsive grid layout tests and update the desktop design, test, build and release documentation.
