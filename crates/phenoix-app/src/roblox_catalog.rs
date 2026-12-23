@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 const API_HOST: &str = "https://apis.roblox.com";
 const THUMBNAILS_HOST: &str = "https://thumbnails.roblox.com";
-const USER_AGENT: &str = "RobloxPhoinex/1.1 (+https://github.com/Truwty/Roblox-Phoenix)";
+const USER_AGENT: &str = "RobloxPhoinex/1.2 (+https://github.com/Truwty/Roblox-Phoenix)";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const JSON_LIMIT: u64 = 4 * 1024 * 1024;
 const IMAGE_LIMIT: u64 = 2 * 1024 * 1024;
@@ -458,6 +458,65 @@ fn fetch_icon_urls(
     icons
 }
 
+/// Parse Roblox's multi-get experience thumbnail response. The outer
+/// `universeId` is the application key; the nested `targetId` identifies a
+/// thumbnail asset and must not be used as the game ID.
+fn parse_game_thumbnail_urls(response: &Value) -> Vec<(u64, String)> {
+    let Some(entries) = response.get("data").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let universe_id = entry.get("universeId").and_then(Value::as_u64)?;
+            let thumbnails = entry.get("thumbnails").and_then(Value::as_array)?;
+            let image_url = thumbnails
+                .iter()
+                .map(|thumbnail| text(thumbnail, "imageUrl"))
+                .find(|url| !url.is_empty())?;
+            Some((universe_id, image_url))
+        })
+        .collect()
+}
+
+fn fetch_game_thumbnail_urls(agent: &Agent, ids: &[u64]) -> Vec<(u64, String)> {
+    let mut thumbnails = Vec::new();
+
+    for chunk in ids.chunks(ICON_BATCH_SIZE) {
+        if chunk.is_empty() {
+            continue;
+        }
+
+        let Ok(mut url) =
+            Url::parse(&format!("{THUMBNAILS_HOST}/v1/games/multiget/thumbnails"))
+        else {
+            continue;
+        };
+        url.query_pairs_mut()
+            .append_pair(
+                "universeIds",
+                &chunk
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            )
+            .append_pair("countPerUniverse", "1")
+            .append_pair("defaults", "true")
+            .append_pair("size", "768x432")
+            .append_pair("format", "Png")
+            .append_pair("isCircular", "false");
+
+        let Ok(response) = get_json(agent, &url, "Roblox experience thumbnails") else {
+            continue;
+        };
+        thumbnails.extend(parse_game_thumbnail_urls(&response));
+    }
+
+    thumbnails
+}
+
 fn download_images(agent: &Agent, icons: Vec<(u64, String)>) -> Vec<CatalogImage> {
     let mut images = Vec::with_capacity(icons.len());
 
@@ -498,7 +557,9 @@ pub fn download_user_headshots(user_ids: &[u64], limit: usize) -> Vec<CatalogIma
     download_images(&agent, urls)
 }
 
-pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogImage> {
+/// Downloads official 16:9 experience thumbnails. If Roblox has no published
+/// thumbnail for a universe, its official square game icon is used as a fallback.
+pub fn download_game_thumbnails(games: &[CatalogGame], limit: usize) -> Vec<CatalogImage> {
     let agent = agent();
     let ids = games
         .iter()
@@ -506,9 +567,29 @@ pub fn download_game_icons(games: &[CatalogGame], limit: usize) -> Vec<CatalogIm
         .map(|game| game.universe_id)
         .filter(|id| *id > 0)
         .collect::<Vec<_>>();
-    let icons = fetch_icon_urls(&agent, &ids, "/v1/games/icons", "universeIds");
+    if ids.is_empty() {
+        return Vec::new();
+    }
 
-    download_images(&agent, icons)
+    let thumbnails = fetch_game_thumbnail_urls(&agent, &ids);
+    let found_ids = thumbnails
+        .iter()
+        .map(|(universe_id, _)| *universe_id)
+        .collect::<std::collections::HashSet<_>>();
+    let mut images = download_images(&agent, thumbnails);
+
+    let missing_ids = ids
+        .iter()
+        .copied()
+        .filter(|universe_id| !found_ids.contains(universe_id))
+        .collect::<Vec<_>>();
+    if !missing_ids.is_empty() {
+        let fallback_icons =
+            fetch_icon_urls(&agent, &missing_ids, "/v1/games/icons", "universeIds");
+        images.extend(download_images(&agent, fallback_icons));
+    }
+
+    images
 }
 
 pub fn download_place_icons(place_ids: &[u64], limit: usize) -> Vec<CatalogImage> {
@@ -527,6 +608,43 @@ pub fn download_place_icons(place_ids: &[u64], limit: usize) -> Vec<CatalogImage
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn game_thumbnail_parser_keys_artwork_by_universe_not_thumbnail_asset_id() {
+        let payload = serde_json::json!({
+            "data": [
+                {
+                    "universeId": 123,
+                    "thumbnails": [
+                        {
+                            "targetId": 987654,
+                            "imageUrl": "https://t1.rbxcdn.com/example-thumbnail"
+                        }
+                    ]
+                },
+                {
+                    "universeId": 456,
+                    "thumbnails": []
+                },
+                {
+                    "thumbnails": [
+                        {
+                            "targetId": 222,
+                            "imageUrl": "https://t1.rbxcdn.com/orphan-thumbnail"
+                        }
+                    ]
+                }
+            ]
+        });
+
+        assert_eq!(
+            parse_game_thumbnail_urls(&payload),
+            vec![(
+                123,
+                "https://t1.rbxcdn.com/example-thumbnail".to_owned()
+            )]
+        );
+    }
 
     #[test]
     fn discovery_keeps_real_game_sorts_and_discards_non_game_rows() {
