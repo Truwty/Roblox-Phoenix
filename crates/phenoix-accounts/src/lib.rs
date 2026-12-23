@@ -1668,14 +1668,14 @@ mod account_link_tests {
         assert_eq!(profile.username, "Truwty");
         assert_eq!(profile.display_name, "Truwty");
         assert_eq!(profile.user_id, 123_456_789);
-        assert!(matches!(profile.auth_state, AuthState::Linked { .. }));
+        assert!(matches!(&profile.auth_state, AuthState::Linked { .. }));
         assert_eq!(store.active_profile_id(), Some(id));
 
         drop(store);
         let reopened = AccountStore::open(&path).expect("reopen account store");
         let restored = reopened.get(id).expect("restored profile");
         assert_eq!(restored.user_id, 123_456_789);
-        assert!(matches!(restored.auth_state, AuthState::Linked { .. }));
+        assert!(matches!(&restored.auth_state, AuthState::Linked { .. }));
         let _ = fs::remove_file(&path);
     }
 
