@@ -24,18 +24,6 @@ pub fn format_duration(seconds: u64) -> String {
     }
 }
 
-#[cfg(windows)]
-pub fn sparkline(values: &[f32]) -> String {
-    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-    values
-        .iter()
-        .map(|value| {
-            let index = ((*value / 100.0).clamp(0.0, 1.0) * 7.0).round() as usize;
-            BARS[index]
-        })
-        .collect()
-}
-
 pub fn format_bytes(bytes: u64) -> String {
     const KIB: u64 = 1024;
     const MIB: u64 = KIB * 1024;
