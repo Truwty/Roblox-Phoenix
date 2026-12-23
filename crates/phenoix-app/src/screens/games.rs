@@ -43,7 +43,7 @@ impl PhoinexApp {
                     RichText::new("Explore the real Roblox games catalogue.")
                         .size(23.0)
                         .strong()
-                        .color(Color32::from_rgb(248, 241, 229)),
+                        .color(phenoix_ui::theme::TEXT),
                 );
                 panel.label(
                     RichText::new("Live public categories, keyword search, player counts and game artwork from Roblox.")
@@ -126,7 +126,7 @@ impl PhoinexApp {
                         RichText::new(format!("SEARCH RESULTS · {}", self.catalog_query.trim()))
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(246, 179, 69)),
+                            .color(phenoix_ui::theme::GOLD),
                     );
                 }
 
@@ -153,19 +153,19 @@ impl PhoinexApp {
                         RichText::new(format!("EXPERIENCES · {}", self.catalog_games.len()))
                             .small()
                             .strong()
-                            .color(Color32::from_rgb(246, 179, 69)),
+                            .color(phenoix_ui::theme::GOLD),
                     );
                     if self.catalog_is_search {
                         heading.label(
                             RichText::new("Roblox search results")
                                 .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                     } else if let Some(sort) = self.catalog_sorts.get(self.catalog_selected_sort) {
                         heading.label(
                             RichText::new(&sort.display_name)
                                 .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                     }
                 });
@@ -357,7 +357,7 @@ impl PhoinexApp {
                             RichText::new(&game.name)
                                 .size(30.0)
                                 .strong()
-                                .color(Color32::from_rgb(248, 241, 229)),
+                                .color(phenoix_ui::theme::TEXT),
                         );
                         hero.label(
                             RichText::new(format!("Public Roblox place ID · {}", game.place_id))
@@ -409,8 +409,8 @@ impl PhoinexApp {
 
                 ui.add_space(12.0);
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(22, 18, 16))
-                    .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+                    .fill(phenoix_ui::theme::SURFACE)
+                    .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
                     .corner_radius(egui::CornerRadius::same(10))
                     .inner_margin(15.0)
                     .show(ui, |details| {
@@ -418,19 +418,19 @@ impl PhoinexApp {
                             RichText::new("ABOUT THIS SHORTCUT")
                                 .small()
                                 .strong()
-                                .color(Color32::from_rgb(246, 179, 69)),
+                                .color(phenoix_ui::theme::GOLD),
                         );
                         details.add_space(6.0);
                         details.label(
                             RichText::new("Phoinex stores the experience name and public numeric place ID you supplied. Roblox owns the game information, live player counts, servers and catalogue data.")
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                         details.add_space(8.0);
                         details.label(
                             RichText::new(format!("Saved on this device · {}", game.created_at_unix))
                                 .small()
                                 .monospace()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                         if details.button("Select as current game").clicked() {
                             self.activate_launch_profile(game.id);
@@ -472,19 +472,19 @@ impl PhoinexApp {
                     RichText::new("Your games")
                         .size(26.0)
                         .strong()
-                        .color(Color32::from_rgb(248, 241, 229)),
+                        .color(phenoix_ui::theme::TEXT),
                 );
                 copy.label(
                     RichText::new("A personal library of public Roblox experiences.")
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
             });
         });
         ui.add_space(16.0);
 
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(64, 44, 31)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(12))
             .inner_margin(16.0)
             .show(ui, |form| {
@@ -492,7 +492,7 @@ impl PhoinexApp {
                     RichText::new("ADD AN EXPERIENCE")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
+                        .color(phenoix_ui::theme::GOLD),
                 );
                 form.add_space(8.0);
                 form.horizontal(|form| {
@@ -524,7 +524,7 @@ impl PhoinexApp {
                         "Public place IDs only. Private-server access codes are not accepted.",
                     )
                     .small()
-                    .color(Color32::from_rgb(169, 151, 132)),
+                    .color(phenoix_ui::theme::MUTED),
                 );
             });
 
@@ -534,7 +534,7 @@ impl PhoinexApp {
                 RichText::new(format!("SAVED EXPERIENCES · {}", profiles.len()))
                     .small()
                     .strong()
-                    .color(Color32::from_rgb(246, 179, 69)),
+                    .color(phenoix_ui::theme::GOLD),
             );
             heading.with_layout(egui::Layout::right_to_left(Align::Center), |heading| {
                 if heading.link("Clear selection").clicked() {
