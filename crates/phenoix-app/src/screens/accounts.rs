@@ -4,10 +4,10 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_accounts(&mut self, ui: &mut egui::Ui) {
-        let gold = Color32::from_rgb(246, 179, 69);
-        let orange = Color32::from_rgb(237, 111, 38);
-        let text = Color32::from_rgb(248, 241, 229);
-        let muted = Color32::from_rgb(169, 151, 132);
+        let gold = phenoix_ui::theme::GOLD;
+        let orange = phenoix_ui::theme::ORANGE;
+        let text = phenoix_ui::theme::TEXT;
+        let muted = phenoix_ui::theme::MUTED;
         let border = phenoix_ui::theme::BORDER;
         let brand_texture = self.brand_texture.clone();
 
@@ -25,7 +25,7 @@ impl PhoinexApp {
                 status_badge(
                     ui,
                     "OFFICIAL OAUTH · PKCE",
-                    Color32::from_rgb(133, 176, 137),
+                    phenoix_ui::theme::SUCCESS,
                 );
             }
         });
