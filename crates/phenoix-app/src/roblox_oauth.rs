@@ -139,7 +139,13 @@ fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Result<Str
                     .set_write_timeout(Some(Duration::from_secs(3)))
                     .map_err(|_| "Could not respond to the Roblox sign-in callback.".to_owned())?;
 
-                let request_target = read_request_target(&mut stream)?;
+                let request_target = match read_request_target(&mut stream) {
+                    Ok(target) => target,
+                    Err(_) => {
+                        write_callback_page(&mut stream, false);
+                        continue;
+                    }
+                };
                 let callback_url =
                     Url::parse(&format!("http://localhost:{CALLBACK_PORT}{request_target}"))
                         .map_err(|_| "Roblox returned an invalid sign-in callback.".to_owned())?;
