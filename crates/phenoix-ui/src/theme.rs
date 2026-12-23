@@ -33,7 +33,7 @@ pub fn apply(ctx: &Context) {
     visuals.selection.stroke = Stroke::new(1.0, TEXT);
     visuals.window_stroke = Stroke::new(1.0, BORDER);
     ctx.set_visuals(visuals);
-    ctx.style_mut(|style| {
+    ctx.style_mut_of(egui::Theme::Dark, |style| {
         style.spacing.item_spacing = egui::vec2(10.0, 9.0);
         style.spacing.button_padding = egui::vec2(13.0, 9.0);
         style.spacing.interact_size.y = 38.0;
