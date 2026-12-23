@@ -198,7 +198,8 @@ impl PhoinexApp {
         ];
         let destination_width = ui.available_width();
         let destination_columns = responsive_columns(destination_width, 250.0, 12.0, 3);
-        let destination_card_width = responsive_card_width(destination_width, destination_columns, 12.0);
+        let destination_card_width =
+            responsive_card_width(destination_width, destination_columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             for (title, description, url) in destinations {
                 egui::Frame::new()
