@@ -4,6 +4,12 @@ use super::super::*;
 
 impl PhoinexApp {
     pub(crate) fn render_roblox_catalog(&mut self, ui: &mut egui::Ui) {
+        page_header(
+            ui,
+            "Live Roblox catalogue",
+            "Discover experiences",
+            "Browse public Roblox Discover categories, search and save games to your library.",
+        );
         let context = ui.ctx().clone();
         self.load_cached_catalog_images(&context);
         if !self.catalog_requested {
@@ -359,9 +365,8 @@ impl PhoinexApp {
                             if primary_button(actions, "Launch experience") {
                                 self.launch_saved_profile(game.id);
                             }
-                            if actions.button("Delete shortcut").clicked() {
-                                self.remove_launch_profile(game.id);
-                                self.selected_game_id = None;
+                            if danger_button(actions, "Delete shortcut…") {
+                                self.pending_game_removal = Some(game.id);
                             }
                         });
                         hero.hyperlink_to(
@@ -428,6 +433,7 @@ impl PhoinexApp {
                             self.activate_launch_profile(game.id);
                         }
                     });
+                self.show_pending_game_removal(ui.ctx());
                 return;
             } else {
                 self.selected_game_id = None;
@@ -599,12 +605,51 @@ impl PhoinexApp {
             });
         }
 
+        self.show_pending_game_removal(ui.ctx());
+
         if let Some(error) = &self.launch_profile_error {
             ui.add_space(8.0);
             ui.colored_label(
                 Color32::LIGHT_RED,
                 format!("Library storage error: {error}"),
             );
+        }
+    }
+
+
+    fn show_pending_game_removal(&mut self, context: &egui::Context) {
+        let Some(game_id) = self.pending_game_removal else {
+            return;
+        };
+        let mut confirm = false;
+        let mut cancel = false;
+        egui::Window::new("Delete saved experience")
+            .id(egui::Id::new("delete-game-confirmation"))
+            .collapsible(false)
+            .resizable(false)
+            .default_width(380.0)
+            .show(context, |dialog| {
+                dialog.label(
+                    RichText::new("Remove this shortcut from your Phoinex library?")
+                        .strong()
+                        .color(phenoix_ui::theme::TEXT),
+                );
+                dialog.label(
+                    RichText::new("This does not delete the Roblox experience or affect your Roblox account.")
+                        .color(phenoix_ui::theme::MUTED),
+                );
+                dialog.add_space(12.0);
+                dialog.horizontal(|actions| {
+                    confirm = danger_button(actions, "Delete shortcut");
+                    cancel = secondary_button(actions, "Keep it");
+                });
+            });
+        if confirm {
+            self.pending_game_removal = None;
+            self.remove_launch_profile(game_id);
+            self.selected_game_id = None;
+        } else if cancel {
+            self.pending_game_removal = None;
         }
     }
 
