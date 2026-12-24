@@ -2399,10 +2399,12 @@ impl eframe::App for PhoinexApp {
         self.collect_network_probe();
         self.collect_roblox_oauth_result();
         self.collect_catalog_messages(ui.ctx());
-        if self.brand_texture.is_none()
-            && let Ok(decoded) =
-                image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
-        {
+        let brand_image = if self.brand_texture.is_none() {
+            image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png")).ok()
+        } else {
+            None
+        };
+        if let Some(decoded) = brand_image {
             let rgba = decoded.to_rgba8();
             let dimensions = [rgba.width() as usize, rgba.height() as usize];
             let color_image =
