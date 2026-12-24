@@ -148,4 +148,3 @@ mod tests {
         assert!(matches!(open_place(0), Err(UriLaunchError::UnsupportedUri)));
     }
 }
-
