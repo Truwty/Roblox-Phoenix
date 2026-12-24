@@ -296,7 +296,7 @@ impl PhoinexApp {
                 })
                 .unwrap_or("unknown");
 
-            let field_min_width = ui.available_width().min(260.0).max(160.0);
+            let field_min_width = ui.available_width().clamp(160.0, 260.0);
             surface_card(ui, |field| {
                 field.horizontal_wrapped(|field| {
                     field.set_min_width(field_min_width);
@@ -395,10 +395,10 @@ impl PhoinexApp {
                                     } else {
                                         field.add(egui::DragValue::new(&mut edited));
                                     }
-                                    if (edited - current).abs() > f64::EPSILON {
-                                        if let Some(number) = serde_json::Number::from_f64(edited) {
-                                            *value = serde_json::Value::Number(number);
-                                        }
+                                    if (edited - current).abs() > f64::EPSILON
+                                        && let Some(number) = serde_json::Number::from_f64(edited)
+                                    {
+                                        *value = serde_json::Value::Number(number);
                                     }
                                 }
                             }
