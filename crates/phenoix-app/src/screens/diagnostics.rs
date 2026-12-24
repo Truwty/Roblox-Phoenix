@@ -85,10 +85,10 @@ impl PhoinexApp {
                         .monospace()
                         .color(phenoix_ui::theme::MUTED),
                 );
-                if secondary_button(panel, "Open diagnostics folder") {
-                    if let Some(parent) = path.parent().map(Path::to_path_buf) {
-                        self.open_folder(&parent);
-                    }
+                if secondary_button(panel, "Open diagnostics folder")
+                    && let Some(parent) = path.parent().map(Path::to_path_buf)
+                {
+                    self.open_folder(&parent);
                 }
             } else {
                 panel.add_space(8.0);
