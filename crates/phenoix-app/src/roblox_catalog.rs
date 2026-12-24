@@ -198,7 +198,7 @@ fn parse_discovery(value: &Value) -> Vec<CatalogSort> {
 }
 
 fn parse_sort_content(value: &Value, session_id: String) -> CatalogSortPage {
-    fn find_game_list<'a>(value: &'a Value, depth: usize) -> Option<&'a Vec<Value>> {
+    fn find_game_list(value: &Value, depth: usize) -> Option<&Vec<Value>> {
         if depth > 3 {
             return None;
         }
@@ -209,10 +209,10 @@ fn parse_sort_content(value: &Value, session_id: String) -> CatalogSortPage {
             if let Some(entries) = candidate.as_array() {
                 return Some(entries);
             }
-            if candidate.is_object() {
-                if let Some(entries) = find_game_list(candidate, depth + 1) {
-                    return Some(entries);
-                }
+            if candidate.is_object()
+                && let Some(entries) = find_game_list(candidate, depth + 1)
+            {
+                return Some(entries);
             }
         }
         None
@@ -222,13 +222,12 @@ fn parse_sort_content(value: &Value, session_id: String) -> CatalogSortPage {
         .map(|entries| {
             let mut games = Vec::new();
             for entry in entries {
-                if let Some(game) = parse_game(entry) {
-                    if !games
+                if let Some(game) = parse_game(entry)
+                    && !games
                         .iter()
                         .any(|existing: &CatalogGame| existing.universe_id == game.universe_id)
-                    {
-                        games.push(game);
-                    }
+                {
+                    games.push(game);
                 }
             }
             games
@@ -266,13 +265,12 @@ fn parse_search(value: &Value, session_id: String) -> CatalogSearchPage {
             }
             if let Some(contents) = group.get("contents").and_then(Value::as_array) {
                 for content in contents {
-                    if let Some(game) = parse_game(content) {
-                        if !games
+                    if let Some(game) = parse_game(content)
+                        && !games
                             .iter()
                             .any(|existing: &CatalogGame| existing.universe_id == game.universe_id)
-                        {
-                            games.push(game);
-                        }
+                    {
+                        games.push(game);
                     }
                 }
             }
@@ -535,7 +533,7 @@ fn download_images(agent: &Agent, icons: Vec<(u64, String)>) -> Vec<CatalogImage
             }
         });
         drop(sender);
-        images.extend(receiver.into_iter());
+        images.extend(receiver);
     }
     images
 }
