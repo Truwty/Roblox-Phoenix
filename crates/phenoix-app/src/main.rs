@@ -1344,11 +1344,11 @@ impl PhoinexApp {
             .as_ref()
             .and_then(|store| store.get(id))
             .map(|profile| profile.user_id);
-        if let Some(user_id) = user_id {
-            if let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id) {
-                self.set_status(error, true);
-                return;
-            }
+        if let Some(user_id) = user_id
+            && let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id)
+        {
+            self.set_status(error, true);
+            return;
         }
         match self.accounts.as_mut().map(|store| store.remove(id)) {
             Some(Ok(_)) => self.set_status(
@@ -1652,17 +1652,16 @@ impl PhoinexApp {
             return;
         }
         self.launch_place();
-        if !self.status_is_error {
-            if let Some(store) = self.launch_profiles.as_mut() {
-                if let Err(error) = store.mark_launched(id) {
-                    self.set_status(
-                        format!(
-                            "Experience launched, but recent history could not be saved: {error}"
-                        ),
-                        true,
-                    );
-                }
-            }
+        if !self.status_is_error
+            && let Some(store) = self.launch_profiles.as_mut()
+            && let Err(error) = store.mark_launched(id)
+        {
+            self.set_status(
+                format!(
+                    "Experience launched, but recent history could not be saved: {error}"
+                ),
+                true,
+            );
         }
     }
 
@@ -2332,16 +2331,16 @@ impl PhoinexApp {
             };
 
         let mut state_parts = Vec::new();
-        if self.presence_show_place_id && self.presence_privacy != "hide_place_id" {
-            if let Some(place_id) = self
+        if self.presence_show_place_id
+            && self.presence_privacy != "hide_place_id"
+            && let Some(place_id) = self
                 .place_id
                 .trim()
                 .parse::<u64>()
                 .ok()
                 .filter(|place_id| *place_id > 0)
-            {
-                state_parts.push(format!("Experience ID: {place_id}"));
-            }
+        {
+            state_parts.push(format!("Experience ID: {place_id}"));
         }
         if self.presence_show_username && !self.username.trim().is_empty() {
             state_parts.push(format!("Account: {}", self.username.trim()));
@@ -2400,10 +2399,10 @@ impl eframe::App for PhoinexApp {
         self.collect_network_probe();
         self.collect_roblox_oauth_result();
         self.collect_catalog_messages(ui.ctx());
-        if self.brand_texture.is_none() {
-            if let Ok(decoded) =
+        if self.brand_texture.is_none()
+            && let Ok(decoded) =
                 image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
-            {
+        {
                 let rgba = decoded.to_rgba8();
                 let dimensions = [rgba.width() as usize, rgba.height() as usize];
                 let color_image =
@@ -2884,19 +2883,19 @@ impl eframe::App for PhoinexApp {
                     egui::ScrollArea::vertical()
                         .max_height(340.0)
                         .show(palette, |list| {
-                            if query.is_empty() || "launch roblox".contains(&query) {
-                                if list.button("Launch Roblox").clicked() {
-                                    self.launch_client();
-                                    self.command_palette_open = false;
-                                    self.command_palette_query.clear();
-                                }
+                            if (query.is_empty() || "launch roblox".contains(&query))
+                                && list.button("Launch Roblox").clicked()
+                            {
+                                self.launch_client();
+                                self.command_palette_open = false;
+                                self.command_palette_query.clear();
                             }
-                            if query.is_empty() || "open roblox website".contains(&query) {
-                                if list.button("Open Roblox website").clicked() {
-                                    self.open_roblox_home();
-                                    self.command_palette_open = false;
-                                    self.command_palette_query.clear();
-                                }
+                            if (query.is_empty() || "open roblox website".contains(&query))
+                                && list.button("Open Roblox website").clicked()
+                            {
+                                self.open_roblox_home();
+                                self.command_palette_open = false;
+                                self.command_palette_query.clear();
                             }
                             for (section, label, description) in commands {
                                 if !query.is_empty()
@@ -2975,12 +2974,11 @@ impl eframe::App for PhoinexApp {
 }
 
 fn data_directory() -> PathBuf {
-    if let Ok(executable) = std::env::current_exe() {
-        if let Some(parent) = executable.parent() {
-            if parent.join("portable.flag").exists() {
-                return parent.join("phenoix_data");
-            }
-        }
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(parent) = executable.parent()
+        && parent.join("portable.flag").exists()
+    {
+        return parent.join("phenoix_data");
     }
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -3032,7 +3030,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         phenoix_win32::broker::run_broker()?;
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(not(windows))]
