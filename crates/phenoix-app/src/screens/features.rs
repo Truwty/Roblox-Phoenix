@@ -96,6 +96,9 @@ impl PhoinexApp {
                 true,
             ),
         ];
+        let available_width = ui.available_width();
+        let columns = responsive_columns(available_width, 248.0, 12.0, 3);
+        let card_width = responsive_card_width(available_width, columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             for (id, name, description, availability, implemented) in features {
                 egui::Frame::new()
@@ -104,10 +107,29 @@ impl PhoinexApp {
                     .corner_radius(egui::CornerRadius::same(12))
                     .inner_margin(egui::Margin::same(14))
                     .show(cards, |card| {
-                        card.set_min_width(270.0);
-                        card.set_max_width(340.0);
-                        card.set_min_height(150.0);
+                        let inner_width = (card_width - 28.0).max(180.0);
+                        card.set_min_width(inner_width);
+                        card.set_max_width(inner_width);
+                        card.set_min_height(170.0);
                         card.vertical(|content| {
+                            let icon = match id {
+                                "frame_pacer" | "ram_manager" => "monitor",
+                                "asset_pack_manager" | "modpack_profiles" => "library",
+                                "fflag_catalog" | "network_helper" => "diagnostics",
+                                "audio_bus" => "settings",
+                                "screenshot_effects" | "screenshot_vault" => "screenshots",
+                                _ => "configuration",
+                            };
+                            let (icon_rect, _) = content
+                                .allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
+                            paint_icon(
+                                content.painter(),
+                                icon,
+                                icon_rect.center(),
+                                24.0,
+                                phenoix_ui::theme::GOLD,
+                            );
+                            content.add_space(5.0);
                             content.label(
                                 RichText::new(name)
                                     .strong()
@@ -119,8 +141,8 @@ impl PhoinexApp {
                                     .small()
                                     .color(phenoix_ui::theme::MUTED),
                             );
-                            content.add_space(6.0);
-                            content.horizontal(|actions| {
+                            content.add_space(8.0);
+                            content.horizontal_wrapped(|actions| {
                                 status_badge(
                                     actions,
                                     availability,
@@ -140,13 +162,12 @@ impl PhoinexApp {
                             });
                         });
                     });
-                cards.add_space(8.0);
             }
         });
         ui.add_space(10.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(18, 16, 14))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(10))
             .inner_margin(egui::Margin::same(14))
             .show(ui, |note| {
@@ -155,7 +176,7 @@ impl PhoinexApp {
             });
     }
     fn render_feature_workspace(&mut self, ui: &mut egui::Ui, id: &str) {
-        if secondary_button(ui, "← Back to feature library") {
+        if secondary_button(ui, "Back to Feature Library") {
             self.active_feature = None;
             return;
         }
@@ -231,16 +252,16 @@ impl PhoinexApp {
     }
     fn render_asset_packs(&mut self, ui: &mut egui::Ui, allow_kind_selection: bool) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(Color32::from_rgb(246, 179, 69)));
+                ui.label(RichText::new("PHOINEX DATA PACKS").small().strong().color(phenoix_ui::theme::GOLD));
                 ui.label(
                     RichText::new("Import themes or profile data from a .phenoixpack ZIP. Archives are unsigned; SHA-256 checks integrity only, not publisher identity. Files are never executed.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 ui.add(TextEdit::singleline(&mut self.pack_archive_path).hint_text("Full path to .phenoixpack archive"));
                 if allow_kind_selection {
@@ -277,7 +298,7 @@ impl PhoinexApp {
                     RichText::new("SAVED PREVIOUS VERSIONS")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
+                        .color(phenoix_ui::theme::GOLD),
                 );
                 if let Some(error) = &self.pack_backup_error {
                     ui.colored_label(Color32::LIGHT_RED, error);
@@ -285,7 +306,7 @@ impl PhoinexApp {
                     ui.label(
                         RichText::new("No previous pack versions are currently saved.")
                             .small()
-                            .color(Color32::from_rgb(169, 151, 132)),
+                            .color(phenoix_ui::theme::MUTED),
                     );
                 } else {
                     let selected_text = self
@@ -333,14 +354,14 @@ impl PhoinexApp {
                             installed.manifest.files.len()
                         ))
                         .strong()
-                        .color(Color32::from_rgb(133, 176, 137)),
+                        .color(phenoix_ui::theme::SUCCESS),
                     );
                     ui.label(RichText::new(installed.path.display().to_string()).small().monospace());
                     if let Some(backup) = &installed.backup_path {
                         ui.label(
                             RichText::new(format!("Previous version backed up at {}", backup.display()))
                                 .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                     }
                 }
@@ -349,16 +370,16 @@ impl PhoinexApp {
 
     fn render_screenshot_effects(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(Color32::from_rgb(246, 179, 69)));
+                ui.label(RichText::new("SCREENSHOT EFFECTS").small().strong().color(phenoix_ui::theme::GOLD));
                 ui.label(
                     RichText::new("Apply a preset to a user-selected image. The source file is never overwritten.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 ui.add(TextEdit::singleline(&mut self.effect_source_path).hint_text("Full path to image file"));
                 egui::ComboBox::from_label("Effect preset")
@@ -375,23 +396,23 @@ impl PhoinexApp {
                     ui.colored_label(Color32::LIGHT_RED, error);
                 }
                 if let Some(path) = &self.effect_output {
-                    ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(Color32::from_rgb(133, 176, 137)));
+                    ui.label(RichText::new(format!("Saved: {}", path.display())).small().color(phenoix_ui::theme::SUCCESS));
                 }
             });
     }
 
     fn render_fflag_catalogue(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(Color32::from_rgb(246, 179, 69)));
+                ui.label(RichText::new("READ-ONLY FFLAG CATALOGUE").small().strong().color(phenoix_ui::theme::GOLD));
                 ui.label(
                     RichText::new("Compare two JSON snapshots you choose. Phoinex does not search for or write Roblox configuration.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 ui.add_space(8.0);
                 ui.label("Baseline JSON path");
@@ -413,14 +434,14 @@ impl PhoinexApp {
                     )).strong());
                     for change in &diff.changes {
                         let (label, color) = match change.kind {
-                            phenoix_mods::fflag::ChangeKind::Added => ("ADDED", Color32::from_rgb(133, 176, 137)),
+                            phenoix_mods::fflag::ChangeKind::Added => ("ADDED", phenoix_ui::theme::SUCCESS),
                             phenoix_mods::fflag::ChangeKind::Removed => ("REMOVED", Color32::LIGHT_RED),
-                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", Color32::from_rgb(246, 179, 69)),
+                            phenoix_mods::fflag::ChangeKind::Changed => ("CHANGED", phenoix_ui::theme::GOLD),
                         };
                         let before = change.before.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         let after = change.after.as_ref().map(ToString::to_string).unwrap_or_else(|| "—".to_owned());
                         ui.label(RichText::new(format!("{label}  {}", change.key)).strong().color(color));
-                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(Color32::from_rgb(169, 151, 132)));
+                        ui.label(RichText::new(format!("{before}  →  {after}")).monospace().small().color(phenoix_ui::theme::MUTED));
                     }
                 }
             });
@@ -428,16 +449,16 @@ impl PhoinexApp {
 
     fn render_network_helper(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("NETWORK HELPER").small().strong().color(Color32::from_rgb(246, 179, 69)));
-                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(Color32::from_rgb(169, 151, 132)));
+                ui.label(RichText::new("NETWORK HELPER").small().strong().color(phenoix_ui::theme::GOLD));
+                ui.label(RichText::new("Tests TCP connectivity to three fixed public Roblox HTTPS endpoints. No port scanning or host discovery.").small().color(phenoix_ui::theme::MUTED));
                 ui.add_space(8.0);
                 if self.network_receiver.is_some() {
-                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(Color32::from_rgb(169, 151, 132)));
+                    ui.label(RichText::new("Checking DNS and TCP connectivity…").small().color(phenoix_ui::theme::MUTED));
                 } else if primary_button(ui, "Test Roblox endpoints") {
                     self.start_network_probe(ui.ctx().clone());
                 }
@@ -445,7 +466,7 @@ impl PhoinexApp {
                     ui.add_space(8.0);
                     for result in results {
                         let (label, color) = match result.status {
-                            phenoix_mods::network::ProbeStatus::Connected => ("CONNECTED", Color32::from_rgb(133, 176, 137)),
+                            phenoix_mods::network::ProbeStatus::Connected => ("CONNECTED", phenoix_ui::theme::SUCCESS),
                             phenoix_mods::network::ProbeStatus::DnsFailed => ("DNS FAILED", Color32::LIGHT_RED),
                             phenoix_mods::network::ProbeStatus::Unreachable => ("UNREACHABLE", Color32::LIGHT_RED),
                         };
@@ -463,16 +484,16 @@ impl PhoinexApp {
 
     fn render_audio_bus(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
-                ui.label(RichText::new("AUDIO BUS").small().strong().color(Color32::from_rgb(246, 179, 69)));
+                ui.label(RichText::new("AUDIO BUS").small().strong().color(phenoix_ui::theme::GOLD));
                 ui.label(
                     RichText::new("Read and adjust the official Roblox Player's active Windows audio session. The system master volume and other applications are never changed.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 #[cfg(windows)]
                 {
@@ -508,8 +529,8 @@ impl PhoinexApp {
 
     fn render_ram_parker(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -517,14 +538,14 @@ impl PhoinexApp {
                     RichText::new("RAM PARKER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
+                        .color(phenoix_ui::theme::GOLD),
                 );
                 ui.label(
                     RichText::new(
                         "Optional: lower the exact Roblox Player process to Windows below-normal priority. This can reduce game responsiveness. No process memory, game files, threads or client settings are changed. Phoinex restores the previous priority on normal close; forced termination may require a manual reset in Task Manager.",
                     )
                     .small()
-                    .color(Color32::from_rgb(169, 151, 132)),
+                    .color(phenoix_ui::theme::MUTED),
                 );
                 #[cfg(windows)]
                 {
@@ -540,15 +561,15 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
             });
     }
 
     fn render_activity_sanitiser(&mut self, ui: &mut egui::Ui) {
         egui::Frame::new()
-            .fill(Color32::from_rgb(22, 18, 16))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(56, 39, 29)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(8))
             .inner_margin(14.0)
             .show(ui, |ui| {
@@ -556,12 +577,12 @@ impl PhoinexApp {
                     RichText::new("ACTIVITY SANITISER")
                         .small()
                         .strong()
-                        .color(Color32::from_rgb(246, 179, 69)),
+                        .color(phenoix_ui::theme::GOLD),
                 );
                 ui.label(
                     RichText::new("Uses Discord's local desktop IPC. It never reads Discord credentials and never sends server or private-server links.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
                 #[cfg(windows)]
                 {
@@ -614,9 +635,9 @@ impl PhoinexApp {
                         })
                         .small()
                         .color(if self.presence_session.is_some() {
-                            Color32::from_rgb(133, 176, 137)
+                            phenoix_ui::theme::SUCCESS
                         } else {
-                            Color32::from_rgb(169, 151, 132)
+                            phenoix_ui::theme::MUTED
                         }),
                     );
                     if let Some(error) = &self.presence_error {
@@ -628,7 +649,7 @@ impl PhoinexApp {
                 ui.label(
                     RichText::new("Available in Windows builds only.")
                         .small()
-                        .color(Color32::from_rgb(169, 151, 132)),
+                        .color(phenoix_ui::theme::MUTED),
                 );
             });
     }

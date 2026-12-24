@@ -31,12 +31,16 @@ impl PhoinexApp {
                 "https://www.roblox.com/communities",
             ),
         ];
+        let support_width = ui.available_width();
+        let support_columns = responsive_columns(support_width, 250.0, 12.0, 3);
+        let support_card_width = responsive_card_width(support_width, support_columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             for (title, description, link, url) in support {
                 surface_card(cards, |card| {
-                    card.set_min_width(270.0);
-                    card.set_max_width(360.0);
-                    card.set_min_height(135.0);
+                    let inner_width = (support_card_width - 30.0).max(180.0);
+                    card.set_min_width(inner_width);
+                    card.set_max_width(inner_width);
+                    card.set_min_height(150.0);
                     section_label(card, title);
                     card.add_space(5.0);
                     card.label(RichText::new(description).color(phenoix_ui::theme::TEXT));
@@ -110,7 +114,7 @@ impl PhoinexApp {
                                         .color(phenoix_ui::theme::MUTED),
                                 );
                             });
-                            content.hyperlink_to("Open ↗", &item.url);
+                            content.hyperlink_to("Open bookmark", &item.url);
                             if danger_button(content, "Remove…") {
                                 self.pending_community_bookmark_removal = Some(item.id);
                             }
@@ -192,6 +196,10 @@ impl PhoinexApp {
                 "https://www.roblox.com/communities",
             ),
         ];
+        let destination_width = ui.available_width();
+        let destination_columns = responsive_columns(destination_width, 250.0, 12.0, 3);
+        let destination_card_width =
+            responsive_card_width(destination_width, destination_columns, 12.0);
         ui.horizontal_wrapped(|cards| {
             for (title, description, url) in destinations {
                 egui::Frame::new()
@@ -200,9 +208,10 @@ impl PhoinexApp {
                     .corner_radius(egui::CornerRadius::same(12))
                     .inner_margin(egui::Margin::same(16))
                     .show(cards, |card| {
-                        card.set_min_width(255.0);
-                        card.set_max_width(340.0);
-                        card.set_min_height(132.0);
+                        let inner_width = (destination_card_width - 32.0).max(180.0);
+                        card.set_min_width(inner_width);
+                        card.set_max_width(inner_width);
+                        card.set_min_height(150.0);
                         card.label(
                             RichText::new(title)
                                 .strong()
@@ -215,15 +224,15 @@ impl PhoinexApp {
                                 .color(phenoix_ui::theme::MUTED),
                         );
                         card.add_space(8.0);
-                        card.hyperlink_to("Open official destination ↗", url);
+                        card.hyperlink_to("Open official destination", url);
                     });
                 cards.add_space(8.0);
             }
         });
         ui.add_space(12.0);
         egui::Frame::new()
-            .fill(Color32::from_rgb(18, 16, 14))
-            .stroke(Stroke::new(1.0, Color32::from_rgb(49, 37, 28)))
+            .fill(phenoix_ui::theme::SURFACE)
+            .stroke(Stroke::new(1.0, phenoix_ui::theme::BORDER))
             .corner_radius(egui::CornerRadius::same(10))
             .inner_margin(egui::Margin::same(14))
             .show(ui, |note| {

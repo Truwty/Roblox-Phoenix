@@ -67,18 +67,26 @@ impl PhoinexApp {
             );
         }
 
+        if !self.monitor_rows.is_empty() {
+            ui.horizontal_wrapped(|heading| {
+                section_label(heading, "Detected Roblox Player processes");
+                status_badge(
+                    heading,
+                    &format!("{} detected", self.monitor_rows.len()),
+                    phenoix_ui::theme::SUCCESS,
+                );
+            });
+            ui.add_space(8.0);
+        }
+
         for row in self.monitor_rows.clone() {
             surface_card(ui, |panel| {
                 panel.horizontal(|heading| {
-                    heading.vertical(|copy| {
-                        section_label(copy, "Verified Roblox Player");
-                        copy.label(
-                            RichText::new(format!("Process ID · {}", row.metrics.process_id))
-                                .small()
-                                .monospace()
-                                .color(phenoix_ui::theme::MUTED),
-                        );
-                    });
+                    heading.label(
+                        RichText::new(format!("Roblox Player · PID {}", row.metrics.process_id))
+                            .strong()
+                            .color(phenoix_ui::theme::TEXT),
+                    );
                     heading.with_layout(egui::Layout::right_to_left(Align::Center), |status| {
                         status_badge(
                             status,
@@ -183,8 +191,8 @@ impl PhoinexApp {
             viewport,
             egui::ViewportBuilder::default()
                 .with_title(title)
-                .with_inner_size([340.0, 250.0])
-                .with_min_inner_size([300.0, 210.0])
+                .with_inner_size([360.0, 300.0])
+                .with_min_inner_size([320.0, 260.0])
                 .with_resizable(true),
             |hud, _class| {
                 hud.ctx().set_visuals(egui::Visuals::dark());
@@ -194,22 +202,22 @@ impl PhoinexApp {
                 egui::CentralPanel::default()
                     .frame(
                         egui::Frame::new()
-                            .fill(Color32::from_rgb(15, 13, 12))
+                            .fill(phenoix_ui::theme::SURFACE)
                             .inner_margin(14.0),
                     )
                     .show(hud, |hud| {
                         hud.horizontal(|hud| {
                             hud.label(
-                                RichText::new("✦ PHOINEX")
+                                RichText::new("P  PHOINEX")
                                     .strong()
-                                    .color(Color32::from_rgb(246, 179, 69)),
+                                    .color(phenoix_ui::theme::GOLD),
                             );
                             hud.with_layout(egui::Layout::right_to_left(Align::Center), |hud| {
                                 hud.label(
                                     RichText::new("LIVE")
                                         .small()
                                         .strong()
-                                        .color(Color32::from_rgb(133, 176, 137)),
+                                        .color(phenoix_ui::theme::SUCCESS),
                                 );
                             });
                         });
@@ -217,7 +225,7 @@ impl PhoinexApp {
                         hud.label(
                             RichText::new(account.clone())
                                 .strong()
-                                .color(Color32::from_rgb(245, 239, 230)),
+                                .color(phenoix_ui::theme::TEXT),
                         );
                         if let Some(row) = rows.first() {
                             hud.horizontal_wrapped(|hud| {
@@ -244,7 +252,7 @@ impl PhoinexApp {
                                     format_duration(row.metrics.uptime_seconds)
                                 ))
                                 .monospace()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                             );
                             hud.label(
                                 RichText::new(if row.metrics.is_foreground {
@@ -253,13 +261,9 @@ impl PhoinexApp {
                                     "WINDOW · BACKGROUND"
                                 })
                                 .small()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                             );
-                            hud.label(
-                                RichText::new(sparkline(&row.cpu_history))
-                                    .monospace()
-                                    .color(Color32::from_rgb(246, 179, 69)),
-                            );
+                            sparkline_chart(hud, "CPU HISTORY", &row.cpu_history, 64.0);
                         } else {
                             hud.label("Roblox Player not detected.");
                         }
@@ -268,7 +272,7 @@ impl PhoinexApp {
                             RichText::new("FPS —     GAME PING —     AFK —")
                                 .small()
                                 .monospace()
-                                .color(Color32::from_rgb(169, 151, 132)),
+                                .color(phenoix_ui::theme::MUTED),
                         );
                         if hud.button("Close HUD").clicked() {
                             close_requested = true;

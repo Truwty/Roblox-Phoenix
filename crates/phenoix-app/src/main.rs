@@ -30,11 +30,10 @@ mod screens;
 mod ui;
 
 use navigation::Section;
-#[cfg(windows)]
-use ui::sparkline;
 use ui::{
-    danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card, page_header,
-    primary_button, secondary_button, section_label, status_badge, surface_card,
+    danger_button, empty_panel, format_bytes, format_duration, info_tile, metric_card,
+    navigation_button, page_header, paint_icon, primary_button, responsive_card_width,
+    responsive_columns, secondary_button, section_label, status_badge, surface_card,
 };
 
 #[derive(Debug, Clone)]
@@ -841,7 +840,7 @@ impl PhoinexApp {
                     context.request_repaint();
 
                     if !games.is_empty() {
-                        let images = roblox_catalog::download_game_icons(&games, 120);
+                        let images = roblox_catalog::download_game_thumbnails(&games, 120);
                         let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                         context.request_repaint();
                     }
@@ -906,7 +905,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&games, 80);
+                    let images = roblox_catalog::download_game_thumbnails(&games, 80);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                     context.request_repaint();
                 }
@@ -972,7 +971,7 @@ impl PhoinexApp {
                 context.request_repaint();
 
                 if !games.is_empty() {
-                    let images = roblox_catalog::download_game_icons(&games, 50);
+                    let images = roblox_catalog::download_game_thumbnails(&games, 50);
                     let _ = sender.send(CatalogWorkerMessage::GameImages(images));
                     context.request_repaint();
                 }
@@ -1345,11 +1344,11 @@ impl PhoinexApp {
             .as_ref()
             .and_then(|store| store.get(id))
             .map(|profile| profile.user_id);
-        if let Some(user_id) = user_id {
-            if let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id) {
-                self.set_status(error, true);
-                return;
-            }
+        if let Some(user_id) = user_id
+            && let Err(error) = roblox_oauth::delete_refresh_token(&self.data_dir, user_id)
+        {
+            self.set_status(error, true);
+            return;
         }
         match self.accounts.as_mut().map(|store| store.remove(id)) {
             Some(Ok(_)) => self.set_status(
@@ -1653,17 +1652,14 @@ impl PhoinexApp {
             return;
         }
         self.launch_place();
-        if !self.status_is_error {
-            if let Some(store) = self.launch_profiles.as_mut() {
-                if let Err(error) = store.mark_launched(id) {
-                    self.set_status(
-                        format!(
-                            "Experience launched, but recent history could not be saved: {error}"
-                        ),
-                        true,
-                    );
-                }
-            }
+        if !self.status_is_error
+            && let Some(store) = self.launch_profiles.as_mut()
+            && let Err(error) = store.mark_launched(id)
+        {
+            self.set_status(
+                format!("Experience launched, but recent history could not be saved: {error}"),
+                true,
+            );
         }
     }
 
@@ -2333,16 +2329,16 @@ impl PhoinexApp {
             };
 
         let mut state_parts = Vec::new();
-        if self.presence_show_place_id && self.presence_privacy != "hide_place_id" {
-            if let Some(place_id) = self
+        if self.presence_show_place_id
+            && self.presence_privacy != "hide_place_id"
+            && let Some(place_id) = self
                 .place_id
                 .trim()
                 .parse::<u64>()
                 .ok()
                 .filter(|place_id| *place_id > 0)
-            {
-                state_parts.push(format!("Experience ID: {place_id}"));
-            }
+        {
+            state_parts.push(format!("Experience ID: {place_id}"));
         }
         if self.presence_show_username && !self.username.trim().is_empty() {
             state_parts.push(format!("Account: {}", self.username.trim()));
@@ -2401,33 +2397,32 @@ impl eframe::App for PhoinexApp {
         self.collect_network_probe();
         self.collect_roblox_oauth_result();
         self.collect_catalog_messages(ui.ctx());
-        if self.brand_texture.is_none() {
-            if let Ok(decoded) =
-                image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
-            {
-                let rgba = decoded.to_rgba8();
-                let dimensions = [rgba.width() as usize, rgba.height() as usize];
-                let color_image =
-                    egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
-                self.brand_texture = Some(ui.ctx().load_texture(
-                    "phoinex-brand-mark",
-                    color_image,
-                    egui::TextureOptions::LINEAR,
-                ));
-            }
+        let brand_image = if self.brand_texture.is_none() {
+            image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png")).ok()
+        } else {
+            None
+        };
+        if let Some(decoded) = brand_image {
+            let rgba = decoded.to_rgba8();
+            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+            let color_image = egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+            self.brand_texture = Some(ui.ctx().load_texture(
+                "phoinex-brand-mark",
+                color_image,
+                egui::TextureOptions::LINEAR,
+            ));
         }
         #[cfg(windows)]
         self.refresh_process_metrics();
         ui.ctx().request_repaint_after(Duration::from_secs(1));
 
-        let bg = Color32::from_rgb(9, 8, 8);
-        let panel = Color32::from_rgb(21, 16, 13);
-        let border = Color32::from_rgb(61, 40, 27);
-        let text = Color32::from_rgb(248, 241, 229);
-        let muted = Color32::from_rgb(169, 151, 132);
-        let gold = Color32::from_rgb(246, 181, 73);
-        let orange = Color32::from_rgb(237, 111, 38);
-        let red = Color32::from_rgb(196, 56, 39);
+        let bg = phenoix_ui::theme::CANVAS;
+        let panel = phenoix_ui::theme::SURFACE;
+        let border = phenoix_ui::theme::BORDER;
+        let text = phenoix_ui::theme::TEXT;
+        let muted = phenoix_ui::theme::MUTED;
+        let gold = phenoix_ui::theme::GOLD;
+        let red = phenoix_ui::theme::CRIMSON;
 
         phenoix_ui::theme::apply(ui.ctx());
 
@@ -2456,8 +2451,8 @@ impl eframe::App for PhoinexApp {
                                             )));
                                         } else {
                                             brand.label(
-                                                RichText::new("✦")
-                                                    .size(26.0)
+                                                RichText::new("P")
+                                                    .size(24.0)
                                                     .strong()
                                                     .color(gold),
                                             );
@@ -2481,7 +2476,7 @@ impl eframe::App for PhoinexApp {
                                             .add_sized(
                                                 [24.0, 28.0],
                                                 egui::Button::new(
-                                                    RichText::new(if self.nav_expanded { "‹" } else { "›" })
+                                                    RichText::new(if self.nav_expanded { "<" } else { ">" })
                                                         .size(18.0)
                                                         .strong()
                                                         .color(muted),
@@ -2512,49 +2507,28 @@ impl eframe::App for PhoinexApp {
                                         nav_ui.add_space(5.0);
                                     }
 
-                                    for (section, label, glyph) in [
-                                        (Section::Home, "Launchpad", "⌂"),
-                                        (Section::Profiles, "Games", "▣"),
-                                        (Section::Accounts, "Accounts", "◎"),
-                                        (Section::Communities, "Communities", "◈"),
-                                        (Section::Destinations, "Destinations", "↗"),
+                                    for (section, label, icon) in [
+                                        (Section::Home, "Launchpad", "home"),
+                                        (Section::Profiles, "Games", "games"),
+                                        (Section::Accounts, "Accounts", "accounts"),
+                                        (Section::Communities, "Communities", "communities"),
+                                        (Section::Destinations, "Destinations", "destinations"),
                                     ] {
-                                        let selected = self.section == section;
-                                        let button_label = if self.nav_expanded {
-                                            format!("{glyph}   {label}")
-                                        } else {
-                                            glyph.to_owned()
-                                        };
-                                        let button_width = nav_ui.available_width();
-                                        if nav_ui
-                                            .add_sized(
-                                                [button_width, 40.0],
-                                                egui::Button::new(
-                                                    RichText::new(button_label)
-                                                        .strong()
-                                                        .color(if selected { gold } else { text }),
-                                                )
-                                                .fill(if selected {
-                                                    Color32::from_rgb(63, 36, 22)
-                                                } else {
-                                                    panel
-                                                })
-                                                .stroke(Stroke::new(
-                                                    1.0,
-                                                    if selected { orange } else { border },
-                                                ))
-                                                .corner_radius(egui::CornerRadius::same(8)),
-                                            )
-                                            .on_hover_text(label)
-                                            .clicked()
-                                        {
+                                        if navigation_button(
+                                            nav_ui,
+                                            icon,
+                                            label,
+                                            self.section == section,
+                                            self.nav_expanded,
+                                            42.0,
+                                        ) {
                                             self.section = section;
                                             self.selected_game_id = None;
                                             self.active_feature = None;
                                             self.submitted_search = None;
                                             self.quick_actions_open = false;
                                         }
-                                        nav_ui.add_space(4.0);
+                                        nav_ui.add_space(5.0);
                                     }
 
                                     nav_ui.add_space(13.0);
@@ -2570,49 +2544,29 @@ impl eframe::App for PhoinexApp {
                                         nav_ui.add_space(5.0);
                                     }
 
-                                    for (section, label, glyph) in [
-                                        (Section::Monitor, "Process monitor", "▥"),
-                                        (Section::Modules, "Feature library", "▤"),
-                                        (Section::Configuration, "Configurations", "⚙"),
-                                        (Section::Screenshots, "Screenshot Vault", "▧"),
-                                        (Section::Diagnostics, "Diagnostics", "⌁"),
-                                        (Section::Settings, "Settings", "⚒"),
+                                    for (section, label, icon) in [
+                                        (Section::Monitor, "Process monitor", "monitor"),
+                                        (Section::Modules, "Feature library", "library"),
+                                        (Section::Configuration, "Configurations", "configuration"),
+                                        (Section::Screenshots, "Screenshot Vault", "screenshots"),
+                                        (Section::Diagnostics, "Diagnostics", "diagnostics"),
+                                        (Section::Settings, "Settings", "settings"),
                                     ] {
-                                        let selected = self.section == section;
-                                        let button_label = if self.nav_expanded {
-                                            format!("{glyph}   {label}")
-                                        } else {
-                                            glyph.to_owned()
-                                        };
-                                        let button_width = nav_ui.available_width();
-                                        if nav_ui
-                                            .add_sized(
-                                                [button_width, 36.0],
-                                                egui::Button::new(
-                                                    RichText::new(button_label)
-                                                        .color(if selected { gold } else { muted }),
-                                                )
-                                                .fill(if selected {
-                                                    Color32::from_rgb(63, 36, 22)
-                                                } else {
-                                                    panel
-                                                })
-                                                .stroke(Stroke::new(
-                                                    1.0,
-                                                    if selected { orange } else { border },
-                                                ))
-                                                .corner_radius(egui::CornerRadius::same(8)),
-                                            )
-                                            .on_hover_text(label)
-                                            .clicked()
-                                        {
+                                        if navigation_button(
+                                            nav_ui,
+                                            icon,
+                                            label,
+                                            self.section == section,
+                                            self.nav_expanded,
+                                            38.0,
+                                        ) {
                                             self.section = section;
                                             self.selected_game_id = None;
                                             self.active_feature = None;
                                             self.submitted_search = None;
                                             self.quick_actions_open = false;
                                         }
-                                        nav_ui.add_space(3.0);
+                                        nav_ui.add_space(4.0);
                                     }
 
                                     nav_ui.with_layout(
@@ -2651,12 +2605,14 @@ impl eframe::App for PhoinexApp {
                             content.set_min_height(content_size.y);
                             content.add_space(15.0);
 
+                            let toolbar_width = content.available_width();
                             egui::Frame::new()
                                 .fill(panel)
                                 .stroke(Stroke::new(1.0, border))
-                                .corner_radius(egui::CornerRadius::same(10))
-                                .inner_margin(egui::Margin::symmetric(12, 8))
+                                .corner_radius(egui::CornerRadius::same(11))
+                                .inner_margin(egui::Margin::symmetric(14, 10))
                                 .show(content, |bar| {
+                                    bar.set_min_width((toolbar_width - 28.0).max(280.0));
                                     bar.horizontal_wrapped(|bar| {
                                         bar.label(
                                             RichText::new(self.section.title())
@@ -2695,7 +2651,7 @@ impl eframe::App for PhoinexApp {
                                             self.search_query.clear();
                                             self.submitted_search = None;
                                         }
-                                        if bar.button("⌘  Ctrl+K").on_hover_text("Open command palette · Ctrl+K").clicked() {
+                                        if bar.button("Command palette").on_hover_text("Open command palette · Ctrl+K").clicked() {
                                             self.command_palette_open = true;
                                             self.quick_actions_open = false;
                                         }
@@ -2925,19 +2881,19 @@ impl eframe::App for PhoinexApp {
                     egui::ScrollArea::vertical()
                         .max_height(340.0)
                         .show(palette, |list| {
-                            if query.is_empty() || "launch roblox".contains(&query) {
-                                if list.button("Launch Roblox").clicked() {
-                                    self.launch_client();
-                                    self.command_palette_open = false;
-                                    self.command_palette_query.clear();
-                                }
+                            if (query.is_empty() || "launch roblox".contains(&query))
+                                && list.button("Launch Roblox").clicked()
+                            {
+                                self.launch_client();
+                                self.command_palette_open = false;
+                                self.command_palette_query.clear();
                             }
-                            if query.is_empty() || "open roblox website".contains(&query) {
-                                if list.button("Open Roblox website").clicked() {
-                                    self.open_roblox_home();
-                                    self.command_palette_open = false;
-                                    self.command_palette_query.clear();
-                                }
+                            if (query.is_empty() || "open roblox website".contains(&query))
+                                && list.button("Open Roblox website").clicked()
+                            {
+                                self.open_roblox_home();
+                                self.command_palette_open = false;
+                                self.command_palette_query.clear();
                             }
                             for (section, label, description) in commands {
                                 if !query.is_empty()
@@ -3016,12 +2972,11 @@ impl eframe::App for PhoinexApp {
 }
 
 fn data_directory() -> PathBuf {
-    if let Ok(executable) = std::env::current_exe() {
-        if let Some(parent) = executable.parent() {
-            if parent.join("portable.flag").exists() {
-                return parent.join("phenoix_data");
-            }
-        }
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(parent) = executable.parent()
+        && parent.join("portable.flag").exists()
+    {
+        return parent.join("phenoix_data");
     }
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -3073,7 +3028,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         phenoix_win32::broker::run_broker()?;
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(not(windows))]

@@ -10,8 +10,14 @@ impl PhoinexApp {
             "Create an opt-in, redacted support bundle. Review its contents before sharing it.",
         );
 
-        ui.columns(2, |columns| {
-            surface_card(&mut columns[0], |panel| {
+        let available_width = ui.available_width();
+        let columns = responsive_columns(available_width, 300.0, 12.0, 2);
+        let card_width = responsive_card_width(available_width, columns, 12.0);
+        ui.horizontal_wrapped(|cards| {
+            surface_card(cards, |panel| {
+                let inner_width = (card_width - 30.0).max(180.0);
+                panel.set_min_width(inner_width);
+                panel.set_max_width(inner_width);
                 section_label(panel, "Included in the export");
                 panel.add_space(8.0);
                 for item in [
@@ -21,18 +27,17 @@ impl PhoinexApp {
                     "Local profile count",
                     "Whether a local profile is selected",
                 ] {
-                    panel.horizontal(|row| {
-                        row.label(
-                            RichText::new("✓")
-                                .strong()
-                                .color(phenoix_ui::theme::SUCCESS),
-                        );
+                    panel.horizontal_wrapped(|row| {
+                        status_badge(row, "INCLUDED", phenoix_ui::theme::SUCCESS);
                         row.label(RichText::new(item).small().color(phenoix_ui::theme::TEXT));
                     });
                 }
             });
-
-            surface_card(&mut columns[1], |panel| {
+            cards.add_space(8.0);
+            surface_card(cards, |panel| {
+                let inner_width = (card_width - 30.0).max(180.0);
+                panel.set_min_width(inner_width);
+                panel.set_max_width(inner_width);
                 section_label(panel, "Explicitly excluded");
                 panel.add_space(8.0);
                 for item in [
@@ -43,8 +48,8 @@ impl PhoinexApp {
                     "Hardware identifiers",
                     "Your local data directory path",
                 ] {
-                    panel.horizontal(|row| {
-                        row.label(RichText::new("—").strong().color(phenoix_ui::theme::MUTED));
+                    panel.horizontal_wrapped(|row| {
+                        status_badge(row, "EXCLUDED", phenoix_ui::theme::MUTED);
                         row.label(RichText::new(item).small().color(phenoix_ui::theme::TEXT));
                     });
                 }
@@ -80,10 +85,10 @@ impl PhoinexApp {
                         .monospace()
                         .color(phenoix_ui::theme::MUTED),
                 );
-                if secondary_button(panel, "Open diagnostics folder") {
-                    if let Some(parent) = path.parent().map(Path::to_path_buf) {
-                        self.open_folder(&parent);
-                    }
+                if secondary_button(panel, "Open diagnostics folder")
+                    && let Some(parent) = path.parent().map(Path::to_path_buf)
+                {
+                    self.open_folder(&parent);
                 }
             } else {
                 panel.add_space(8.0);

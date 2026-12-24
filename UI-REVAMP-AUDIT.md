@@ -189,3 +189,68 @@ This document records the work delivered against the approved UI-revamp phases a
 - Public GitHub Release/tag and code signing: not created.
 
 The merge and CI build are complete. Do not claim the remaining manual desktop checks have passed until they are performed on a supported Windows machine.
+
+---
+
+# Phoinex 1.2.0 UI overhaul — second implementation record
+
+**Working branch:** `redesign/phoinex-ui-overhaul`  
+**Base commit:** `63842f771aec5a86de73319d7e19b6ad3bfc7418`  
+**Target:** `main`  
+**Release version:** `1.2.0`  
+**Status:** implementation in progress; automated and desktop acceptance are not yet claimed as passed.
+
+## Scope and source changes
+
+### Shared design system
+- Rebuilt `crates/phenoix-ui/src/components.rs` with vector-drawn navigation icons, shared navigation buttons, responsive column/card-width functions, full-width page headers, shared empty panels and reusable metric/status surfaces.
+- Updated `crates/phenoix-ui/src/theme.rs` to use the black/obsidian, gold, orange and crimson palette with consistent control and surface styling.
+- Added pure layout tests for column count, card width and invalid width inputs.
+- Exported the new presentation helpers through `phenoix-ui` and `phenoix-app`.
+
+### Shell and navigation
+- Replaced font-dependent sidebar symbols with vector-drawn icons for all destinations.
+- Removed the unsupported command-palette symbol from the toolbar control label.
+- Made the toolbar reserve the available content width rather than relying only on the intrinsic width of its children.
+- Changed shell surfaces to read from the shared design tokens.
+
+### Launchpad and Games
+- Rebuilt Launchpad trending and saved experiences as vertical artwork-first cards whose widths are calculated from the available main-column width.
+- Rebuilt Games Discover cards as responsive 16:9 artwork cards with wrapped actions and metadata.
+- Replaced the wrapping wall of every Discover category with a compact selector; selection still uses the complete Roblox-supplied category list.
+- Added an explicit loading panel when the catalogue contains no results yet, so a pending request no longer leaves the results area blank.
+- Rebuilt My Library saved-place cards using the same artwork-first width calculation.
+
+### Accounts and tool screens
+- Removed the oversized decorative account letter; the account hero now uses the Phoinex brand mark, with a vector fallback.
+- Converted Feature Library to a width-calculated card grid with vector feature icons.
+- Converted Communities, Destinations and Screenshot Vault cards to responsive widths and fixed the Screenshot Vault's fixed-width thumbnail overflow.
+- Updated Configuration actions to wrap at narrower widths and Diagnostics states to use labels instead of font-dependent status glyphs.
+- Updated Settings cards to use the responsive card-width helper.
+
+### Release and documentation
+- Bumped workspace package metadata and local lockfile packages to 1.2.0.
+- Added the 1.2.0 changelog entry.
+- Updated the Windows CI branch trigger and added a strict Clippy step.
+- Updated release packaging to include the complete user documentation set.
+- Updated README, design, build, test and audit documentation for the second overhaul.
+
+
+### Final screen and catalogue refinements
+
+- Process Monitor now shows one shared detected-process heading and a count; each process card identifies itself by the real process ID instead of repeating the same section heading.
+- Diagnostics' included/excluded information cards now use the responsive grid helper and wrapped status rows.
+- Settings' primary application-data and screenshot-storage panels now use responsive widths instead of fixed two-column allocation.
+- The Roblox catalogue now loads official 16:9 experience thumbnails from the public multi-get thumbnails endpoint using each response's `universeId`; the official game icon endpoint is retained as a fallback when no thumbnail is available or download fails. A unit test verifies the response is keyed by universe ID rather than the thumbnail asset's target ID.
+- Strict Clippy exposed a collapsible nested condition in the existing transaction-journal marker cleanup. The equivalent condition was collapsed without changing the symlink/file checks or deletion rules; the strict Clippy gate remains enabled.
+
+## Remaining verification
+
+- Run formatting, full workspace tests, strict Clippy and Windows x64 release build on the latest branch head.
+- Fix all compile, format, unit-test and CI failures before opening the pull request.
+- Download and checksum-verify the exact-main build artifact after merge.
+- Complete a physical Windows visual pass at the resolutions and scaling factors in `TESTING.md`.
+- Capture actual runtime screenshots. The README SVGs must remain labelled as interface previews unless they are replaced by genuine captures.
+- Retest Roblox OAuth, catalogue, game launch, profiles, configuration, monitor, screenshot, diagnostics, community and startup/tray behaviour.
+
+No completion, merge or release status is claimed by this audit until those checks have actually passed.

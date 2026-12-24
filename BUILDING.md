@@ -17,6 +17,7 @@ The target is x86_64-pc-windows-msvc. .cargo/config.toml requests static CRT lin
 ~~~powershell
 cargo fmt --all -- --check
 cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --release --locked --target x86_64-pc-windows-msvc
 ~~~
 
@@ -28,7 +29,7 @@ target\x86_64-pc-windows-msvc\release\RobloxPhoinex.exe
 
 ## Portable ZIP
 
-The release package contains:
+The 1.2.0 release package contains the executable and all linked user documentation:
 
 - RobloxPhoinex.exe
 - portable.flag
@@ -41,15 +42,16 @@ The release package contains:
   - MOD_CATALOG.md
   - TESTING.md
   - CONTRIBUTING.md
+  - CHANGELOG.md
   - UI-REVAMP-AUDIT.md
-- The complete bundled `assets/` tree, including brand and README preview artwork
+- The complete bundled `assets/` tree, including brand and README interface previews
 - SHA256SUMS.txt, containing the SHA-256 of RobloxPhoinex.exe
 
 Extract the complete archive to a user-writable folder before running the executable. With portable.flag beside the application, Phoinex stores portable data in .\phenoix_data\. Existing internal storage names are retained for compatibility; the default development data folder remains %LOCALAPPDATA%\RobloxPhenoix\. The folder is not renamed or migrated automatically.
 
 ## Release automation
 
-Pushing a version tag in the form v1.0.2 triggers the Windows release workflow. It formats, tests, builds, creates the portable ZIP, calculates SHA-256 and attaches the executable, checksum and ZIP to a GitHub Release.
+Pushing a version tag in the form `v1.2.0` (or a later version matching `Cargo.toml`) triggers the Windows release workflow. It checks formatting, runs all workspace tests and Clippy, builds the Windows x64 executable, packages every user guide and asset, calculates SHA-256 and attaches the executable, checksum and ZIP to a GitHub Release.
 
 Community releases are **unsigned** unless the maintainer separately configures Authenticode signing. Never describe an unsigned executable as signed.
 

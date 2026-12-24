@@ -103,6 +103,11 @@ pub fn open_roblox_home() -> Result<(), UriLaunchError> {
     open_supported_uri("https://www.roblox.com/home")
 }
 
+/// Opens the Windows per-app volume settings page. Phenoix does not change mixer values itself.
+pub fn open_app_volume_settings() -> Result<(), UriLaunchError> {
+    open_supported_uri("ms-settings:apps-volume")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,9 +147,4 @@ mod tests {
     fn zero_place_id_is_rejected() {
         assert!(matches!(open_place(0), Err(UriLaunchError::UnsupportedUri)));
     }
-}
-
-/// Opens the Windows per-app volume settings page. Phenoix does not change mixer values itself.
-pub fn open_app_volume_settings() -> Result<(), UriLaunchError> {
-    open_supported_uri("ms-settings:apps-volume")
 }

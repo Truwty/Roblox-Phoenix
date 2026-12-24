@@ -3,8 +3,9 @@
 //! App-specific formatting helpers backed by the shared Phoinex design system.
 
 pub use phenoix_ui::components::{
-    danger_button, empty_panel, info_tile, metric_card, page_header, primary_button,
-    secondary_button, section_label, status_badge, surface_card,
+    danger_button, empty_panel, info_tile, metric_card, navigation_button, page_header, paint_icon,
+    primary_button, responsive_card_width, responsive_columns, secondary_button, section_label,
+    status_badge, surface_card,
 };
 
 pub fn format_duration(seconds: u64) -> String {
@@ -21,18 +22,6 @@ pub fn format_duration(seconds: u64) -> String {
     } else {
         format!("{seconds}s")
     }
-}
-
-#[cfg(windows)]
-pub fn sparkline(values: &[f32]) -> String {
-    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
-    values
-        .iter()
-        .map(|value| {
-            let index = ((*value / 100.0).clamp(0.0, 1.0) * 7.0).round() as usize;
-            BARS[index]
-        })
-        .collect()
 }
 
 pub fn format_bytes(bytes: u64) -> String {

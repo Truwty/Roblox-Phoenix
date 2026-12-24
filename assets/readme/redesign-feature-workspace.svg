@@ -1,53 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900"><defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#100d0b"/><stop offset="1" stop-color="#080808"/></linearGradient>
-<linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#41240f"/><stop offset=".55" stop-color="#21140e"/><stop offset="1" stop-color="#15100d"/></linearGradient>
-<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd078"/><stop offset="1" stop-color="#e88d24"/></linearGradient>
-</defs>
-<rect width="1440" height="900" rx="24" fill="url(#bg)"/>
-<rect x="18" y="18" width="228" height="864" rx="18" fill="#11100f" stroke="#38271d"/>
-<circle cx="55" cy="58" r="19" fill="url(#gold)"/><path d="M55 43 L65 60 L55 73 L46 60 Z" fill="#211409"/>
-<text x="84" y="56" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="20" font-weight="700">PHOINEX</text>
-<text x="84" y="75" fill="#a99584" font-family="Segoe UI,Arial" font-size="9" letter-spacing="1.4">ROBLOX COMPANION</text>
-<text x="40" y="132" fill="#f6b345" font-family="Segoe UI,Arial" font-size="10" font-weight="700" letter-spacing="1.8">YOUR SPACE</text>
-<rect x="30" y="149" width="204" height="44" rx="9" fill="#362315" stroke="#a45f25"/><text x="52" y="177" fill="#f6b345" font-family="Segoe UI,Arial" font-size="14" font-weight="700">⌂   Launchpad</text>
-<text x="52" y="231" fill="#d8cabc" font-family="Segoe UI,Arial" font-size="14">▣   Games</text>
-<text x="52" y="279" fill="#d8cabc" font-family="Segoe UI,Arial" font-size="14">◎   Accounts</text>
-<text x="52" y="327" fill="#d8cabc" font-family="Segoe UI,Arial" font-size="14">◈   Communities</text>
-<text x="52" y="375" fill="#d8cabc" font-family="Segoe UI,Arial" font-size="14">↗   Destinations</text>
-<path d="M34 408 H230" stroke="#38271d"/>
-<text x="40" y="440" fill="#f6b345" font-family="Segoe UI,Arial" font-size="10" font-weight="700" letter-spacing="1.8">TOOLS</text>
-<text x="52" y="480" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">▥   Process Monitor</text>
-<text x="52" y="525" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">◈   Feature Library</text>
-<text x="52" y="570" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">⚙   Configuration</text>
-<text x="52" y="615" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">▧   Screenshot Vault</text>
-<text x="52" y="660" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">⌁   Diagnostics</text>
-<text x="52" y="705" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">⚒   Settings</text>
-<rect x="34" y="822" width="196" height="1" fill="#38271d"/>
-<text x="40" y="850" fill="#f6b345" font-family="Consolas,monospace" font-size="11">v1.1.6 · UI REDESIGN</text>
-<rect x="266" y="28" width="1146" height="66" rx="14" fill="#14110f" stroke="#38271d"/>
-<text x="294" y="69" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="18" font-weight="700">Launchpad</text>
-<rect x="600" y="44" width="390" height="36" rx="8" fill="#0d0c0b" stroke="#493321"/><text x="620" y="67" fill="#907d6c" font-family="Segoe UI,Arial" font-size="12">Search local content…</text>
-<rect x="1005" y="44" width="124" height="36" rx="8" fill="#211811" stroke="#493321"/><text x="1023" y="67" fill="#e5c294" font-family="Segoe UI,Arial" font-size="11">⌘  Ctrl+K</text>
-<rect x="1142" y="44" width="244" height="36" rx="8" fill="#211811" stroke="#493321"/><circle cx="1162" cy="62" r="6" fill="#85b089"/><text x="1178" y="67" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="11">Roblox account · Linked</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+<title id="title">Phoinex 1.2.0 Dedicated feature workspace interface preview</title>
+<desc id="desc">Design preview of the native Phoinex desktop interface. This is not a screenshot of a running application.</desc>
+<defs><linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#21170F"/><stop offset="1" stop-color="#111318"/></linearGradient></defs>
+<rect width="1440" height="900" fill="#090A0D"/>
+<rect x="16" y="16" width="208" height="868" rx="16" fill="#111318" stroke="#303137"/>
+<circle cx="50" cy="54" r="20" fill="#332316" stroke="#ED6F26"/><text x="43" y="61" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">P</text>
+<text x="82" y="51" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800">PHOINEX</text><text x="82" y="70" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600">ROBLOX COMPANION</text>
+<text x="34" y="111" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">DISCOVER</text><text x="38" y="134" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Launchpad</text><text x="38" y="182" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Games</text><text x="38" y="230" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Accounts</text><text x="38" y="278" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Communities</text><text x="38" y="326" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Destinations</text><text x="38" y="374" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Process monitor</text><rect x="18" y="394" width="190" height="40" rx="8" fill="#352315" stroke="#ED6F26"/><text x="38" y="422" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Feature library</text><text x="38" y="470" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Configurations</text><text x="38" y="518" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Screenshot Vault</text><text x="38" y="566" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Diagnostics</text><text x="38" y="614" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="500">Settings</text>
+<text x="34" y="823" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600">UNOFFICIAL WINDOWS</text><text x="34" y="842" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600">COMPANION</text><text x="174" y="842" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">v1.2.0</text>
+<rect x="246" y="20" width="1178" height="68" rx="12" fill="#111318" stroke="#303137"/>
+<text x="270" y="61" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">FEATURE LIBRARY</text>
+<rect x="695" y="37" width="380" height="36" rx="8" fill="#191C23" stroke="#303137"/><text x="716" y="60" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">Search Phoinex locally</text>
+<rect x="1090" y="37" width="136" height="36" rx="8" fill="#191C23" stroke="#303137"/><text x="1108" y="60" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Command palette</text>
+<rect x="1237" y="37" width="160" height="36" rx="8" fill="#191C23" stroke="#303137"/><text x="1255" y="60" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Quick actions</text>
+<text x="262" y="135" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="750">Dedicated feature workspace</text><text x="262" y="163" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400">Each implemented tool opens a consistent workspace with clear controls and status.</text>
 
-<text x="282" y="149" fill="#f6b345" font-family="Segoe UI,Arial" font-size="11" font-weight="700" letter-spacing="1.8">PHOINEX TOOLS</text>
-<text x="282" y="190" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="30" font-weight="700">Audio Bus</text>
-<text x="282" y="218" fill="#a99584" font-family="Segoe UI,Arial" font-size="13">Manage the official Roblox Player audio session without changing Windows master volume.</text>
-<rect x="282" y="248" width="1100" height="70" rx="12" fill="#171210" stroke="#38271d"/>
-<text x="308" y="290" fill="#f6b345" font-family="Segoe UI,Arial" font-size="12" font-weight="700">← BACK TO FEATURE LIBRARY</text>
-<rect x="282" y="342" width="680" height="384" rx="15" fill="#161210" stroke="#38271d"/>
-<text x="314" y="383" fill="#f6b345" font-family="Segoe UI,Arial" font-size="11" font-weight="700" letter-spacing="1.5">ROBLOX PLAYER AUDIO</text>
-<text x="314" y="430" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="23" font-weight="700">Volume control</text>
-<text x="314" y="461" fill="#a99584" font-family="Segoe UI,Arial" font-size="12">Read the current Roblox session level and apply a new value.</text>
-<rect x="314" y="493" width="604" height="1" fill="#38271d"/>
-<text x="314" y="535" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="14">Roblox volume</text><text x="867" y="535" fill="#f6b345" font-family="Segoe UI,Arial" font-size="18" font-weight="700">72%</text>
-<rect x="314" y="558" width="604" height="11" rx="6" fill="#34281e"/><rect x="314" y="558" width="435" height="11" rx="6" fill="url(#gold)"/><circle cx="749" cy="564" r="10" fill="#f8d08d" stroke="#ffebc7"/>
-<rect x="314" y="611" width="180" height="42" rx="9" fill="#f6b345"/><text x="347" y="637" fill="#211409" font-family="Segoe UI,Arial" font-size="11" font-weight="700">APPLY TO ROBLOX</text>
-<rect x="507" y="611" width="164" height="42" rx="9" fill="#211811" stroke="#493321"/><text x="534" y="637" fill="#f4d6ad" font-family="Segoe UI,Arial" font-size="11">READ CURRENT</text>
-<rect x="684" y="611" width="180" height="42" rx="9" fill="#211811" stroke="#493321"/><text x="709" y="637" fill="#f4d6ad" font-family="Segoe UI,Arial" font-size="11">WINDOWS MIXER</text>
-<rect x="984" y="342" width="398" height="178" rx="15" fill="#161210" stroke="#38271d"/>
-<text x="1013" y="384" fill="#f6b345" font-family="Segoe UI,Arial" font-size="11" font-weight="700">SESSION STATUS</text><circle cx="1022" cy="424" r="6" fill="#85b089"/><text x="1040" y="430" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="16" font-weight="700">Roblox Player detected</text><text x="1013" y="466" fill="#a99584" font-family="Segoe UI,Arial" font-size="12">Only the verified Roblox audio session can be changed.</text>
-<rect x="984" y="540" width="398" height="186" rx="15" fill="#161210" stroke="#38271d"/>
-<text x="1013" y="582" fill="#f6b345" font-family="Segoe UI,Arial" font-size="11" font-weight="700">PRIVACY AND INTEGRITY</text><text x="1013" y="621" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="13">✓  No master-volume changes</text><text x="1013" y="651" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="13">✓  No other application audio changes</text><text x="1013" y="681" fill="#f8f1e5" font-family="Segoe UI,Arial" font-size="13">✓  No Roblox process-memory access</text>
-<text x="282" y="858" fill="#746355" font-family="Segoe UI,Arial" font-size="10">DESIGN PREVIEW · NOT A RUNTIME SCREENSHOT</text>
+<rect x="262" y="190" width="172" height="42" rx="9" fill="#191C23" stroke="#303137"/><text x="280" y="217" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Back to Feature Library</text>
+<text x="262" y="260" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">A DEDICATED TOOL WORKSPACE</text><text x="262" y="300" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="800">Tool name</text><text x="262" y="332" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400">A clear description of the operation and its limits.</text>
+<rect x="262" y="366" width="1136" height="220" rx="12" fill="#111318" stroke="#303137"/>
+<text x="286" y="402" fill="#F6B345" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">CONTROLS</text><text x="286" y="442" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600">Inputs and options are grouped by task.</text>
+<rect x="286" y="466" width="360" height="40" rx="8" fill="#191C23" stroke="#303137"/><text x="306" y="492" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">Choose a supported option</text>
+<rect x="670" y="466" width="360" height="40" rx="8" fill="#191C23" stroke="#303137"/><text x="690" y="492" fill="#9EA5B0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">Select a local file or setting</text>
+<rect x="286" y="532" width="140" height="42" rx="9" fill="#F6B345" stroke="#FFD384"/><text x="304" y="559" fill="#18110B" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Apply / Save</text><rect x="438" y="532" width="128" height="42" rx="9" fill="#191C23" stroke="#303137"/><text x="456" y="559" fill="#F5F6F9" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Cancel or reset</text>
+
 </svg>

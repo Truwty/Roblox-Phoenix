@@ -940,25 +940,23 @@ impl ConfigProfileStore {
         if let Some(config) = self.document.base.get(feature_id) {
             merge_json(&mut resolved, config.clone());
         }
-        if let Some(id) = account_id {
-            if let Some(config) = self
+        if let Some(id) = account_id
+            && let Some(config) = self
                 .document
                 .accounts
                 .get(&id)
                 .and_then(|items| items.get(feature_id))
-            {
-                merge_json(&mut resolved, config.clone());
-            }
+        {
+            merge_json(&mut resolved, config.clone());
         }
-        if let Some(id) = place_id.filter(|id| *id > 0) {
-            if let Some(config) = self
+        if let Some(id) = place_id.filter(|id| *id > 0)
+            && let Some(config) = self
                 .document
                 .games
                 .get(&id.to_string())
                 .and_then(|items| items.get(feature_id))
-            {
-                merge_json(&mut resolved, config.clone());
-            }
+        {
+            merge_json(&mut resolved, config.clone());
         }
         Ok(resolved)
     }
@@ -1110,26 +1108,24 @@ impl ConfigProfileStore {
             .cloned()
             .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
 
-        if let Some(id) = account_id {
-            if let Some(config) = self
+        if let Some(id) = account_id
+            && let Some(config) = self
                 .document
                 .accounts
                 .get(&id)
                 .and_then(|profiles| profiles.get(feature_id))
-            {
-                merge_json(&mut resolved, config.clone());
-            }
+        {
+            merge_json(&mut resolved, config.clone());
         }
 
-        if let Some(id) = place_id.filter(|id| *id > 0) {
-            if let Some(config) = self
+        if let Some(id) = place_id.filter(|id| *id > 0)
+            && let Some(config) = self
                 .document
                 .games
                 .get(&id.to_string())
                 .and_then(|profiles| profiles.get(feature_id))
-            {
-                merge_json(&mut resolved, config.clone());
-            }
+        {
+            merge_json(&mut resolved, config.clone());
         }
         resolved
     }
