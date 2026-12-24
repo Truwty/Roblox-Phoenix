@@ -2403,16 +2403,15 @@ impl eframe::App for PhoinexApp {
             && let Ok(decoded) =
                 image::load_from_memory(include_bytes!("../../../assets/brand/phoenix-mark.png"))
         {
-                let rgba = decoded.to_rgba8();
-                let dimensions = [rgba.width() as usize, rgba.height() as usize];
-                let color_image =
-                    egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
-                self.brand_texture = Some(ui.ctx().load_texture(
-                    "phoinex-brand-mark",
-                    color_image,
-                    egui::TextureOptions::LINEAR,
-                ));
-            }
+            let rgba = decoded.to_rgba8();
+            let dimensions = [rgba.width() as usize, rgba.height() as usize];
+            let color_image =
+                egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+            self.brand_texture = Some(ui.ctx().load_texture(
+                "phoinex-brand-mark",
+                color_image,
+                egui::TextureOptions::LINEAR,
+            ));
         }
         #[cfg(windows)]
         self.refresh_process_metrics();
