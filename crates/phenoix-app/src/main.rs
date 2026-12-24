@@ -1657,9 +1657,7 @@ impl PhoinexApp {
             && let Err(error) = store.mark_launched(id)
         {
             self.set_status(
-                format!(
-                    "Experience launched, but recent history could not be saved: {error}"
-                ),
+                format!("Experience launched, but recent history could not be saved: {error}"),
                 true,
             );
         }
@@ -2407,8 +2405,7 @@ impl eframe::App for PhoinexApp {
         if let Some(decoded) = brand_image {
             let rgba = decoded.to_rgba8();
             let dimensions = [rgba.width() as usize, rgba.height() as usize];
-            let color_image =
-                egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
+            let color_image = egui::ColorImage::from_rgba_unmultiplied(dimensions, rgba.as_raw());
             self.brand_texture = Some(ui.ctx().load_texture(
                 "phoinex-brand-mark",
                 color_image,
